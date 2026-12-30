@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { ROUTES } from "../../content/catalog";
 import { createRoad, TARMAC_HALF_WIDTH } from "../road/road";
 import { createFleet, KINDS, type Vehicle, type VehicleKind } from "./fleet";
-import { Traffic, type RoadUser } from "./traffic";
+import { drivenLength, Traffic, type RoadUser } from "./traffic";
 
 const ROADS = ROUTES.all.map(createRoad);
 const [road] = ROADS as [ReturnType<typeof createRoad>];
@@ -10,12 +10,12 @@ const FRAME = 1 / 60;
 
 const rider = (change: Partial<RoadUser>): RoadUser => ({ s: 0, d: -1.6, speed: 0, isDown: false, ...change });
 
-/** A road with one vehicle on it. */
+/** A road with one vehicle on it, 100 m into the route. */
 function lonely(kind: VehicleKind, direction: 1 | -1, change: Partial<Vehicle> = {}): { traffic: Traffic; vehicle: Vehicle } {
   const traffic = new Traffic(road, "lonely");
   const cruise = KINDS[kind].fastestCruise;
   const vehicle: Vehicle = {
-    kind, direction, d: -direction * KINDS[kind].laneOffset, cruise, look: 0, place: 100, speed: cruise,
+    kind, direction, d: -direction * KINDS[kind].laneOffset, cruise, look: 0, place: 100 + (direction > 0 ? -road.start : road.end - road.length), speed: cruise,
     isBraking: false, isOnRoad: true, drift: 0, ...change,
   };
   traffic.vehicles.splice(0, Infinity, vehicle);
@@ -78,7 +78,7 @@ test.each(["angkot", "truck", "motorbike"] as const)("a %s follows a slow rider 
     ahead.s += ahead.speed * FRAME;
     traffic.update(FRAME, [ahead], false);
     hasBraked ||= vehicle.isBraking;
-    expect(ahead.s - vehicle.place).toBeGreaterThan(KINDS[kind].length / 2 + 1);
+    expect(ahead.s - traffic.shownAt(vehicle)).toBeGreaterThan(KINDS[kind].length / 2 + 1);
   }
   expect(vehicle.speed).toBeCloseTo(3, 0);
   expect(hasBraked).toBe(true);
@@ -119,13 +119,20 @@ test("a rider in the other lane or already past does not slow a vehicle down", (
 });
 
 test("a vehicle comes back in where no rider can see it", () => {
-  const { traffic, vehicle } = lonely("angkot", 1, { place: road.length - 1 });
+  const { traffic, vehicle } = lonely("angkot", 1, { place: drivenLength(road) - 1 });
   const riders = [rider({ s: 10 })];
   for (let frame = 0; frame < 60; frame++) traffic.update(FRAME, riders, false);
   expect(vehicle.isOnRoad).toBe(false);
   traffic.update(FRAME, riders, true);
   expect(vehicle.isOnRoad).toBe(true);
   expect(traffic.shownAt(vehicle) - 10).toBeGreaterThanOrEqual(220);
+});
+
+test.each([1, -1] as const)("vehicles drive in and out where the road is out of sight, direction %i", (direction) => {
+  const { traffic, vehicle } = lonely("angkot", direction, { place: 0 });
+  expect(traffic.shownAt(vehicle)).toBe(direction > 0 ? road.start : road.end);
+  vehicle.place = drivenLength(road) - 0.01;
+  expect(traffic.shownAt(vehicle)).toBeCloseTo(direction > 0 ? road.end : road.start, 1);
 });
 
 test("a slow phone drives the same traffic as a fast one", () => {
@@ -139,11 +146,11 @@ test("a slow phone drives the same traffic as a fast one", () => {
 
 test("a small correction blends in and a large one jumps", () => {
   const { traffic, vehicle } = lonely("angkot", 1);
-  traffic.correct(0, 102, 5);
+  traffic.correct(0, vehicle.place + 2, 5);
   expect(traffic.shownAt(vehicle)).toBeCloseTo(100, 5);
   for (let time = 0; time < 1; time += FRAME) traffic.update(FRAME, [], false);
   expect(Math.abs(vehicle.drift)).toBeLessThan(0.05);
-  traffic.correct(0, 400, 5);
+  traffic.correct(0, vehicle.place + 300, 5);
   expect(vehicle.drift).toBe(0);
   traffic.correct(0, null, 0);
   expect(vehicle.isOnRoad).toBe(false);

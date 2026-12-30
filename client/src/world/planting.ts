@@ -56,6 +56,10 @@ function sightLine(road: Road, s: number, side: number): number {
   return ((SIGHT_LENGTH ** 2 * inwards) / 8 + LANE_CENTER * side) * (1 - road.cliffShareAt(s, side));
 }
 
+/** Riders look out over the land from the plaza at the finish. */
+const hidesTheView = ({ plazas: { finish } }: Road, s: number, side: number) =>
+  side === finish.side && s > finish.start - 8 && s < finish.end + 8;
+
 /** All plants of one kind in one stretch, as the version that suits the distance to the camera. */
 function createStretch(plant: Plant, middle: THREE.Vector3, matrices: readonly THREE.Matrix4[], tints: readonly THREE.Color[]): THREE.LOD {
   const { geometry, material, far, goneAt } = plant;
@@ -102,8 +106,12 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const { climate = "lowland" } = road.route;
   const growing = PLANTING.filter((rule) => !rule.climate || rule.climate === climate);
   const rules = growing.map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
-  for (let start = 0; start < road.length; start += CHUNK_LENGTH) {
-    const length = Math.min(CHUNK_LENGTH, road.length - start);
+  const chunks = [[0, road.length], [road.start, 0], [road.length, road.end]].flatMap(([from, to]) =>
+    Array.from({ length: Math.ceil((to! - from!) / CHUNK_LENGTH) }, (_, index) => {
+      const start = from! + index * CHUNK_LENGTH;
+      return { start, length: Math.min(CHUNK_LENGTH, to! - start) };
+    }));
+  for (const { start, length } of chunks) {
     const isCliff = (side: number) => road.cliffShareAt(start + length / 2, side) > 0.5;
     const { x, y, z } = road.at(start + length / 2);
     middle.set(x, y, z);
@@ -123,7 +131,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
           nearest + (farthest - nearest) * random() ** 1.5, leafReach + (isLow ? LOW_LEAF_EDGE : HIGH_LEAF_EDGE),
         );
         const padReach = 5.5 + leafReach / 2;
-        const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
+        const isOnPad = road.pads.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
+        if (!isLow && hidesTheView(road, s, side)) continue;
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
         const tea = road.teaShareAt(s);

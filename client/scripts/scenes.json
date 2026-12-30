@@ -1,5 +1,8 @@
 [
+  { "name": "opening", "s": 10, "speed": 0, "frames": 12 },
   { "name": "start", "s": 24, "speed": 0 },
+  { "name": "arrival", "s": 1174, "speed": 12, "frames": 12 },
+  { "name": "parked", "s": 1233, "speed": 3, "frames": 64 },
   { "name": "warung", "s": 82, "speed": 12 },
   { "name": "bend", "s": 205, "speed": 11, "steer": "ArrowLeft" },
   { "name": "cockpit", "s": 82, "speed": 12, "keys": ["KeyC"] },

@@ -222,11 +222,11 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const point = road.at(state.s);
   const grip = tuning.tyreGrip * road.gripAt(state.s, state.d);
-  const throttle = state.finished ? 0 : clamp(input.throttle, 0, 1);
+  const throttle = clamp(input.throttle, 0, 1);
   const steer = clamp(input.steer, -1, 1);
   const frontIsUp = state.wheelie > 0;
-  const frontLever = frontIsUp ? 0 : state.finished ? 0.5 : clamp(input.frontBrake, 0, 1);
-  const rearLever = state.finished ? 0.5 : clamp(input.rearBrake, 0, 1);
+  const frontLever = frontIsUp ? 0 : clamp(input.frontBrake, 0, 1);
+  const rearLever = clamp(input.rearBrake, 0, 1);
   const { speed } = state;
 
   const leanLimit = Math.min(tuning.maxLean, Math.atan(grip * LEAN_GRIP_SHARE));
@@ -243,7 +243,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const cornering = speed * yawRate;
 
   const isClutchIn = !tuning.hasSteplessGearbox && !state.finished && Boolean(input.isClutchIn);
-  const kick = state.isClutchIn && !isClutchIn ? clutchKick(state.engineSpeed, state.gear, speed, tuning) : 0;
+  const kick = state.isClutchIn && !isClutchIn && !state.finished ? clutchKick(state.engineSpeed, state.gear, speed, tuning) : 0;
   const biteSecondsLeft = isClutchIn ? BITE_SECONDS : Math.max(state.biteSecondsLeft - STEP_SECONDS, 0);
   const isBiting = !isClutchIn && biteSecondsLeft > 0;
   const wantsKick = isClutchIn && throttle > WHEELIE_START_THROTTLE;
@@ -289,7 +289,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     state.heading + (yawRate - point.curvature * progress) * STEP_SECONDS, -0.9, 0.9,
   );
   const sideways = nextSpeed * Math.sin(heading) + Math.sign(cornering) * -frontSlide * 0.8;
-  const s = Math.min(state.s + progress * STEP_SECONDS, road.length - 1);
+  const s = Math.min(state.s + progress * STEP_SECONDS, road.end - 1);
   const d = state.d + sideways * STEP_SECONDS;
 
   const wheelOn = (shift: number) => {

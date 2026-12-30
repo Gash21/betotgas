@@ -246,6 +246,14 @@ export class BikeView {
     this.rider.showFromCockpit(isCockpit);
   }
 
+  /** Where the thrown rider is, or nothing while they sit on the bike. */
+  get fallenRider(): { s: number; d: number; middle: THREE.Vector3 } | null {
+    const { sliding } = this.thrown;
+    if (!sliding) return null;
+    const { place, hips, height } = sliding;
+    return { ...place, middle: hips.setY(hips.y + height) };
+  }
+
   /** Where the mirrors look from, or nothing while nobody can see into them. */
   get rearView(): THREE.Object3D | null {
     return this.isCockpit ? this.rearViewPoint : null;

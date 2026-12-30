@@ -133,6 +133,15 @@ test("the front also lifts from a standstill", () => {
   expect(popClutch(0, 1)).toBeGreaterThan(0.2);
 });
 
+test("the finish puts the front down, also when the clutch is still in", () => {
+  const revving = rideFor(0.8, rolling(20), { throttle: 1, isClutchIn: true });
+  const popped = rideFor(0.2, revving, { throttle: 1 });
+  const rollOut = { throttle: 0.6 };
+  expect(rideFor(0.1, { ...revving, finished: true }, rollOut).wheelie).toBe(0);
+  expect(popped.wheelie).toBeGreaterThan(0.1);
+  expect(rideFor(1, { ...popped, finished: true }, rollOut)).toMatchObject({ wheelie: 0, crashes: 0 });
+});
+
 test("a scooter has no clutch to pull", () => {
   expect(rideFor(2, rolling(20), { throttle: 1, isClutchIn: true }, scooter)).toEqual(rideFor(2, rolling(20), { throttle: 1 }, scooter));
 });
