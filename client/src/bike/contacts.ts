@@ -1,30 +1,31 @@
 import * as THREE from "three";
+import type { BikeFit } from "../content/catalog";
 import type { RiderPose } from "../rider/rider-view";
 
 const FULL_STEER_ANGLE = 0.35;
 const FORK_PIVOT = new THREE.Vector3(0, 0.95, -0.4);
-const LEFT_GRIP = new THREE.Vector3(-0.32, 1.047, -0.21);
-const RIGHT_GRIP = new THREE.Vector3(0.32, 1.047, -0.21);
 const UP = new THREE.Vector3(0, 1, 0);
+
+const onRight = (point: readonly [number, number, number]) => new THREE.Vector3(...point);
+const onLeft = ([x, y, z]: readonly [number, number, number]) => new THREE.Vector3(-x, y, z);
 
 /** The turn of the fork about its upright axis, positive to the left. */
 export function forkAngle(steer: number, speed: number): number {
   return (-steer * FULL_STEER_ANGLE) / (1 + speed / 4);
 }
 
-export function restingRider(): RiderPose {
+export function restingRider({ rightGrip, rightFootrest }: BikeFit): RiderPose {
   return {
-    leftHand: LEFT_GRIP.clone(),
-    rightHand: RIGHT_GRIP.clone(),
-    leftFoot: new THREE.Vector3(-0.19, 0.385, -0.05),
-    rightFoot: new THREE.Vector3(0.19, 0.385, -0.05),
+    leftHand: onLeft(rightGrip),
+    rightHand: onRight(rightGrip),
+    leftFoot: onLeft(rightFootrest),
+    rightFoot: onRight(rightFootrest),
     standing: 0,
   };
 }
 
-export function holdGrips(rider: RiderPose, angle: number): void {
-  const turnWithFork = (hand: THREE.Vector3, grip: THREE.Vector3) =>
-    hand.copy(grip).sub(FORK_PIVOT).applyAxisAngle(UP, angle).add(FORK_PIVOT);
-  turnWithFork(rider.leftHand, LEFT_GRIP);
-  turnWithFork(rider.rightHand, RIGHT_GRIP);
+export function holdGrips(rider: RiderPose, { rightGrip }: BikeFit, angle: number): void {
+  const turnWithFork = (hand: THREE.Vector3) => hand.sub(FORK_PIVOT).applyAxisAngle(UP, angle).add(FORK_PIVOT);
+  turnWithFork(rider.leftHand.copy(onLeft(rightGrip)));
+  turnWithFork(rider.rightHand.copy(onRight(rightGrip)));
 }
