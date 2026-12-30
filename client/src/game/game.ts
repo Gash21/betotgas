@@ -178,7 +178,7 @@ export class Game {
   private placeCamera(seconds: number): void {
     const { bike, road, rig, stage } = this;
     const pose = poseOf(this.ride, this.input);
-    bike.update(pose, road, seconds, stage.camera.position);
+    bike.update(pose, road, this.screen === "pause" ? 0 : seconds, stage.camera.position);
     bike.root.updateWorldMatrix(true, true);
     bike.showFromCockpit(false);
     if (!this.cameraViews.some((view) => view(pose, seconds))) rig.follow(pose, road, seconds);

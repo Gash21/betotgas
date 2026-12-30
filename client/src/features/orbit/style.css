@@ -1,0 +1,11 @@
+#settings > #look-hint { order: 0; font-size: 0.9rem; }
+.panel { transition: opacity 0.2s; }
+body.is-looking .panel { opacity: 0; }
+body.is-looking .panel button { pointer-events: none; }
+
+@media (max-height: 460px) {
+  #look-hint { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { transition: none; }
+}
