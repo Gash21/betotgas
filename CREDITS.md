@@ -12,6 +12,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Metal grit, in the same file | BehanSean | [metal scrape 2](https://freesound.org/s/422437/), from the preview file | CC0 1.0 | Filtered, evened out and built into a loop |
 | Slide over the road, in the same file | dslrguide | [Scraping Stone](https://freesound.org/s/321488/), from the preview file | CC0 1.0 | Filtered and built into a loop |
 | Road shapes, `client/src/content/routes/shapes` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0, which also covers the files in that folder | One section cut out, smoothed and turned into bends |
+| Place of the landmarks and of Masjid Atta'awun in `client/src/content/routes/puncak.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The model is our own, sized after the outline |
 | Road heights, `client/src/content/routes/shapes` | NASA SRTM | <https://www.earthdata.nasa.gov/data/instruments/srtm> | Public domain | Sampled along the road and smoothed |
 
 Libraries: [Three.js](https://threejs.org) (MIT). Models are built with [Sculta](https://github.com/wrong-nebula/sculta).

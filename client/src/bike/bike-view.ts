@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { BIKES, OUTFITS, type BikeFit } from "../content/catalog";
+import { BIKES, type BikeFit } from "../content/catalog";
 import type { Models } from "../content/models";
+import { dressedAs } from "../content/rider-look";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Fall } from "../sim/ride/crash";
@@ -165,7 +166,7 @@ export class BikeView {
       group.add(...parts);
       return group;
     };
-    this.rider = new RiderView(models, OUTFITS.get(look.outfit), personalize);
+    this.rider = new RiderView(models, dressedAs(look), personalize);
 
     const { plate, wheelRadius } = this.fit;
     this.plate.mesh.position.set(...plate.position);

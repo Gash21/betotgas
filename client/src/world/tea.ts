@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
-import { bankHeight, type Terrain } from "./terrain";
+import { bankAt, lawnShareAt, type Terrain } from "./terrain";
 
 const CHUNK_LENGTH = 70;
 const HEDGE_LENGTH = 2.3;
@@ -110,9 +110,8 @@ export function plantTea(road: Road, terrain: Terrain): THREE.Group {
       if (distance < 15 && stops.some((stop) => stop.side === side && Math.abs(stop.s - at) < PAD_CLEARANCE)) continue;
       const { x, y, z } = road.toWorld(at, side * distance);
       if (distance > 14 && terrain.distanceToRoad(x, z) < distance - 2) continue;
-      const bank = distance < BANK_REACH
-        ? y + bankHeight(stops, at, side * distance, road.cliffShareAt(at, side))
-        : -Infinity;
+      if (lawnShareAt(road, at, side * distance) > 0.25) continue;
+      const bank = distance < BANK_REACH ? y + bankAt(road, at, side * distance) : -Infinity;
       placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)), z);
       placement.rotation.set(0, Math.PI / 2 - heading + (random() - 0.5) * 0.08, 0);
       placement.scale.set(1.04, 0.85 + random() * 0.3, 0.95 + random() * 0.2);
