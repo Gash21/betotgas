@@ -17,6 +17,7 @@ test("each step gives up exactly one thing", () => {
       quality.pixelRatio !== before.pixelRatio,
       quality.shadowSize !== before.shadowSize || quality.shadowReach !== before.shadowReach,
       quality.drawDistance !== before.drawDistance,
+      quality.mirrorInterval !== before.mirrorInterval,
     ];
     expect(changed.filter(Boolean)).toHaveLength(1);
   });

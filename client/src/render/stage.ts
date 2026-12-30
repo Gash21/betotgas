@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { Graphics, type GraphicsLevel, type Quality } from "./graphics";
+import { NAME_LAYER } from "../bike/bike-view";
+import { Graphics,type GraphicsLevel, type Quality } from "./graphics";
 
 /** Owns the canvas and the scene, and lowers the graphics when the phone is slow. */
 export class Stage {
@@ -15,6 +16,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
+    this.camera.layers.enable(NAME_LAYER);
     this.resize();
     window.addEventListener("resize", () => this.resize());
   }
