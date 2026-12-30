@@ -1,15 +1,16 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
+import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
 import { engineBrakingShare, isShiftingUp, nextEngineSpeed, nextGear } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 export const STEP_SECONDS = 1 / 120;
-export const GRAVITY = 9.81;
 
 const FRONT_WEIGHT_SHARE = 0.5;
-const CRASH_SECONDS = 2.2;
 const CRASH_MIN_SPEED = 5;
 const BARRIER_CRASH_SPEED = 4.5;
 const REAR_SLIDE_CRASH_LEAN = 0.3;
+/** A rear tyre this far gone that grips again at once throws the bike over. */
+const HIGHSIDE_SLIDE = 0.7;
 const VERGE_DRAG = 2.5;
 /** Share of the grip in use above which a tyre starts to slide. */
 const SLIDE_START = 0.97;
@@ -73,6 +74,11 @@ export interface RideState {
   wheelieRate: number;
   /** 0 is seated, 1 is up on the pegs. */
   standing: number;
+  /** What put the bike down, until the rider is up again. */
+  fall: Fall | null;
+  /** Radians the bike on the ground has turned away from the way it slides. */
+  spin: number;
+  spinRate: number;
   crashSecondsLeft: number;
   crashes: number;
   scraping: boolean;
@@ -89,26 +95,8 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
     frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     wheelie: 0, wheelieRate: 0, standing: 0,
-    crashSecondsLeft: 0, crashes: 0, scraping: false, finished: false,
+    fall: null, spin: 0, spinRate: 0, crashSecondsLeft: 0, crashes: 0, scraping: false, finished: false,
   };
-}
-
-function crash(state: RideState): RideState {
-  return {
-    ...state,
-    acceleration: 0, engineSpeed: 0, gear: 0, frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
-    crashSecondsLeft: CRASH_SECONDS, crashes: state.crashes + 1,
-  };
-}
-
-function slideOnCrash(state: RideState): RideState {
-  const crashSecondsLeft = state.crashSecondsLeft - STEP_SECONDS;
-  if (crashSecondsLeft <= 0) {
-    return { ...startingState(state.s), crashes: state.crashes };
-  }
-  const speed = Math.max(0, state.speed - 9 * STEP_SECONDS);
-  const wheelie = Math.max(0, state.wheelie - 3 * STEP_SECONDS);
-  return { ...state, wheelie, crashSecondsLeft, speed, s: state.s + speed * STEP_SECONDS };
 }
 
 /** What a tyre gives of the asked braking or driving force, since cornering takes its share of the grip first. */
@@ -149,7 +137,10 @@ function wheelieStep(state: RideState, input: RideInput, throttle: number, rearL
 }
 
 export function step(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): RideState {
-  if (state.crashSecondsLeft > 0) return slideOnCrash(state);
+  if (state.crashSecondsLeft > 0) {
+    const down = slideDown(state, road, STEP_SECONDS);
+    return down.crashSecondsLeft > 0 ? down : { ...startingState(down.s), crashes: down.crashes };
+  }
 
   const point = road.at(state.s);
   const grip = tuning.tyreGrip * road.gripAt(state.s, state.d);
@@ -233,13 +224,18 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   };
 
   const lostFront = frontSlide >= 1;
-  const lostRear = rearSlide >= 1 && Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
-  if (wheelie > tuning.wheelieLimit) return crash(next);
-  if ((lostFront || lostRear) && nextSpeed > CRASH_MIN_SPEED) return crash(next);
+  const isLeaning = Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
+  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rear.gripUse < SLIDE_START;
+  if (wheelie > tuning.wheelieLimit) return fallDown(next, "flip");
+  if (nextSpeed > CRASH_MIN_SPEED) {
+    if (lostFront) return fallDown(next, "front");
+    if (isLeaning && rearSlide >= 1) return fallDown(next, "rear");
+    if (isLeaning && hasSnappedBack) return fallDown(next, "highside");
+  }
 
   if (Math.abs(d) > BARRIER_OFFSET) {
     const side = Math.sign(d);
-    if (sideways * side > BARRIER_CRASH_SPEED) return crash({ ...next, d: side * BARRIER_OFFSET });
+    if (sideways * side > BARRIER_CRASH_SPEED) return bounceOffBarrier(fallDown(next, "barrier"));
     next.d = side * BARRIER_OFFSET;
     next.heading = -side * Math.min(Math.abs(heading) * 0.4, 0.06);
     next.speed *= 0.995;

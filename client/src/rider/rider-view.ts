@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
 import { Joints, LIMBS } from "./joints";
+import { LimpBody } from "./limp-body";
 import { shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
@@ -61,6 +63,8 @@ export class RiderView {
   private readonly bones = LIMBS.map(() => new THREE.Bone());
   private readonly skeleton: THREE.Skeleton;
   private readonly clothes: THREE.Material[] = [];
+  private readonly limbs: THREE.SkinnedMesh[] = [];
+  private limp: LimpBody | null = null;
 
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
@@ -91,14 +95,44 @@ export class RiderView {
       const mesh = new THREE.SkinnedMesh(geometry, materials.get(material));
       mesh.castShadow = true;
       mesh.boundingSphere = BODY_BOUNDS;
+      this.limbs.push(mesh);
       mesh.bind(this.skeleton, new THREE.Matrix4());
       this.root.add(mesh);
     }
   }
 
   update(pose: RiderPose): void {
-    const { position, turn } = this.joints;
     this.joints.solve(pose);
+    this.showJoints();
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
+    this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
+  }
+
+  /** Takes the rider off the bike, and gives where their body is in the world. */
+  letGo(): Record<BodyPoint, Vector> {
+    this.limp = new LimpBody(this.joints, this.root);
+    this.setCulling(false);
+    return this.limp.start;
+  }
+
+  /** Lays a rider who let go where the ragdoll is. Call after the bike has moved. */
+  follow(ragdoll: Ragdoll): void {
+    this.limp?.follow((name) => ragdoll.point(name));
+    this.showJoints();
+  }
+
+  holdOn(): void {
+    this.limp = null;
+    this.setCulling(true);
+  }
+
+  /** The bounds of the limbs are only right on the seat. */
+  private setCulling(isCulled: boolean): void {
+    for (const limb of this.limbs) limb.frustumCulled = isCulled;
+  }
+
+  private showJoints(): void {
+    const { position, turn } = this.joints;
     this.torso.position.copy(position.torso);
     this.torso.quaternion.copy(turn.torso);
     this.head.position.copy(position.head);
@@ -108,8 +142,6 @@ export class RiderView {
       bone.position.copy(position[name]);
       bone.quaternion.copy(turn[name]);
     });
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
-    this.eye.position.x = position.head.x * EYE_FOLLOWS_HEAD;
   }
 
   showFromCockpit(isCockpit: boolean): void {
