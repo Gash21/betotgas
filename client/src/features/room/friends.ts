@@ -53,7 +53,7 @@ export class Friends {
       view.root.visible = motion !== null;
       if (!motion) continue;
       const pose = motion.poseAt(now);
-      poses.set(id, pose);
+      poses.set(id, { ...pose, bike: friend.profile.bike });
       friend.wheelie += (pose.wheelie - friend.wheelie) * blend;
       friend.standing += ((pose.flags & RideFlag.standing ? 1 : 0) - friend.standing) * blend;
       view.update({

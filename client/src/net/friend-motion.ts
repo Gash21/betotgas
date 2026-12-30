@@ -1,4 +1,4 @@
-import type { NetworkRideState } from "./codec";
+import { RideFlag, type NetworkRideState } from "./codec";
 
 const MAX_PREDICTION_MS = 700;
 const MAX_SIDEWAYS_PREDICTION_MS = 350;
@@ -53,14 +53,17 @@ export class FriendMotion {
     const errorLeft = Math.exp(-age / ERROR_BLEND_MS);
     const s = latest.s + latest.speed * Math.cos(latest.heading) * ahead + error.s * errorLeft;
     const d = latest.d + latest.speed * Math.sin(latest.heading) * sidewaysAhead + error.d * errorLeft;
-    const { flags, wheelie, steer, gesture, engine } = latest;
+    const { wheelie, steer, gesture, engine } = latest;
+    const isLost = age > MAX_PREDICTION_MS;
     return {
-      flags, wheelie, steer, gesture, engine,
+      wheelie, steer, gesture, engine,
+      // A phone that lost its connection while honking would honk until the server lets go of it.
+      flags: isLost ? latest.flags & ~RideFlag.horn : latest.flags,
       s: Math.min(Math.max(s, 0), this.roadLength),
       d: clampMagnitude(d, MAX_FRIEND_OFFSET),
       heading: latest.heading + error.heading * errorLeft,
       lean: latest.lean + error.lean * errorLeft,
-      speed: age > MAX_PREDICTION_MS ? 0 : latest.speed,
+      speed: isLost ? 0 : latest.speed,
     };
   }
 
