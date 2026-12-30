@@ -35,7 +35,7 @@ const SHAPES: Record<KnockKind, Shape> = {
     rings: [{ hertz: 62, decaySeconds: 0.07, gain: 1 }, { hertz: 118, decaySeconds: 0.045, gain: 0.7 }, { hertz: 410, decaySeconds: 0.016, gain: 0.25 }],
   },
   crash: {
-    seconds: 0.7, noise: 0.9, noiseDecay: 0.008, volume: 0.8,
+    seconds: 0.7, noise: 0.9, noiseDecay: 0.008, volume: 0.62,
     rings: [
       { hertz: 78, decaySeconds: 0.06, gain: 1 }, { hertz: 215, decaySeconds: 0.035, gain: 0.8 }, { hertz: 540, decaySeconds: 0.025, gain: 0.5 },
       { hertz: 1270, decaySeconds: 0.045, gain: 0.25 }, { hertz: 2890, decaySeconds: 0.03, gain: 0.15 },
