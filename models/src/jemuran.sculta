@@ -1,0 +1,10 @@
+def paint_pole(m) = m | mat("bamboo", color=(0.62,0.50,0.30), roughness=0.85)
+def cloth(x,width,length) = box(width,0.03,length,at=(x,0,1.66-length/2))
+
+poles = union([cyl(0.035,1.85,segs=6,at=(x,0,0.8)) for x in [-1.5,1.5]]) | paint_pole()
+line = cyl(0.012,3.0,segs=5,axis=x,at=(0,0,1.66)) | paint_pole()
+shirt = cloth(-1.05,0.46,0.62) | add(box(0.78,0.03,0.2,at=(-1.05,0,1.55))) | mat("red", color=(0.62,0.14,0.12), roughness=0.95)
+sarong = cloth(-0.25,0.62,0.98) | mat("blue", color=(0.14,0.27,0.45), roughness=0.95)
+stripe = union([box(0.625,0.036,0.06,at=(-0.25,0,1.4-i*0.22)) for i in range(4)]) | mat("white", color=(0.88,0.86,0.80), roughness=0.95)
+towel = cloth(0.45,0.5,0.7) | mat("yellow", color=(0.86,0.62,0.16), roughness=0.95)
+small = cloth(1.05,0.36,0.45) | add(box(0.58,0.03,0.16,at=(1.05,0,1.57))) | mat("white", color=(0.88,0.86,0.80), roughness=0.95)

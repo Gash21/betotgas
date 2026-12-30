@@ -1,0 +1,12 @@
+def paint_bamboo(m) = m | mat("bamboo", color=(0.66,0.51,0.27), roughness=0.8)
+def paint_thatch(m) = m | mat("thatch", color=(0.33,0.25,0.16), roughness=1)
+
+posts = union([cyl(0.055,3.06,segs=7,at=(x,y,0.93)) for x in [-1.05,1.05] for y in [-0.85,0.85]]) | paint_bamboo()
+deck = box(2.4,2.0,0.08,at=(0,0,0.75)) | paint_bamboo()
+slats = union([box(0.05,2.02,0.03,at=(-1.1+i*0.22,0,0.80)) for i in range(11)]) | mat("bamboo_dark", color=(0.45,0.33,0.17), roughness=0.85)
+rails = union([cyl(0.035,2.1,segs=6,axis=x,at=(0,0.85,z)) for z in [1.1,1.35]]) | add(union([cyl(0.035,1.7,segs=6,axis=y,at=(x,0,z)) for x in [-1.05,1.05] for z in [1.1,1.35]])) | paint_bamboo()
+roof_front = extrude2d([(-1.45,1.98),(0,2.95),(0,3.12),(-1.45,2.12)], -1.55, 1.55, plane="yz") | paint_thatch()
+roof_back = extrude2d([(1.45,1.98),(0,2.95),(0,3.12),(1.45,2.12)], -1.55, 1.55, plane="yz") | paint_thatch()
+layers = union([box(3.16,0.10,0.10,at=(0,-1.42+i*0.36,2.12+i*0.242),rot=(34,0,0)) for i in range(4)]) | mat("thatch_light", color=(0.44,0.35,0.22), roughness=1)
+ridge = cyl(0.09,3.2,segs=7,axis=x,at=(0,0,3.10)) | paint_bamboo()
+ladder = union([cyl(0.03,1.1,segs=5,at=(x,-1.15,0.32),rot=(-22,0,0)) for x in [-0.25,0.25]]) | add(union([cyl(0.025,0.5,segs=5,axis=x,at=(0,-1.27+i*0.12,0.05+i*0.27)) for i in range(3)])) | paint_bamboo()
