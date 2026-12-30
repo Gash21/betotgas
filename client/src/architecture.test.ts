@@ -5,7 +5,7 @@ const MAY_IMPORT: Record<string, readonly string[]> = {
   sim: [],
   content: ["sim"],
   input: ["sim"],
-  audio: [],
+  audio: ["content", "sim"],
   net: ["content"],
   rider: ["content", "sim"],
   bike: ["rider", "content", "sim"],

@@ -1,10 +1,9 @@
-const IDLE_HERTZ = 34;
-const HERTZ_PER_SPEED = 4.6;
+import type { EngineSound } from "../content/catalog";
+import type { Telemetry } from "../sim/ride/telemetry";
+import { EngineVoice } from "./engine-voice";
 
 export interface SoundState {
-  speed: number;
-  throttle: number;
-  slide: number;
+  telemetry: Telemetry;
   isHonking: boolean;
   isRiding: boolean;
 }
@@ -12,9 +11,6 @@ export interface SoundState {
 interface Voices {
   context: AudioContext;
   master: GainNode;
-  engine: OscillatorNode[];
-  engineFilter: BiquadFilterNode;
-  engineGain: GainNode;
   windGain: GainNode;
   skidGain: GainNode;
   hornGain: GainNode;
@@ -23,14 +19,21 @@ interface Voices {
 /** Every sound is synthesized, so there are no audio files to download. */
 export class Sound {
   private voices: Voices | null = null;
+  private engine: EngineVoice | null = null;
+  private engineSound: EngineSound | null = null;
   private isMuted = false;
 
   /** Browsers only allow audio after a tap. */
-  start(): void {
+  start(engineSound: EngineSound): void {
     if (!this.voices) {
       ignoreSilentSwitch();
       this.voices = createVoices();
       this.setMuted(this.isMuted);
+    }
+    if (engineSound !== this.engineSound) {
+      this.engine?.stop();
+      this.engine = new EngineVoice(this.voices.context, this.voices.master, engineSound);
+      this.engineSound = engineSound;
     }
     this.resume();
   }
@@ -43,17 +46,15 @@ export class Sound {
     if (this.voices?.context.state !== "running") this.voices?.context.resume().catch(() => {});
   }
 
-  update({ speed, throttle, slide, isHonking, isRiding }: SoundState): void {
+  update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { context, engine, engineFilter, engineGain, windGain, skidGain, hornGain } = this.voices;
+    const { speed, frontSlip, rearSlip } = telemetry;
+    const { context, windGain, skidGain, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
-    const hertz = IDLE_HERTZ + speed * HERTZ_PER_SPEED + throttle * 14;
-    engine.forEach((oscillator, index) => glide(oscillator.frequency, hertz * (index + 1) * (1 + index * 0.004), 0.06));
-    glide(engineFilter.frequency, 260 + throttle * 700 + speed * 25, 0.08);
-    glide(engineGain.gain, isRiding ? 0.1 + throttle * 0.12 : 0, 0.08);
+    this.engine?.update(telemetry, isRiding);
     glide(windGain.gain, isRiding ? Math.min((speed / 30) ** 2, 1) * 0.2 : 0, 0.15);
-    glide(skidGain.gain, isRiding && speed > 2 ? slide * 0.25 : 0, 0.04);
+    glide(skidGain.gain, isRiding && speed > 2 ? Math.max(frontSlip, rearSlip) * 0.25 : 0, 0.04);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
@@ -79,12 +80,6 @@ function createVoices(): Voices {
     return gain;
   };
 
-  const engineGain = silent();
-  const engineFilter = new BiquadFilterNode(context, { type: "lowpass", frequency: 300, Q: 2 });
-  engineFilter.connect(engineGain);
-  const engine = [new OscillatorNode(context, { type: "sawtooth" }), new OscillatorNode(context, { type: "square" })];
-  for (const oscillator of engine) oscillator.connect(engineFilter);
-
   const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
@@ -100,6 +95,6 @@ function createVoices(): Voices {
   hornFilter.connect(hornGain);
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
-  for (const source of [...engine, noise, ...horn]) source.start();
-  return { context, master, engine, engineFilter, engineGain, windGain, skidGain, hornGain };
+  for (const source of [noise, ...horn]) source.start();
+  return { context, master, windGain, skidGain, hornGain };
 }

@@ -7,6 +7,21 @@ export default {
   name: "Matic touring",
   near,
   far,
+  sound: {
+    cylinders: 1,
+    idleRpm: 1700,
+    limiterRpm: 8800,
+    exhaust: [
+      { hertz: 92, decaySeconds: 0.022, gain: 1 },
+      { hertz: 215, decaySeconds: 0.014, gain: 0.8 },
+      { hertz: 470, decaySeconds: 0.008, gain: 0.55 },
+      { hertz: 930, decaySeconds: 0.004, gain: 0.3 },
+    ],
+    crackle: 0.35,
+    intake: 0.12,
+    valves: 0.16,
+    beltWhine: 1,
+  },
   tuning: {
     maxDrive: 3.6,
     power: 55,
