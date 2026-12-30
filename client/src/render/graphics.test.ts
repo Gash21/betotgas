@@ -1,0 +1,57 @@
+import { expect, test } from "vitest";
+import { Graphics, QUALITY_STEPS, type GraphicsLevel } from "./graphics";
+
+const BEST = QUALITY_STEPS[0];
+const FASTEST = QUALITY_STEPS.at(-1);
+
+function run(graphics: Graphics, secondsPerFrame: () => number, checks = 20): number {
+  let changes = 0;
+  for (let frame = 0; frame < checks * 60; frame++) if (graphics.measure(secondsPerFrame())) changes++;
+  return changes;
+}
+
+test("each step gives up exactly one thing", () => {
+  QUALITY_STEPS.slice(1).forEach((quality, index) => {
+    const before = QUALITY_STEPS[index]!;
+    const changed = [
+      quality.pixelRatio !== before.pixelRatio,
+      quality.shadowSize !== before.shadowSize || quality.shadowReach !== before.shadowReach,
+      quality.drawDistance !== before.drawDistance,
+    ];
+    expect(changed.filter(Boolean)).toHaveLength(1);
+  });
+});
+
+test("a phone held at 30 FPS by battery saving keeps its picture", () => {
+  expect(run(new Graphics(), () => 1 / 30)).toBe(0);
+});
+
+test("a slow phone drops to the fastest step and climbs back after a slow spell", () => {
+  const graphics = new Graphics();
+  run(graphics, () => 1 / 20);
+  expect(graphics.quality).toBe(FASTEST);
+  run(graphics, () => 1 / 60);
+  expect(graphics.quality).toBe(BEST);
+});
+
+test("it settles on the best step the phone can hold", () => {
+  const graphics = new Graphics();
+  const changes = run(graphics, () => (graphics.quality.pixelRatio > 1.6 ? 1 / 24 : 1 / 60), 100);
+  expect(changes).toBeLessThan(6);
+  expect(graphics.quality).toBe(QUALITY_STEPS[1]);
+});
+
+test("one long hitch changes nothing", () => {
+  const graphics = new Graphics();
+  let frame = 0;
+  expect(run(graphics, () => (frame++ === 5 ? 3 : 1 / 45), 2)).toBe(0);
+});
+
+test("a chosen level never changes by itself", () => {
+  for (const [level, quality, seconds] of [["realistic", BEST, 1 / 10], ["light", FASTEST, 1 / 120]] as const) {
+    const graphics = new Graphics();
+    graphics.setLevel(level satisfies GraphicsLevel);
+    expect(run(graphics, () => seconds)).toBe(0);
+    expect(graphics.quality).toBe(quality);
+  }
+});

@@ -66,6 +66,7 @@ export class Game {
   constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
     this.rig = new CameraRig(stage.camera);
     this.atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
+    stage.onQuality((quality) => this.atmosphere.setQuality(quality));
     this.world = new World(this.road, models);
     this.bikeSpec = BIKES.get(profile.bike);
     this.telemetry = this.readTelemetry();

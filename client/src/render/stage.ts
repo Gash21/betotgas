@@ -1,12 +1,13 @@
 import * as THREE from "three";
-import { Resolution } from "./resolution";
+import { Graphics, type GraphicsLevel, type Quality } from "./graphics";
 
-/** Owns the canvas and the scene, and lowers resolution when the phone is slow. */
+/** Owns the canvas and the scene, and lowers the graphics when the phone is slow. */
 export class Stage {
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.06, 340);
   readonly scene = new THREE.Scene();
   readonly renderer: THREE.WebGLRenderer;
-  private readonly resolution = new Resolution(window.devicePixelRatio);
+  private readonly graphics = new Graphics();
+  private readonly qualityListeners: ((quality: Quality) => void)[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -28,15 +29,33 @@ export class Stage {
     return texture;
   }
 
+  setGraphics(level: GraphicsLevel): void {
+    this.graphics.setLevel(level);
+    this.applyQuality();
+  }
+
+  /** Calls the listener now and whenever the graphics change. */
+  onQuality(listener: (quality: Quality) => void): void {
+    this.qualityListeners.push(listener);
+    listener(this.graphics.quality);
+  }
+
   render(frameSeconds: number): void {
     this.renderer.render(this.scene, this.camera);
-    if (this.resolution.measure(frameSeconds)) this.resize();
+    if (this.graphics.measure(frameSeconds)) this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    this.resize();
+    for (const listener of this.qualityListeners) listener(this.graphics.quality);
   }
 
   private resize(): void {
-    this.renderer.setPixelRatio(this.resolution.pixelRatio);
+    const { pixelRatio, drawDistance } = this.graphics.quality;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.far = drawDistance;
     this.camera.updateProjectionMatrix();
   }
 }
