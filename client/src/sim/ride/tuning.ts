@@ -5,7 +5,13 @@ export interface BikeTuning {
   power: number;
   airDrag: number;
   rollingDrag: number;
+  /** Metres per second squared with the throttle shut at the limiter. */
   engineBrake: number;
+  /** Road speed at the limiter in the shortest and the longest ratio. */
+  shortGearSpeed: number;
+  longGearSpeed: number;
+  /** Below this road speed the clutch opens. */
+  clutchSpeed: number;
   /** Metres per second squared at full lever. */
   frontBrake: number;
   rearBrake: number;

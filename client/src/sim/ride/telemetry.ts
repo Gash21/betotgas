@@ -1,5 +1,6 @@
 import type { Road, Surface } from "../road/road";
 import type { RideInput, RideState } from "./bike";
+import { engineBrakingShare } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 /** What the bike is doing, for sound, effects and displays. Shares run from 0 to 1. */
@@ -20,21 +21,17 @@ export interface Telemetry {
   surface: Surface;
 }
 
-const THROTTLE_ENGINE_SHARE = 0.35;
-const CLUTCH_SPEED = 3;
-
 const share = (value: number) => Math.min(Math.max(value, 0), 1);
 
 export function telemetryOf(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): Telemetry {
   const { speed } = state;
   const isRiding = state.crashSecondsLeft === 0;
   const throttle = isRiding && !state.finished ? share(input.throttle) : 0;
-  const topSpeed = Math.cbrt(tuning.power / tuning.airDrag);
   return {
     speed,
-    engineSpeed: share((speed / topSpeed) * (1 - THROTTLE_ENGINE_SHARE) + throttle * THROTTLE_ENGINE_SHARE),
+    engineSpeed: state.engineSpeed,
     engineLoad: throttle,
-    engineBraking: isRiding ? (1 - throttle) * share(speed / CLUTCH_SPEED) : 0,
+    engineBraking: isRiding ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
     frontBrake: share(input.frontBrake),
     rearBrake: share(input.rearBrake),
     frontSlip: state.frontSlide,
