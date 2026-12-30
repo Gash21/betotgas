@@ -1,0 +1,11 @@
+#controls > .signal { --size: 46px; margin-bottom: 162px; font-size: 1rem; }
+#controls > #signal-left { left: var(--left); }
+#controls > #signal-right { left: calc(var(--left) + 56px); }
+#controls > .signal[aria-pressed="true"] { background: #2fbf5a; border-color: #2fbf5a; color: var(--paper); }
+
+@media (max-width: 480px) {
+  #controls > .signal { margin-bottom: 236px; }
+}
+@media (max-height: 460px) and (min-width: 560px) {
+  #controls > .signal { margin-bottom: 76px; }
+}

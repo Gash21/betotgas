@@ -11,6 +11,8 @@ import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { ControlParts, type Controls } from "./controls";
+import { Dashboard } from "./dashboard";
+import { Lights } from "./lights";
 import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
 import { RunningGear } from "./running-gear";
@@ -43,6 +45,9 @@ export interface BikePose {
   /** How hard the last bump hit each wheel, from 0 to 1. Only known for the rider's own bike. */
   frontJolt?: number;
   rearJolt?: number;
+  /** From 0 to 1, and 0 for the first gear. Only known for the rider's own bike. */
+  engineSpeed?: number;
+  gear?: number;
   /** Only known for the rider's own bike. Friends just show that they brake. */
   controls?: Controls;
   /** Only known for the rider's own bike. */
@@ -97,7 +102,9 @@ export class BikeView {
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
-  private readonly dashboard = new TextPanel(0.14, 0.075, "#fff6dc", "#0c0f11");
+  private readonly dashboard = new Dashboard(0.14, 0.075);
+  readonly lights: Lights;
+  private readonly hasGears: boolean;
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
   private readonly fork: THREE.Object3D;
@@ -142,7 +149,10 @@ export class BikeView {
     const bikeModels = models.bikes.get(BIKES.get(look.bike).id) ?? [...models.bikes.values()][0]!;
     this.near = personalize(bikeModels.near);
     this.far = personalize(bikeModels.far);
-    this.controls = new ControlParts(this.near, BIKES.get(look.bike).tuning.hasSteplessGearbox);
+    this.lights = new Lights(this.near);
+    this.ownMaterials.push(...this.lights.materials);
+    this.hasGears = !BIKES.get(look.bike).tuning.hasSteplessGearbox;
+    this.controls = new ControlParts(this.near, !this.hasGears);
     this.riderPose.hold = this.controls.hold;
     this.riderPose.posture = this.poise.posture;
     this.runningGear = new RunningGear(this.near, this.fit);
@@ -168,12 +178,11 @@ export class BikeView {
     this.plate.mesh.position.set(...plate.position);
     this.plate.mesh.rotation.x = plate.tilt;
     this.plate.show(look.plate || name || "BETOT");
-    this.dashboard.show("0");
 
     const bike = new THREE.Group();
     bike.position.set(0, -wheelRadius, -WHEELBASE / 2);
     bike.add(
-      facingForward(this.near, this.far), this.rider.root, this.plate.mesh, this.dashboard.mesh,
+      facingForward(this.near, this.far, this.lights.beam), this.rider.root, this.plate.mesh, this.dashboard.mesh,
       this.rearViewPoint,
     );
     this.thrown = new Thrown(this.rider, bike);
@@ -229,7 +238,15 @@ export class BikeView {
       wheelie: pose.wheelie, windUp: clutch * engineLoad,
     }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
-    this.dashboard.show(String(Math.round(pose.speed * 3.6)));
+    this.lights.update(pose.isFallen, seconds, camera);
+    this.dashboard.show({
+      kilometresPerHour: Math.round(pose.speed * 3.6),
+      engineSpeed: pose.engineSpeed,
+      gear: this.hasGears && pose.gear !== undefined ? pose.gear + 1 : undefined,
+      isLeftLit: this.lights.isLit.left,
+      isRightLit: this.lights.isLit.right,
+      isHighBeam: this.lights.isPassing,
+    });
 
     const isNear = this.root.position.distanceTo(camera) < FAR_DISTANCE;
     this.near.visible = isNear;
@@ -282,6 +299,7 @@ export class BikeView {
     this.plate.dispose();
     this.dashboard.dispose();
     this.rider.dispose();
+    this.lights.beam.dispose();
     this.root.removeFromParent();
     for (const material of this.ownMaterials) material.dispose();
     this.tag?.material.map?.dispose();

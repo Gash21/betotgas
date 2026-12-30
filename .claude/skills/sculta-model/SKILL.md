@@ -20,8 +20,8 @@ Sources are `models/src/<name>.sculta`. GLB files are build output, so change th
 - Metres, Z up, front facing -Y in the source. Real size.
 - The origin is on the ground at the centre. A bike's origin is the ground point midway between the axles.
 - A bike has the groups `fork`, `fork/wheel_front` and `wheel_rear`, because the client animates them by name. The levers are `fork/lever_left` and `fork/lever_right`, each with its pivot at the clamp. A bike with gears also has `gear_pedal` on the left and `brake_pedal` on the right. Everything else is body.
+- The brake light uses the material `brake`, and every other lens uses `lamp`. Put the turn signal lenses in the groups `signal_left` and `signal_right`, and the bolt-on driving lamps in `fork/spot_lamps`. The client lights them by these names and hides the driving lamps until they are fitted.
 - The client moves the suspension by part name. In the `fork` group, `caliper`, `legs`, `fork_legs` and everything named `fender...` slide with the front wheel, so let the tubes reach 10 cm into each other. The swing arm and shock parts are listed under `suspension` in the bike's file in `client/src/content/bikes`. Tyre parts are named `tyre_...` and `tread_...`, because they flatten on the road.
-- The brake light uses the material `brake`.
 - Use at most 10 materials per model. Mirror faces use the material `mirror`. The part that takes the player's colour uses the material `paint`.
 
 ## Triangle budgets
