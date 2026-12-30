@@ -8,6 +8,15 @@ const SHIFT_IS_DONE_WITHIN = 0.03;
 const SHIFT_SECONDS = 0.34;
 const CLUTCH_IN_SECONDS = 0.07;
 const CLUTCH_OUT_SECONDS = 0.16;
+const PUSH_ON_SECONDS = 1;
+const EASE_OFF_SECONDS = 3;
+/** Metres per second below which the engine would stall without the clutch. */
+const STALL_SPEED = 1;
+const FREE_REV_PER_SECOND = 2.4;
+const FREE_FALL_PER_SECOND = 1.1;
+/** How long the clutch slips after the rider lets it go, while the engine falls to the road speed. */
+export const BITE_SECONDS = 0.25;
+const BITE_DROP_PER_SECOND = 4;
 const CRUISE_ENGINE_SPEED = 0.2;
 const FULL_THROTTLE_ENGINE_SPEED = 0.85;
 const CLUTCH_SLIP_ENGINE_SPEED = 0.4;
@@ -32,13 +41,18 @@ export function isShiftingUp(engineSpeed: number, gear: number, speed: number, t
   return !tuning.hasSteplessGearbox && gear > 0 && engineSpeed > gearedEngineSpeed(gear, speed, tuning) + SHIFT_IS_DONE_WITHIN;
 }
 
-/** Index of the gear after one step. The rider shifts early when cruising and late at full throttle. */
-export function nextGear(gear: number, throttle: number, speed: number, tuning: BikeTuning): number {
+/** How hard the rider means to ride. It lags behind the throttle, so blipping it does not change gear. */
+export function nextEffort(effort: number, throttle: number, seconds: number): number {
+  return clamp(throttle, effort - seconds / EASE_OFF_SECONDS, effort + seconds / PUSH_ON_SECONDS);
+}
+
+/** Index of the gear after one step. The rider shifts early when cruising and late when riding hard. */
+export function nextGear(gear: number, effort: number, speed: number, tuning: BikeTuning): number {
   if (tuning.hasSteplessGearbox) return 0;
   const engineSpeedIn = (index: number) => speed / tuning.gearSpeeds[index]!;
   const isLast = gear === tuning.gearSpeeds.length - 1;
-  if (!isLast && engineSpeedIn(gear) > SHIFT_UP.cruising + throttle * (SHIFT_UP.fullThrottle - SHIFT_UP.cruising)) return gear + 1;
-  if (gear > 0 && engineSpeedIn(gear - 1) < SHIFT_DOWN.cruising + throttle * (SHIFT_DOWN.fullThrottle - SHIFT_DOWN.cruising)) return gear - 1;
+  if (!isLast && engineSpeedIn(gear) > SHIFT_UP.cruising + effort * (SHIFT_UP.fullThrottle - SHIFT_UP.cruising)) return gear + 1;
+  if (gear > 0 && engineSpeedIn(gear - 1) < SHIFT_DOWN.cruising + effort * (SHIFT_DOWN.fullThrottle - SHIFT_DOWN.cruising)) return gear - 1;
   return gear;
 }
 
@@ -53,11 +67,14 @@ export function gearPedal(shift: number): number {
   return Math.sign(shift) * Math.sin(Math.PI * Math.min(Math.abs(shift) / SHIFT_SECONDS, 1));
 }
 
-/** How far the clutch lever is pulled. It is held in at a standstill, let out to pull away and pulled for every gear. */
-export function nextClutch(clutch: number, shift: number, throttle: number, speed: number, tuning: BikeTuning, seconds: number): number {
+/** How far the clutch lever is pulled. It is held in at a standstill, let out once to pull away and pulled for every gear. */
+export function nextClutch(
+  clutch: number, shift: number, throttle: number, speed: number, tuning: BikeTuning, seconds: number, isHeld = false,
+): number {
   if (tuning.hasSteplessGearbox) return 0;
-  const pullingAway = clutchIsOpen(speed, tuning) ? 1 - throttle * (speed / tuning.clutchSpeed) : 0;
-  const wanted = Math.abs(shift) > CLUTCH_OUT_SECONDS ? 1 : pullingAway;
+  const isStalling = speed < STALL_SPEED && throttle === 0;
+  const pullingAway = Math.min(clutch, Math.max(1 - speed / tuning.clutchSpeed, 0));
+  const wanted = isHeld || isStalling || Math.abs(shift) > CLUTCH_OUT_SECONDS ? 1 : pullingAway;
   return clamp(wanted, clutch - seconds / CLUTCH_OUT_SECONDS, clutch + seconds / CLUTCH_IN_SECONDS);
 }
 
@@ -77,6 +94,7 @@ function steplessEngineSpeed(throttle: number, speed: number, grade: number, { g
  */
 export function nextEngineSpeed(
   engineSpeed: number, gear: number, throttle: number, speed: number, grade: number, tuning: BikeTuning, seconds: number,
+  isBiting = false,
 ): number {
   const slipping = throttle * CLUTCH_SLIP_ENGINE_SPEED;
   let target = slipping;
@@ -85,9 +103,26 @@ export function nextEngineSpeed(
       ? steplessEngineSpeed(throttle, speed, grade, tuning)
       : Math.max(gearedEngineSpeed(gear, speed, tuning), gear === 0 ? slipping : 0);
   }
-  const fall = tuning.hasSteplessGearbox ? STEP_DOWN_PER_SECOND : SHIFT_DROP_PER_SECOND;
+  const fall = isBiting ? BITE_DROP_PER_SECOND : tuning.hasSteplessGearbox ? STEP_DOWN_PER_SECOND : SHIFT_DROP_PER_SECOND;
   const change = clamp(target - engineSpeed, -fall * seconds, STEP_UP_PER_SECOND * seconds);
   return clamp(engineSpeed + change, 0, 1);
+}
+
+/** Engine speed after one step with the clutch pulled in, when only the throttle decides it. */
+export function nextFreeEngineSpeed(engineSpeed: number, throttle: number, seconds: number): number {
+  return clamp(throttle, engineSpeed - FREE_FALL_PER_SECOND * seconds, engineSpeed + FREE_REV_PER_SECOND * seconds);
+}
+
+/** Metres per second squared that letting the clutch go adds. A stronger engine kicks harder and a higher gear softens it. */
+export function clutchKick(engineSpeed: number, gear: number, speed: number, tuning: BikeTuning): number {
+  const excess = Math.max(engineSpeed - gearedEngineSpeed(gear, speed, tuning), 0);
+  return (excess * tuning.power) / tuning.gearSpeeds[gear]!;
+}
+
+/** The gear a rider picks with the clutch in, which kicks hardest from full revs. */
+export function kickGear(speed: number, tuning: BikeTuning): number {
+  const kicks = tuning.gearSpeeds.map((_, gear) => clutchKick(1, gear, speed, tuning));
+  return kicks.indexOf(Math.max(...kicks));
 }
 
 /** How much of the strongest engine braking is holding the bike back, from 0 to 1. */

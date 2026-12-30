@@ -1,6 +1,9 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
 import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
-import { engineBrakingShare, isShiftingUp, nextClutch, nextEngineSpeed, nextGear, nextShift } from "./engine";
+import {
+  BITE_SECONDS, clutchKick, engineBrakingShare, isShiftingUp, kickGear, nextClutch, nextEffort, nextEngineSpeed, nextFreeEngineSpeed,
+  nextGear, nextShift,
+} from "./engine";
 import type { BikeTuning } from "./tuning";
 
 export const STEP_SECONDS = 1 / 120;
@@ -30,6 +33,8 @@ const WHEELIE_MIN_SPEED = 2;
 const WHEELIE_START_THROTTLE = 0.3;
 const WHEELIE_DROP_RATE = 2.4;
 const WHEELIE_RESPONSE = 7;
+/** Radians per second a clutch kick gives the front. A weaker kick only shakes it, and the rider's weight holds back a harder one. */
+const KICK_LIFT = { weakest: 0.88, hardest: 4 };
 /** Metres per second squared a damper adds at most, before its valve opens. */
 const DAMPER_LIMIT = 22;
 /** Pushes this small come from braking and driving, and change nothing about the grip. */
@@ -52,9 +57,11 @@ export interface RideInput {
   rearBrake: number;
   /** -1 full left to 1 full right. */
   steer: number;
-  /** Pulling up on the bars, which lifts the front while the throttle is open. */
+  /** Pulling up on the bars, which lifts the front of a scooter while the throttle is open. */
   isLifting: boolean;
   isStanding: boolean;
+  /** Holding the clutch lever in. A scooter has none and ignores it. */
+  isClutchIn?: boolean;
 }
 
 export interface RideState {
@@ -72,6 +79,12 @@ export interface RideState {
   shift: number;
   /** 1 while the clutch lever is pulled in. */
   clutch: number;
+  /** Whether the rider holds the clutch in, apart from the shifts the bike does by itself. */
+  isClutchIn: boolean;
+  /** Seconds the clutch still slips after the rider let it go. */
+  biteSecondsLeft: number;
+  /** The throttle over the last seconds, from 0 to 1, which decides when the rider changes gear. */
+  effort: number;
   lean: number;
   leanRate: number;
   /** 0 is full grip, 1 is a lost tyre. */
@@ -115,6 +128,7 @@ const approach = (value: number, target: number, change: number) =>
 export function startingState(s = 10, d = LANE_CENTER): RideState {
   return {
     s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, shift: 0, clutch: 0, lean: 0, leanRate: 0,
+    isClutchIn: false, biteSecondsLeft: 0, effort: 0,
     frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     frontPush: 0, rearPush: 0, frontJolt: 0, rearJolt: 0,
@@ -161,13 +175,29 @@ function edgePull(road: Road, s: number, d: number, speed: number): number {
   return -clamp(slope, -STEEPEST_EDGE, STEEPEST_EDGE) * EDGE_PULL * clamp(speed / 5, 0, 1);
 }
 
-function wheelieStep(state: RideState, input: RideInput, throttle: number, rearLever: number, tuning: BikeTuning) {
+/** How readily a push at the rear wheel lifts the front. A short bike with its weight up high lifts sooner. */
+const liftShare = (tuning: BikeTuning) => tuning.massHeightRatio / FRONT_WEIGHT_SHARE;
+
+function kickLift(kick: number, tuning: BikeTuning): number {
+  const lift = kick * liftShare(tuning);
+  return lift < KICK_LIFT.weakest ? 0 : Math.min(lift, KICK_LIFT.hardest);
+}
+
+/** A scooter is pulled up by the bars. A bike with a clutch is lifted by its kick, or by an engine that is strong enough. */
+function wheelieStep(
+  state: RideState, input: RideInput, throttle: number, rearLever: number, drive: number, isClutchIn: boolean, kick: number, tuning: BikeTuning,
+) {
   const isDown = state.wheelie === 0;
-  const canHold = input.isLifting && !state.finished && state.speed > WHEELIE_MIN_SPEED;
-  if (isDown && !(canHold && throttle > WHEELIE_START_THROTTLE)) return { wheelie: 0, wheelieRate: 0 };
+  const isOpen = throttle > WHEELIE_START_THROTTLE;
+  const isMoving = state.speed > WHEELIE_MIN_SPEED;
+  const canHold = !state.finished && (tuning.hasSteplessGearbox ? input.isLifting && isMoving : !isClutchIn && (isMoving || isOpen));
+  const kickRate = kickLift(kick, tuning);
+  const isLifted = tuning.hasSteplessGearbox ? canHold && isOpen : kickRate > 0 || drive * liftShare(tuning) > GRAVITY;
+  if (isDown && !isLifted) return { wheelie: 0, wheelieRate: 0 };
   const heldRate = throttle * (tuning.wheelieRise + tuning.wheelieFall) - tuning.wheelieFall;
   const targetRate = (canHold ? heldRate : -WHEELIE_DROP_RATE) - rearLever * WHEELIE_DROP_RATE;
-  const wheelieRate = state.wheelieRate + (targetRate - state.wheelieRate) * WHEELIE_RESPONSE * STEP_SECONDS;
+  const startRate = state.wheelieRate + kickRate;
+  const wheelieRate = startRate + (targetRate - startRate) * WHEELIE_RESPONSE * STEP_SECONDS;
   const wheelie = state.wheelie + wheelieRate * STEP_SECONDS;
   return wheelie > 0 ? { wheelie, wheelieRate } : { wheelie: 0, wheelieRate: 0 };
 }
@@ -200,19 +230,30 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const yawRate = grippingYaw * (1 - RUNS_WIDE * state.frontSlide);
   const cornering = speed * yawRate;
 
-  const { wheelie, wheelieRate } = wheelieStep(state, input, throttle, rearLever, tuning);
+  const isClutchIn = !tuning.hasSteplessGearbox && !state.finished && Boolean(input.isClutchIn);
+  const kick = state.isClutchIn && !isClutchIn ? clutchKick(state.engineSpeed, state.gear, speed, tuning) : 0;
+  const biteSecondsLeft = isClutchIn ? BITE_SECONDS : Math.max(state.biteSecondsLeft - STEP_SECONDS, 0);
+  const isBiting = !isClutchIn && biteSecondsLeft > 0;
+  const wantsKick = isClutchIn && throttle > WHEELIE_START_THROTTLE;
+  const effort = nextEffort(state.effort, throttle, STEP_SECONDS);
+  const riddenGear = nextGear(state.gear, effort, speed, tuning);
+  const keepsGear = isBiting || (state.wheelie > 0 && riddenGear < state.gear);
+  const gear = wantsKick ? kickGear(speed, tuning) : keepsGear ? state.gear : riddenGear;
+  const engineSpeed = isClutchIn
+    ? nextFreeEngineSpeed(state.engineSpeed, throttle, STEP_SECONDS)
+    : nextEngineSpeed(state.engineSpeed, gear, throttle, speed, point.grade, tuning, STEP_SECONDS, isBiting);
+  const isShifting = !isBiting && isShiftingUp(engineSpeed, gear, speed, tuning);
+  const isFreewheeling = isClutchIn || isShifting;
+  const drive = isFreewheeling ? 0 : throttle * Math.min(tuning.maxDrive, tuning.power / Math.max(speed, 1));
+  const { wheelie, wheelieRate } = wheelieStep(state, input, throttle, rearLever, drive, isClutchIn, kick, tuning);
   const standing = approach(state.standing, input.isStanding ? 1 : 0, STEP_SECONDS / STANDING_SECONDS);
 
   const frontShare = frontIsUp ? 0 : FRONT_WEIGHT_SHARE;
   const loadShift = -tuning.massHeightRatio * state.acceleration;
   const frontLoad = Math.max((GRAVITY + state.frontPush) * frontShare + loadShift, 0.3);
   const rearLoad = Math.max((GRAVITY + state.rearPush) * (1 - frontShare) - loadShift, 0.3);
-  const gear = nextGear(state.gear, throttle, speed, tuning);
-  const engineSpeed = nextEngineSpeed(state.engineSpeed, gear, throttle, speed, point.grade, tuning, STEP_SECONDS);
   const shift = nextShift(state.shift, gear - state.gear, STEP_SECONDS);
-  const clutch = nextClutch(state.clutch, shift, throttle, speed, tuning, STEP_SECONDS);
-  const isShifting = isShiftingUp(engineSpeed, gear, speed, tuning);
-  const drive = isShifting ? 0 : throttle * Math.min(tuning.maxDrive, tuning.power / Math.max(speed, 1));
+  const clutch = nextClutch(state.clutch, shift, throttle, speed, tuning, STEP_SECONDS, isClutchIn);
   const front = tyreForce(
     -frontLever * tuning.frontBrake, frontLoad, cornering, grip, 1 + LEANED_BRAKE_COST * Math.tan(Math.abs(lean)),
   );
@@ -223,7 +264,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const isOnVerge = Math.abs(state.d) > TARMAC_HALF_WIDTH;
   const coasting =
     tuning.rollingDrag + tuning.airDrag * speed ** 2 * (1 + standing * (STANDING_AIR_DRAG - 1)) +
-    (isShifting ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? VERGE_DRAG * (1 - standing * (1 - STANDING_VERGE_DRAG)) : 0);
+    (isFreewheeling ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? VERGE_DRAG * (1 - standing * (1 - STANDING_VERGE_DRAG)) : 0);
   const slope = -GRAVITY * point.grade * Math.cos(state.heading);
   const isHeldStill = speed === 0 && drive + slope <= coasting + frontLever + rearLever;
   const nextSpeed = isHeldStill
@@ -258,7 +299,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const next: RideState = {
     ...state,
     s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse: front.gripUse, rearGripUse: rear.gripUse,
-    speed: nextSpeed, engineSpeed, gear, shift, clutch,
+    speed: nextSpeed, engineSpeed, gear, shift, clutch, isClutchIn, biteSecondsLeft, effort,
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
     rearHeight: rearSpring.height, rearHeightRate: rearSpring.rate,
