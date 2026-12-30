@@ -8,7 +8,7 @@ const LEVER_PRESS_PER_SECOND = 2;
 const LEVER_RELEASE_PER_SECOND = 6;
 const KEY_STEER_PER_SECOND = 3.5;
 
-type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch";
+type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch" | "backUp";
 
 const KEY_CONTROLS: Record<string, HeldControl[]> = {
   ArrowUp: ["throttle"],
@@ -17,6 +17,7 @@ const KEY_CONTROLS: Record<string, HeldControl[]> = {
   KeyS: ["frontBrake", "rearBrake"],
   Space: ["rearBrake"],
   KeyH: ["horn"],
+  KeyR: ["backUp"],
   ShiftLeft: ["lift", "clutch"],
 };
 const KEY_STEER: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
@@ -129,6 +130,7 @@ export class Controls {
     }
     input.isLifting = this.isHeld("lift");
     input.isClutchIn = this.isHeld("clutch");
+    input.isBackingUp = this.isHeld("backUp");
     input.isStanding = this.isStanding;
     return { ...input };
   }

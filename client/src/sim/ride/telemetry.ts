@@ -5,7 +5,7 @@ import type { BikeTuning } from "./tuning";
 
 /** What the bike is doing, for sound, effects and displays. Shares run from 0 to 1. */
 export interface Telemetry {
-  /** Metres per second. */
+  /** Metres per second, forwards or backwards. */
   speed: number;
   /** 0 is idle and 1 is the limiter. */
   engineSpeed: number;
@@ -41,7 +41,7 @@ const HARD_SCRAPE_SPEED = 12;
 const share =(value: number) => Math.min(Math.max(value, 0), 1);
 
 export function telemetryOf(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): Telemetry {
-  const { speed } = state;
+  const speed = Math.abs(state.speed);
   const isRiding = state.crashSecondsLeft === 0;
   const throttle = isRiding ? share(input.throttle) : 0;
   const isShifting = state.biteSecondsLeft === 0 && isShiftingUp(state.engineSpeed, state.gear, speed, tuning);
