@@ -1,10 +1,12 @@
 import "./style.css";
-import { BIKES, type BikeSpec } from "../../content/catalog";
+import { BIKES } from "../../content/catalog";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { BIKE_COLORS, saveProfile } from "../../game/profile";
 import { build, find, slots } from "../../game/shell";
 import { createRoomCode, normalizeRoomCode } from "../../net/room";
+import { createChoices } from "./choices";
+import { createRiderPanel } from "./rider-panel";
 
 function colorChoice(game: Game, color: string, index: number): HTMLElement {
   const label = build(`<label><input type="radio" name="color" /><i></i></label>`);
@@ -19,18 +21,16 @@ function colorChoice(game: Game, color: string, index: number): HTMLElement {
   return label;
 }
 
-function bikeChoice(game: Game, { id, name }: BikeSpec): HTMLElement {
-  const label = build(`<label><input type="radio" name="bike" /><span></span></label>`);
-  const radio = find<HTMLInputElement>(label, "input");
-  radio.value = id;
-  radio.checked = id === game.profile.bike;
-  find(label, "span").textContent = name;
-  radio.addEventListener("change", () => {
-    game.profile.bike = id;
+const createBikeChoices = (game: Game) => createChoices({
+  id: "bikes",
+  title: "Motor",
+  choices: BIKES.all,
+  current: () => game.profile.bike,
+  choose: (bike) => {
+    game.profile.bike = bike;
     game.rebuildBike();
-  });
-  return label;
-}
+  },
+}).element;
 
 export default {
   mount(game) {
@@ -38,7 +38,6 @@ export default {
       <form id="join" autocomplete="off">
         <label for="rider-name">Nama</label>
         <input id="rider-name" maxlength="12" required placeholder="Nama lo" />
-        <fieldset id="bikes"><legend>Motor</legend></fieldset>
         <fieldset id="colors"><legend>Warna motor</legend></fieldset>
         <button type="submit" id="ride-room" class="primary">Bikin room</button>
         <button type="button" id="ride-alone">Gas sendiri</button>
@@ -52,8 +51,10 @@ export default {
     const name = find<HTMLInputElement>(form, "#rider-name");
     const code = find<HTMLInputElement>(form, "#room-code");
     const message = find(form, "#menu-message");
-    find(form, "#bikes").append(...BIKES.all.map((spec) => bikeChoice(game, spec)));
-    find(form, "#colors").append(...BIKE_COLORS.map((color, index) => colorChoice(game, color, index)));
+    const colors = find(form, "#colors");
+    colors.append(...BIKE_COLORS.map((color, index) => colorChoice(game, color, index)));
+    colors.before(createBikeChoices(game));
+    colors.after(createRiderPanel(game));
     name.value = game.profile.name;
     code.value = normalizeRoomCode(location.hash) ?? "";
 
