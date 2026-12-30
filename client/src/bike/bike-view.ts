@@ -3,6 +3,7 @@ import { BIKES, type BikeFit } from "../content/catalog";
 import type { Models } from "../content/models";
 import { dressedAs } from "../content/rider-look";
 import type { RiderProfile } from "../content/rider-profile";
+import { Poise } from "../rider/poise";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Fall } from "../sim/ride/crash";
 import type { Rub } from "../sim/ride/rub";
@@ -92,6 +93,7 @@ export class BikeView {
   private readonly rider: RiderView;
   private readonly fit: BikeFit;
   private readonly riderPose: RiderPose;
+  private readonly poise = new Poise();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
   private readonly dashboard = new TextPanel(0.14, 0.075, "#fff6dc", "#0c0f11");
   private readonly near: THREE.Object3D;
@@ -147,6 +149,7 @@ export class BikeView {
     };
     this.controls = new ControlParts(this.near, BIKES.get(look.bike).tuning.hasSteplessGearbox);
     this.riderPose.hold = this.controls.hold;
+    this.riderPose.posture = this.poise.posture;
     this.fork = part("fork");
     this.frontWheel = part("wheel_front");
     this.rearWheel = part("wheel_rear");
@@ -218,6 +221,11 @@ export class BikeView {
     this.riderPose.standing = pose.standing;
     this.riderPose.lean = pose.lean;
     this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
+    const { engineLoad, frontBrake, rearBrake } = pose.controls ?? friendControls;
+    this.poise.update({
+      speed: pose.speed, throttle: engineLoad, brake: Math.max(frontBrake, rearBrake * 0.5),
+      jolt: Math.max(pose.frontJolt ?? 0, pose.rearJolt ?? 0),
+    }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
 
