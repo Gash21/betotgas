@@ -1,0 +1,31 @@
+#route-map {
+  position: absolute;
+  top: calc(var(--top) + 62px);
+  left: var(--left);
+  width: 124px;
+  padding: 4px 6px 7px;
+  border-radius: 14px;
+  background: rgb(23 28 31 / 0.6);
+}
+#route-map svg { display: block; width: 100%; }
+#route-map path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#route-map .edge { stroke: rgb(23 28 31 / 0.7); stroke-width: 6; }
+#route-map .road { stroke: var(--paper); stroke-width: 2.6; }
+#route-map .ridden { stroke: var(--marking); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; }
+#route-map circle { stroke: var(--asphalt); stroke-width: 1.4; }
+#route-map .landmark { fill: var(--paper); }
+#route-map .friend { fill: #62b6f0; }
+#route-map .rider { fill: #ff4a36; stroke: #fff; }
+#route-map p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font: 600 0.98rem/1.1 var(--display);
+}
+#route-map span { color: var(--marking); font-variant-numeric: tabular-nums; }
+
+@media (max-height: 460px) {
+  #route-map { top: calc(var(--top) + 48px); }
+}
