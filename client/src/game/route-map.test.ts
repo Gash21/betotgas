@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { ROUTES } from "../../content/catalog";
-import { createRoad } from "../../sim/road/road";
+import { ROUTES } from "../content/catalog";
+import { createRoad } from "../sim/road/road";
 import { createRouteMap, distanceText, whatIsAhead } from "./route-map";
 
 test.each(ROUTES.all)("$id fits inside the map", (route) => {
