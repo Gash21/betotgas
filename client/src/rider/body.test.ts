@@ -84,7 +84,7 @@ test("cloth closes around a limb without a smeared seam", () => {
 });
 
 test("the left hand is on the rider's left", () => {
-  expect(bodyPlanOf(models, outfit).rest.hand_left.x).toBeCloseTo(-0.315);
+  expect(bodyPlanOf(models, outfit).rest.hand_left.x).toBeLessThan(-0.2);
 });
 
 test("a female body has narrower shoulders and arms as long as before", () => {

@@ -97,7 +97,7 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 
 ## Bodies
 
-`client/src/rider/proportions.ts` turns the drawn male body into the female one: narrower shoulders and waist, slimmer arms, same limb lengths. Every piece fits both, so never draw a piece twice.
+Pieces are drawn on a broad body, 56 cm across the shoulders of the jacket. `client/src/rider/proportions.ts` slims them to typical Indonesian builds, about 46 cm for `male` and 42 cm for `female`. The rider is about 1.65 m tall without the helmet. Limb lengths are the same for both. Every piece fits both, so never draw a piece twice, and change the build there instead of in a model.
 
 ## Brands
 

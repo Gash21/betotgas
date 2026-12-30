@@ -69,7 +69,7 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.set(0, 0.385, 0.092);
+    print.position.set(0, 0.385, 0.084);
     print.rotation.x = -0.26;
     this.torso.add(print);
 
