@@ -1,0 +1,22 @@
+#opening { position: fixed; inset: 0; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 0.4s, visibility 0s 0.4s; }
+#opening::before, #opening::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9%;
+  background: var(--asphalt);
+  transform: translateY(-100%);
+  transition: transform 0.5s ease-out;
+}
+#opening::after { inset: auto 0 0; transform: translateY(100%); }
+#opening p { position: absolute; left: max(6%, var(--left)); bottom: 17%; display: grid; gap: 4px; text-shadow: 0 2px 14px rgb(23 28 31 / 0.6); }
+#opening strong { font: italic 800 clamp(3rem, 11vw, 6rem) / 0.86 var(--display); letter-spacing: -0.02em; text-transform: uppercase; color: var(--marking); }
+#opening span { font: 600 1.5rem/1.1 var(--display); }
+#opening small { position: absolute; right: max(4%, var(--right)); bottom: 12%; font: 600 1rem/1 var(--display); opacity: 0.85; text-shadow: 0 1px 8px rgb(23 28 31 / 0.7); }
+
+body.is-opening #opening { visibility: visible; opacity: 1; transition: opacity 0.4s; }
+body.is-opening #opening::before, body.is-opening #opening::after { transform: none; }
+body.is-opening[data-screen="pause"] #opening { visibility: hidden; }
+/* Hidden buttons still take a touch, so a thumb on the throttle rides away at once. */
+#hud, #controls { transition: opacity 0.5s; }
+body.is-opening[data-screen="ride"] :is(#hud, #controls) { opacity: 0; }
