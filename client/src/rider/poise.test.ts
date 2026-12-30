@@ -30,6 +30,24 @@ test("the body falls back under throttle, goes forward under the brakes and come
   expect(Math.abs(poise.posture.sway)).toBeLessThan(0.002);
 });
 
+test("a friend's speed, which arrives ten times a second, moves the body like a smooth one", () => {
+  const brakeFrom = (step: number, frame: number) => {
+    const poise = new Poise();
+    const speedAt = (time: number) => 25 - 8 * Math.floor(time / step + 1e-6) * step;
+    ride(poise, 4, () => ({ speed: 25, throttle: 1 }), frame);
+    return ride(poise, 1.5, (time) => ({ speed: speedAt(time), brake: 1 }), frame);
+  };
+  for (const frame of [1 / 60, 1 / 120]) {
+    const smooth = brakeFrom(frame, frame);
+    const stepped = brakeFrom(0.1, frame);
+    stepped.forEach(({ sway, tuck }, index) => {
+      expect(Math.abs(sway - smooth[index]!.sway)).toBeLessThan(0.05);
+      if (index > 0) expect(Math.abs(tuck - stepped[index - 1]!.tuck)).toBeLessThan(0.05);
+    });
+    expect(Math.max(...stepped.map(({ sway }) => sway))).toBeGreaterThan(0.06);
+  }
+});
+
 test("in a clutch wheelie the body loads the front, is thrown back, hangs on straight arms and goes forward on landing", () => {
   for (const frame of [1 / 60, 1 / 30]) {
     const poise = new Poise();

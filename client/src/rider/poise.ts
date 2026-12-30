@@ -33,6 +33,8 @@ const SWAY_PER_ACCELERATION = 0.013;
 const HARDEST_ACCELERATION = 9;
 /** A bigger change of speed than this is a new place on the road and not a push. */
 const MOVED_ACCELERATION = 40;
+/** A friend's speed arrives in steps, up to this far apart. */
+const SPEED_STEP_SECONDS = 0.15;
 const PUSH_SECONDS = 0.12;
 const SWAY_SPRING = { stiffness: 80, damping: 8 };
 const LIFT_SPRING = { stiffness: 260, damping: 13 };
@@ -72,6 +74,8 @@ export class Poise {
   private readonly lift: Swing = { value: 0, rate: 0 };
   private push = 0;
   private lastSpeed: number | null = null;
+  private sameSpeedSeconds = 0;
+  private acceleration = 0;
   private lastJolt = 0;
   private lastWheelie = 0;
   private lastRise = 0;
@@ -83,15 +87,11 @@ export class Poise {
     const share = inside((speed - TUCK_STARTS) / (TUCK_ENDS - TUCK_STARTS));
     const effort = (CRUISING_TUCK + (1 - CRUISING_TUCK) * inside(throttle)) * (1 - 0.6 * inside(brake));
     const wanted = share * share * (3 - 2 * share) * effort * (1 - this.posture.hang);
-    const isNew = this.lastSpeed === null;
-    const acceleration = isNew ? 0 : (speed - this.lastSpeed!) / seconds;
-    this.lastSpeed = speed;
-    if (isNew || Math.abs(acceleration) > MOVED_ACCELERATION) this.posture.tuck = wanted;
+    if (this.followSpeed(speed, seconds)) this.posture.tuck = wanted;
     const settling = wanted > this.posture.tuck ? TUCK_SECONDS : SIT_UP_SECONDS;
     this.posture.tuck += (wanted - this.posture.tuck) * (1 - Math.exp(-seconds / settling));
 
-    const felt = Math.abs(acceleration) > MOVED_ACCELERATION
-      ? 0 : Math.min(Math.max(acceleration, -HARDEST_ACCELERATION), HARDEST_ACCELERATION);
+    const felt = Math.min(Math.max(this.acceleration, -HARDEST_ACCELERATION), HARDEST_ACCELERATION);
     this.push += (felt - this.push) * (1 - Math.exp(-seconds / PUSH_SECONDS));
     const hit = Math.max(jolt - this.lastJolt, 0);
     this.lastJolt = jolt;
@@ -106,6 +106,23 @@ export class Poise {
     this.breath += seconds * BREATHS;
     this.posture.sway = this.sway.value + Math.sin(this.breath) * BREATH * (1 - inside(speed / BREATH_HIDDEN_AT));
     this.posture.lift = Math.max(this.lift.value, 0);
+  }
+
+  /** Returns whether the rider was put in a new place. */
+  private followSpeed(speed: number, seconds: number): boolean {
+    const change = speed - (this.lastSpeed ?? speed);
+    const isNew = this.lastSpeed === null;
+    this.lastSpeed = speed;
+    this.sameSpeedSeconds = Math.min(this.sameSpeedSeconds + seconds, Math.max(SPEED_STEP_SECONDS, seconds));
+    if (change === 0) {
+      if (speed === 0 || this.sameSpeedSeconds >= SPEED_STEP_SECONDS) this.acceleration = 0;
+      return isNew;
+    }
+    const acceleration = change / this.sameSpeedSeconds;
+    const isMoved = Math.abs(acceleration) > MOVED_ACCELERATION;
+    this.acceleration = isMoved ? 0 : acceleration;
+    this.sameSpeedSeconds = 0;
+    return isMoved;
   }
 
   private followWheelie(wheelie: number, seconds: number): void {
