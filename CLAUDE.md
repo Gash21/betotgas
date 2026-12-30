@@ -63,6 +63,7 @@ A contract change goes in its own pull request, with both sides updated.
 - Every change reaches `main` through a pull request with green checks. Direct pushes are blocked.
 - Only a maintainer merges, and the maintainers are in `.github/CODEOWNERS`. An agent opens the pull request, reports it and stops there, even if it has the rights to merge.
 - Merging is the approval to deploy: the image built from `main` goes live by itself. Never deploy another branch or a local build.
+- The menu and the pause menu show the release: its number goes up by one with every merge, next to the merge time and commit. A local build shows "Versi uji".
 - Merge commits only, so branches stacked on each other stay valid. Update a branch by merging `main` into it, never by force pushing.
 - Unfinished work may land on `main` if it is off by default.
 

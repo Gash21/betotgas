@@ -10,10 +10,15 @@ export interface SoundState {
   isRiding: boolean;
 }
 
-interface Voices {
+interface Output {
   context: AudioContext;
   master: GainNode;
-  windGain: GainNode;
+}
+
+/** Other sounds connect here, so mute, suspend and resume reach them too. Null until the first ride starts. */
+export let output: Output | null = null;
+
+interface Voices extends Output {
   tyres: TyreVoice;
   hornGain: GainNode;
 }
@@ -29,7 +34,7 @@ export class Sound {
   start(engineSound: EngineSound): void {
     if (!this.voices) {
       ignoreSilentSwitch();
-      this.voices = createVoices();
+      this.voices = output = createVoices();
       this.setMuted(this.isMuted);
     }
     if (engineSound !== this.engineSound) {
@@ -59,12 +64,10 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { speed } = telemetry;
-    const { context, windGain, tyres, hornGain } = this.voices;
+    const { context, tyres, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
     this.engine?.update(telemetry, isRiding);
-    glide(windGain.gain, isRiding ? Math.min((speed / 30) ** 2, 1) * 0.2 : 0, 0.15);
     tyres.update(telemetry, isRiding);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
@@ -95,8 +98,6 @@ function createVoices(): Voices {
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
-  const windGain = silent();
-  noise.connect(new BiquadFilterNode(context, { type: "bandpass", frequency: 520, Q: 0.5 })).connect(windGain);
   const tyres = new TyreVoice(context, master, noise);
 
   const hornGain = silent();
@@ -106,5 +107,5 @@ function createVoices(): Voices {
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
   for (const source of [noise, ...horn]) source.start();
-  return { context, master, windGain, tyres, hornGain };
+  return { context, master, tyres, hornGain };
 }
