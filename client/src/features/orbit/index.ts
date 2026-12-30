@@ -90,9 +90,12 @@ export default {
       camera.updateProjectionMatrix();
       camera.lookAt(target);
       if (game.screen === "menu") {
-        const covered = find(document.body, "#menu").offsetWidth / window.innerWidth;
-        const halfWidth = Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-        if (covered < 0.8) camera.rotateY(Math.atan(covered * halfWidth));
+        // Moves the bike to the middle of what the menu leaves free, beside it or above it.
+        const { offsetWidth, offsetHeight } = find(document.body, "#menu");
+        const covered = offsetWidth / window.innerWidth;
+        const halfHeight = Math.tan(MathUtils.degToRad(camera.fov / 2));
+        if (covered < 0.8) camera.rotateY(Math.atan(covered * halfHeight * camera.aspect));
+        else camera.rotateX(-Math.atan(Math.min(offsetHeight / window.innerHeight, 0.7) * halfHeight));
       }
       return true;
     });

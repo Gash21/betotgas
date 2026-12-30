@@ -79,3 +79,5 @@ Other kinds of bike need their own table. Do not stretch this one.
 ## Brands
 
 Real size and layout are fine. Logos, model names, and a copy of one maker's lamps or panel pattern are not. Draw your own.
+
+Run `npm run menu-pictures` in `client/` after adding or changing a choice, and commit the pictures. The menu shows them, and a test fails when one is missing.

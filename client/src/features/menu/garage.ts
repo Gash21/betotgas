@@ -1,0 +1,47 @@
+import { buildOf, BUILDS } from "../../content/builds";
+import { BIKES, OUTFITS } from "../../content/catalog";
+import { BODIES, dressedAs, HELMETS } from "../../content/rider-look";
+import type { RiderProfile } from "../../content/rider-profile";
+import type { Game } from "../../game/game";
+import { BIKE_COLORS } from "../../game/profile";
+import { createChoices } from "./choices";
+import { createTabs } from "./tabs";
+
+const COLOR_NAMES = ["Merah", "Kuning", "Hijau", "Biru", "Krem", "Hitam"];
+const ICONS = {
+  bike: `<circle cx="5.5" cy="16.5" r="3" /><circle cx="18.500" cy="16.5" r="3" /><path d="M5.500 16.500l4-6h5.500l3.500 6M15 10.500L13.500 6.500H17M7 10.500h3" />`,
+  color: `<path d="M12 3c4 4.800 6 7.600 6 11a6 6 0 0 1-12 0c0-3.400 2-6.200 6-11zM9 14.500a3 3 0 0 0 3 3" />`,
+  rider: `<circle cx="12" cy="7.500" r="3.500" /><path d="M5 20.500c0-4.200 3-7 7-7s7 2.800 7 7" />`,
+  outfit: `<path d="M9 4L4.500 6.500 3.500 13H7v7.500h10V13h3.500l-1-6.500L15 4l-3 2.500zM12 6.500v14" />`,
+  helmet: `<path d="M20 11.500A8.500 8.500 0 0 0 3.500 13v3.500a3 3 0 0 0 3 3h8.500l5-3.500zM20 11.500h-7.500a2 2 0 0 0-2 2v.5a2 2 0 0 0 2 2H20" />`,
+};
+
+export function createGarage(game: Game): HTMLElement {
+  const { profile } = game;
+  const worn = () => dressedAs(profile);
+  const change = (choice: Partial<RiderProfile>) => {
+    Object.assign(profile, choice);
+    game.rebuildBike();
+  };
+  return createTabs([
+    { id: "bike", name: "Motor", iconPaths: ICONS.bike, rows: [
+      createChoices({ id: "bikes", title: "Motor", shows: "bike", choices: BIKES.all, current: () => profile.bike, choose: (bike) => change({ bike }) }),
+    ] },
+    { id: "color", name: "Warna", iconPaths: ICONS.color, rows: [
+      createChoices({
+        id: "colors", title: "Warna motor dan jaket", shows: "color", choices: BIKE_COLORS.map((id, index) => ({ id, name: COLOR_NAMES[index] ?? id })),
+        current: () => profile.color, choose: (color) => change({ color }),
+      }),
+    ] },
+    { id: "rider", name: "Rider", iconPaths: ICONS.rider, rows: [
+      createChoices({ id: "bodies", title: "Badan", shows: "body", choices: BODIES, current: () => worn().body, choose: (body) => change({ body }) }),
+      createChoices({ id: "builds", title: "Postur", shows: "build", choices: BUILDS, current: () => buildOf(profile.build).id, choose: (build) => change({ build }) }),
+    ] },
+    { id: "outfit", name: "Baju", iconPaths: ICONS.outfit, rows: [
+      createChoices({ id: "outfits", title: "Baju", shows: "outfit", choices: OUTFITS.all, current: () => worn().id, choose: (outfit) => change({ outfit }) }),
+    ] },
+    { id: "helmet", name: "Helm", iconPaths: ICONS.helmet, rows: [
+      createChoices({ id: "helmets", title: "Helm", shows: "helmet", choices: HELMETS, current: () => worn().helmet, choose: (helmet) => change({ helmet }) }),
+    ] },
+  ]);
+}

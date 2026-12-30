@@ -1,30 +1,63 @@
-#join { display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
-#join > label, #join > input, .choices, #colors, #rider-look, .code-row, #menu-message { grid-column: 1 / -1; }
-#join label, legend { font-size: 0.9rem; }
-#join input { width: 100%; user-select: text; -webkit-user-select: text; }
+#join { display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 10px; }
+body[data-screen="menu"] #join { display: grid; }
+#garage, #menu-message { grid-column: 1 / -1; min-width: 0; }
+#join .field { display: grid; gap: 4px; min-width: 0; font-size: 0.9rem; }
+#join .field input { width: 100%; font-size: 1rem; user-select: text; -webkit-user-select: text; }
 #room-code { text-transform: uppercase; letter-spacing: 0.12em; }
-.choices { border: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
-.choices label { position: relative; }
-.choices input { position: absolute; inset: 0; opacity: 0; min-height: 0; }
-.choices span { display: grid; place-items: center; min-height: 44px; border: 1.5px solid var(--rim); border-radius: 10px; font-weight: 700; text-align: center; }
-.choices input:checked + span { border: 3px solid var(--marking); }
-.choices input:focus-visible + span { outline: 3px solid var(--marking); outline-offset: 2px; }
-#bikes { grid-template-columns: 1fr 1fr; }
-#rider-look { border: 1.5px solid var(--rim); border-radius: 10px; padding: 0 12px; }
-#rider-look[open] { padding-bottom: 12px; }
-#rider-look summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; list-style: none; font-size: 0.9rem; }
-#rider-look summary::-webkit-details-marker { display: none; }
-#rider-look summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 auto; border: solid var(--marking); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-#rider-look[open] summary::after { margin-top: 6px; transform: rotate(225deg); }
-#rider-look .choices + .choices { margin-top: 8px; }
-#colors { border: 0; padding: 0; display: flex; gap: 8px; }
-#colors label { width: 44px; height: 44px; position: relative; }
-#colors input { position: absolute; inset: 0; opacity: 0; min-height: 0; }
-#colors i { display: block; height: 100%; border-radius: 50%; background: var(--color); border: 1.5px solid var(--rim); }
-#colors input:checked + i { border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--asphalt) inset; }
-#colors input:focus-visible + i { outline: 3px solid var(--marking); outline-offset: 2px; }
+#join > button { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8px; }
+
+#garage [role="tablist"] { display: flex; border-bottom: 1.5px solid var(--rim); }
+#garage [role="tab"] {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 4px 0 5px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1.5px;
+  background: none;
+  font: 600 1rem/1.1 var(--display);
+}
+#garage [role="tab"][aria-selected="true"] { color: var(--marking); border-color: var(--marking); }
+
+.cards { display: flex; gap: 18px; padding: 10px 0 4px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+.choices { border: 0; padding: 0; min-width: 0; flex: 1 0 auto; display: flex; gap: 8px; }
+.choices legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.card { position: relative; flex: 1 0 92px; }
+.card input { position: absolute; inset: 0; width: 100%; opacity: 0; min-height: 0; }
+.card span {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  height: 102px;
+  padding: 4px 4px 6px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--rim);
+  background: rgb(255 246 220 / 0.07);
+  text-align: center;
+}
+.card img { width: 100%; height: 68px; object-fit: contain; pointer-events: none; }
+.card b { font: 600 1.05rem/1.2 var(--display); }
+.card input:checked + span { box-shadow: inset 0 0 0 3px var(--marking); background: rgb(255 194 26 / 0.16); }
+.card input:focus-visible + span { outline: 3px solid var(--marking); outline-offset: 2px; }
+#builds .card { flex-basis: 66px; }
+#colors .card { flex-basis: 62px; }
+.swatch { width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rim); }
+
 #menu-message:empty { display: none; }
 #menu-message { color: var(--marking); }
 
-
-body[data-screen="menu"] #join { display: grid; }
+@media (max-height: 460px) {
+  #join { gap: 8px 10px; }
+  #join .field { gap: 2px; }
+  #join .field input { min-height: 44px; padding-block: 0.4rem; }
+  #garage [role="tab"] { min-height: 46px; }
+  .cards { padding-top: 8px; }
+  .card span { height: 92px; }
+  .card img { height: 60px; }
+}

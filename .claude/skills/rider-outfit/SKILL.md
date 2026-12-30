@@ -114,3 +114,5 @@ Riders also pick a build, such as thin or tall. Each one is a line in `client/sr
 ## Brands
 
 Real shapes are fine. Logos, model names and the graphics of a real helmet or jacket are not. Draw your own.
+
+Run `npm run menu-pictures` in `client/` after adding or changing a choice, and commit the pictures. The menu shows them, and a test fails when one is missing.
