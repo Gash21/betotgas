@@ -4,7 +4,7 @@ import type { Models } from "../content/models";
 import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
-import { BONES, Joints } from "./joints";
+import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import { shapeTorsoPoint } from "./proportions";
 
@@ -158,6 +158,8 @@ export class RiderView {
 
   showFromCockpit(isCockpit: boolean): void {
     for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
+    // The sleeves share a mesh with the forearms, so the upper arms shrink into the shoulders instead.
+    for (const side of SIDES) this.bones[BONES.indexOf(`upper_arm_${side}`)]!.scale.setScalar(isCockpit ? 0 : 1);
   }
 
   dispose(): void {
