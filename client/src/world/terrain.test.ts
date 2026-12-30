@@ -14,6 +14,11 @@ describe("bankHeight", () => {
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.4);
   });
 
+  it("can put the cliff on the left and the valley on the right", () => {
+    expect(bankHeight([], 50, -12, 1)).toBeGreaterThan(3);
+    expect(bankHeight([], 50, 12, 0)).toBeCloseTo(-4);
+  });
+
   it("keeps the ground flat where a building stands", () => {
     for (let d = 6; d <= 13; d++) expect(bankHeight([{ s: 100, side: 1 }], 100, d)).toBeCloseTo(-0.12);
   });
