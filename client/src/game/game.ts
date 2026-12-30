@@ -173,7 +173,7 @@ export class Game {
       camera, rearWheel: bike.rearWheelPosition(this.rearWheel), s: ride.s, speed: this.screen === "pause" ? 0 : ride.speed,
       lowFootrest: bike.lowFootrestPosition(this.lowFootrest), pegScrape: this.telemetry.pegScrape,
     }, seconds);
-    this.atmosphere.update(camera, bike.root.position);
+    this.atmosphere.update(camera, bike.root.position, this.road.mistAt(ride.s));
     for (const listener of this.frameListeners) listener(seconds, now);
     bike.showInMirrors(this.mirrors.update(bike.rearView));
     stage.render(frameSeconds);

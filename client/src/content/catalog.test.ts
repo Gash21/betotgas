@@ -25,9 +25,11 @@ test("every outfit is made of clothes that exist", () => {
 });
 
 test("a route keeps its features on the road", () => {
-  for (const { segments, speedBumps, wetZone, stops } of ROUTES.all) {
+  for (const { segments, speedBumps, wetZone, stops, landmarks = [] } of ROUTES.all) {
     const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
-    for (const s of [...speedBumps, wetZone.start, wetZone.end, ...stops.map((stop) => stop.s)]) {
+    const named = landmarks.map((landmark) => landmark.s);
+    expect(named).toEqual([...named].sort((a, b) => a - b));
+    for (const s of [...speedBumps, wetZone.start, wetZone.end, ...stops.map((stop) => stop.s), ...named]) {
       expect(s).toBeGreaterThan(0);
       expect(s).toBeLessThan(length);
     }

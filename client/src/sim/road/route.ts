@@ -1,6 +1,11 @@
 /** What rises or falls beside the road. */
 export type Bank = "cliff" | "valley";
 
+export interface Stretch {
+  start: number;
+  end: number;
+}
+
 /** Everything that makes one road different from another. */
 export interface RouteSpec {
   /** Lowercase letters, digits and dashes, at most 24. Sent to the server. */
@@ -18,8 +23,16 @@ export interface RouteSpec {
     | { spacing: number; heights: readonly number[] };
   /** Each entry holds from its start to the next one. Without it, the cliff is on the right and the valley on the left. */
   banks?: readonly { start: number; left: Bank; right: Bank }[];
+  /** What grows beside the road. The highland has pines instead of bananas and palms. Lowland without it. */
+  climate?: "lowland" | "highland";
+  /** Where tea covers the slopes on both sides. */
+  tea?: readonly Stretch[];
+  /** Where mist closes in. It is thickest in the middle of a stretch. */
+  mist?: readonly Stretch[];
+  /** Known places and bends in the order they are passed. The map names them. */
+  landmarks?: readonly { s: number; name: string }[];
   speedBumps: readonly number[];
-  wetZone: { start: number; end: number };
+  wetZone: Stretch;
   /** Flat places beside the road, each with a warung. A side of 1 is right. */
   stops: readonly { s: number; side: -1 | 1 }[];
 }
