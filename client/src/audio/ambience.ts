@@ -11,6 +11,8 @@ const SAMPLE_RATE = 24_000;
 const NOISE_SECONDS = 4;
 
 const WIND_LEVEL = 0.175;
+/** Share of the wind that a fallen rider still hears. */
+const WIND_NEAR_GROUND = 0.2;
 const HISS_LEVEL = 0.085;
 const DROPS_LEVEL = 0.15;
 const BIRDS_LEVEL = 0.2;
@@ -205,7 +207,7 @@ class PassingBike {
 }
 
 export interface Surroundings {
-  ride: Pick<RideState, "s" | "d" | "heading" | "speed">;
+  ride: Pick<RideState, "s" | "d" | "heading" | "speed" | "crashSecondsLeft">;
   road: Pick<Road, "route" | "at" | "toWorld">;
   /** By player id. */
   friends: ReadonlyMap<number, FriendBike>;
@@ -234,7 +236,8 @@ export class Ambience {
     this.layers ??= createLayers(output.context, output.master);
     const { context, volume, windTone, wind, rain, nature, birds } = this.layers;
     const now = context.currentTime;
-    const { s, speed } = ride;
+    const { s, speed, crashSecondsLeft } = ride;
+    const shelter = crashSecondsLeft > 0 ? WIND_NEAR_GROUND : 1;
     const gust = gustAt(now);
     const wetness = rainLevel(s, road.route.wetZone);
     const liveliness = natureLevel(speed, wetness);
@@ -242,7 +245,7 @@ export class Ambience {
     const busyness = windLevel(speed) ** 2 + wetness ** 2 + Math.min(this.crowd, 1);
     volume.gain.setTargetAtTime(isRiding ? 1 / Math.max(busyness - 0.25, 1) : 0, now, 0.1);
     windTone.frequency.setTargetAtTime(windHertz(speed) * (0.6 + gust * 0.4), now, 0.2);
-    wind.gain.setTargetAtTime(windLevel(speed) * gust * WIND_LEVEL, now, 0.15);
+    wind.gain.setTargetAtTime(windLevel(speed) * gust * WIND_LEVEL * shelter, now, 0.15);
     rain.gain.setTargetAtTime(wetness, now, 0.15);
     nature.gain.setTargetAtTime(liveliness, now, 0.4);
     for (const bird of birds) bird.update(!isRiding || liveliness < 0.1);

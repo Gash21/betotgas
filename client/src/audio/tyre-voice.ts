@@ -20,9 +20,10 @@ export interface TyreLevels {
 const share = (value: number) => Math.min(Math.max(value, 0), 1);
 
 /** Warns quietly near the limit, then gets louder and lower as the tyre lets go. */
-export function tyreLevels({ speed, gripUse, frontSlip, rearSlip, pegScrape, surface }: Telemetry): TyreLevels {
+export function tyreLevels(telemetry: Telemetry): TyreLevels {
+  const { speed, gripUse, frontSlip, rearSlip, pegScrape, isDown, surface } = telemetry;
   const slide = Math.max(frontSlip, rearSlip);
-  const rolling = share((speed - MIN_SPEED) / 6);
+  const rolling = isDown ? 0 : share((speed - MIN_SPEED) / 6);
   const warning = share((gripUse - FIRST_CHIRP) / (1 - FIRST_CHIRP));
   const complaint = rolling * share(warning ** 2 * 0.35 + slide * 0.65);
   return {
