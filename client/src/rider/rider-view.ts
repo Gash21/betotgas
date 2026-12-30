@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import { bodyPlanOf } from "./body";
+import { Joints, LIMBS } from "./joints";
 
-const STANDING_RISE = 0.17;
-const HIDDEN_IN_COCKPIT = ["waist", "chest", "back_stripe", "neck", "helmet", "helmet_stripe", "visor"];
+const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.13);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
 
@@ -41,43 +42,63 @@ let sharedPrint: THREE.Mesh | undefined;
 /** The rider, placed in the bike's own frame: 0 is the ground between the wheels, and the front is -Z. */
 export class RiderView {
   readonly root = new THREE.Group();
-  private readonly seated = new THREE.Group();
-  private readonly standing = new THREE.Group();
   private readonly eye = new THREE.Object3D();
-  private readonly hiddenInCockpit: THREE.Object3D[] = [];
-
+  private readonly joints: Joints;
+  private readonly torso = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly bones = LIMBS.map(() => new THREE.Bone());
+  private readonly skeleton: THREE.Skeleton;
   private readonly clothes: THREE.Material[] = [];
 
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
+    const { rest, limbs } = bodyPlanOf(models.rider);
+    this.joints = new Joints(rest);
+    const body = personalize(models.rider);
+    this.dress(body, outfit);
+    body.rotation.y = Math.PI;
+
     sharedPrint ??= jacketPrint();
-    const addPose = (pose: THREE.Group, source: THREE.Object3D, printY: number, printZ: number, printTilt: number) => {
-      const body = personalize(source);
-      this.dress(body, outfit);
-      body.rotation.y = Math.PI;
-      const print = sharedPrint!.clone();
-      print.position.set(0, printY, printZ);
-      print.rotation.x = printTilt;
-      pose.add(body, print);
-      this.hiddenInCockpit.push(print, ...HIDDEN_IN_COCKPIT.map((name) => body.getObjectByName(name)!));
-    };
-    addPose(this.seated, models.rider, 1.29, 0.378, -0.12);
-    addPose(this.standing, models.standingRider, 1.505, 0.212, -0.47);
-    this.root.add(this.seated, this.standing, this.eye);
+    const print = sharedPrint.clone();
+    print.position.set(0, 1.29, 0.378);
+    print.rotation.x = -0.12;
+    this.torso.position.copy(rest.torso);
+    this.torso.attach(body.getObjectByName("torso")!).attach(print);
+    this.head.position.copy(rest.head);
+    this.head.attach(body.getObjectByName("head")!);
+
+    const inverses = LIMBS.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
+    this.skeleton = new THREE.Skeleton(this.bones, inverses);
+    this.root.add(this.torso, this.head, this.eye, ...this.bones);
+    for (const { geometry, wornBy } of limbs) {
+      const mesh = new THREE.SkinnedMesh(geometry, (body.getObjectByName(wornBy) as THREE.Mesh).material);
+      mesh.castShadow = true;
+      mesh.boundingSphere = BODY_BOUNDS;
+      mesh.bind(this.skeleton, new THREE.Matrix4());
+      this.root.add(mesh);
+    }
   }
 
-  update({ standing }: RiderPose): void {
-    this.seated.visible = standing < 0.5;
-    this.standing.visible = !this.seated.visible;
-    this.seated.position.y = standing * STANDING_RISE;
-    this.standing.position.y = (standing - 1) * STANDING_RISE;
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, standing);
+  update(pose: RiderPose): void {
+    const { position, turn } = this.joints;
+    this.joints.solve(pose);
+    this.torso.position.copy(position.torso);
+    this.torso.quaternion.copy(turn.torso);
+    this.head.position.copy(position.head);
+    this.head.quaternion.copy(turn.head);
+    LIMBS.forEach((name, index) => {
+      const bone = this.bones[index]!;
+      bone.position.copy(position[name]);
+      bone.quaternion.copy(turn[name]);
+    });
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
   }
 
   showFromCockpit(isCockpit: boolean): void {
-    for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
+    this.torso.visible = this.head.visible = !isCockpit;
   }
 
   dispose(): void {
+    this.skeleton.dispose();
     for (const material of this.clothes) material.dispose();
   }
 
