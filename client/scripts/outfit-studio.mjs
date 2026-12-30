@@ -45,7 +45,7 @@ await page.evaluate(async (shotPositions) => {
 
   const stage = new Stage(document.querySelector("canvas"));
   stage.setGraphics("realistic");
-  const atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
+  const atmosphere = new Atmosphere(stage.scene, {}, (sky) => stage.reflectionsOf(sky));
   stage.onQuality((quality) => atmosphere.setQuality(quality));
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(60, 60),
