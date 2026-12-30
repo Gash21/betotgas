@@ -18,11 +18,11 @@ export default {
 } satisfies OutfitSpec;
 ```
 
-`colors` replaces the colour of a material by its name, such as `{ jacket: "#2b2f33" }`. `hair` is optional.
+`colors` replaces the colour of a material by its name, such as `{ jacket: "#2b2f33" }`. `hair` is optional. In the menu a rider can swap the body and the helmet of any outfit, and `dressedAs` in `client/src/content/rider-look.ts` puts those choices on. Give outfits different colours, or they look the same once the helmet is swapped.
 
 ## Add a piece
 
-The file name decides where it belongs. Add `models/src/<name>.sculta`, build it, and commit the GLB with it. No list needs an edit.
+The file name decides where it belongs. Add `models/src/<name>.sculta`, build it, and commit the GLB with it. Only a helmet needs one more line: its Indonesian name in `HELMET_NAMES` in `rider-look.ts`.
 
 | Slot | File | Groups it must have | Most triangles |
 |---|---|---|---|
