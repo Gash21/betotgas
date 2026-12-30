@@ -15,7 +15,6 @@ const PRESS = /* glsl */ `
 export class Tyre {
   readonly materials: THREE.Material[] = [];
   private readonly uniforms = {
-    axleOffset: { value: new THREE.Vector3() },
     roadDirection: { value: new THREE.Vector3(0, -1, 0) },
     roadDistance: { value: 10 },
     pressed: { value: 0 },
@@ -24,10 +23,10 @@ export class Tyre {
   constructor(private readonly wheel: THREE.Object3D, private readonly radius: number) {
     wheel.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || !/^(tyre|tread)_/.test(node.name)) return;
-      this.uniforms.axleOffset.value.copy(node.position);
+      const axleOffset = { value: node.position.clone() };
       const material = (node.material as THREE.Material).clone();
       material.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, this.uniforms);
+        Object.assign(shader.uniforms, this.uniforms, { axleOffset });
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nuniform vec3 axleOffset, roadDirection;\nuniform float roadDistance, pressed;")
           .replace("#include <begin_vertex>", `#include <begin_vertex>\n${PRESS}`);
