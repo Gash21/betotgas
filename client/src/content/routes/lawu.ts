@@ -7,7 +7,7 @@ export default {
   credit: "© OpenStreetMap contributors",
   startHeight: 60,
   ...shape,
-  climate: "highland",
+  climate: "mountain",
   air: "morning",
   mountain: { bearing: 0.12, rise: 0.3 },
   mist: [{ start: 1900, end: 3150 }],

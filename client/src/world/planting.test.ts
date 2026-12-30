@@ -95,16 +95,17 @@ test("rows of tea leave little room for other plants", () => {
   expect(plantsOn(amongTea).length).toBeLessThan(plantsOn(straight).length * 0.35);
 });
 
-test("pines grow only in the highland, and bananas and palms only in the lowland", () => {
-  const heights = (climate: RouteSpec["climate"]) => {
-    const road = createRoad({ ...straight.route, climate });
-    return new Set(plantsOn(road).map(({ geometry }) => geometry.boundingBox!.max.y));
-  };
-  const { pine, banana, palm } = createPlants();
-  const [pineHeight, ...lowland] = [pine, banana, palm].map(({ geometry }) => {
+test.each([
+  ["lowland", ["bamboo", "banana", "palm", "taro"]],
+  ["highland", ["bamboo", "pine", "taro"]],
+  ["mountain", ["pine"]],
+] as const)("the %s has its own plants", (climate, expected) => {
+  const plants = createPlants();
+  const heights = new Set(plantsOn(createRoad({ ...straight.route, climate })).map(({ geometry }) => geometry.boundingBox!.max.y));
+  const growing = (["bamboo", "banana", "palm", "pine", "taro"] as const).filter((kind) => {
+    const { geometry } = plants[kind];
     geometry.computeBoundingBox();
-    return geometry.boundingBox!.max.y;
+    return heights.has(geometry.boundingBox!.max.y);
   });
-  expect([heights("lowland").has(pineHeight!), heights("highland").has(pineHeight!)]).toEqual([false, true]);
-  for (const height of lowland) expect([heights("lowland").has(height), heights("highland").has(height)]).toEqual([true, false]);
+  expect(growing).toEqual(expected);
 });

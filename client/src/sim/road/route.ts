@@ -49,8 +49,11 @@ export interface RouteSpec {
     | { spacing: number; heights: readonly number[] };
   /** Each entry holds from its start to the next one. Without it, the cliff is on the right and the valley on the left. */
   banks?: readonly { start: number; left: Bank; right: Bank }[];
-  /** What grows beside the road. The highland has pines instead of bananas and palms. Lowland without it. */
-  climate?: "lowland" | "highland";
+  /**
+   * What grows beside the road. The highland has pines instead of bananas and palms.
+   * The mountain, above about 1,500 m, is a forest without bamboo and taro. Lowland without it.
+   */
+  climate?: "lowland" | "highland" | "mountain";
   /** The time of day. Warm late afternoon without it. */
   air?: "dusk" | "morning";
   /** A single mountain on the horizon. Both are radians: right of the direction the road starts in, and above the horizon. */

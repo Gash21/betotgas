@@ -23,24 +23,40 @@ interface PlantingRule {
   nearest: number;
   farthest: number;
   size: readonly [number, number];
-  /** Grows everywhere without it. */
-  climate?: RouteSpec["climate"];
   /** The part that is left between rows of tea. */
   amongTea: number;
 }
 
-const PLANTING: readonly PlantingRule[] = [
+const WARM_GROUND: readonly PlantingRule[] = [
   { kind: "grass", cliff: 190, valley: 170, nearest: 5.1, farthest: 10, size: [0.7, 1.4], amongTea: 0.35 },
   { kind: "fern", cliff: 65, valley: 53, nearest: 5.6, farthest: 13, size: [0.7, 1.5], amongTea: 0.1 },
   { kind: "taro", cliff: 15, valley: 20, nearest: 5.7, farthest: 11, size: [0.8, 1.5], amongTea: 0 },
   { kind: "bush", cliff: 95, valley: 55, nearest: 6.4, farthest: 24, size: [0.8, 2.1], amongTea: 0 },
   { kind: "tree", cliff: 13, valley: 9, nearest: 9.5, farthest: 60, size: [0.8, 1.5], amongTea: 0.15 },
   { kind: "treeFern", cliff: 7, valley: 5, nearest: 6.8, farthest: 20, size: [0.8, 1.4], amongTea: 0.1 },
-  { kind: "banana", cliff: 11, valley: 13, nearest: 6.6, farthest: 18, size: [0.8, 1.4], climate: "lowland", amongTea: 0 },
-  { kind: "palm", cliff: 3, valley: 5, nearest: 7, farthest: 30, size: [0.9, 1.3], climate: "lowland", amongTea: 0 },
-  { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3], amongTea: 0 },
-  { kind: "pine", cliff: 16, valley: 14, nearest: 9, farthest: 55, size: [0.75, 1.35], climate: "highland", amongTea: 0.06 },
 ];
+const BAMBOO: PlantingRule = { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3], amongTea: 0 };
+
+const PLANTING: Record<NonNullable<RouteSpec["climate"]>, readonly PlantingRule[]> = {
+  lowland: [
+    ...WARM_GROUND,
+    { kind: "banana", cliff: 11, valley: 13, nearest: 6.6, farthest: 18, size: [0.8, 1.4], amongTea: 0 },
+    { kind: "palm", cliff: 3, valley: 5, nearest: 7, farthest: 30, size: [0.9, 1.3], amongTea: 0 },
+    BAMBOO,
+  ],
+  highland: [
+    ...WARM_GROUND,
+    BAMBOO,
+    { kind: "pine", cliff: 16, valley: 14, nearest: 9, farthest: 55, size: [0.75, 1.35], amongTea: 0.06 },
+  ],
+  mountain: [
+    { kind: "grass", cliff: 210, valley: 200, nearest: 5.1, farthest: 11, size: [0.7, 1.4], amongTea: 0.35 },
+    { kind: "fern", cliff: 50, valley: 34, nearest: 5.8, farthest: 14, size: [0.6, 1.2], amongTea: 0.1 },
+    { kind: "bush", cliff: 80, valley: 24, nearest: 6.6, farthest: 24, size: [0.7, 1.7], amongTea: 0 },
+    { kind: "tree", cliff: 24, valley: 8, nearest: 9.5, farthest: 60, size: [0.9, 1.8], amongTea: 0.15 },
+    { kind: "pine", cliff: 24, valley: 10, nearest: 9, farthest: 55, size: [0.9, 1.6], amongTea: 0.06 },
+  ],
+};
 
 function seededRandom(seed: number): () => number {
   return () => {
@@ -104,8 +120,7 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const placement = new THREE.Object3D();
   const middle = new THREE.Vector3();
   const { climate = "lowland" } = road.route;
-  const growing = PLANTING.filter((rule) => !rule.climate || rule.climate === climate);
-  const rules = growing.map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
+  const rules = PLANTING[climate].map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
   const chunks = [[0, road.length], [road.start, 0], [road.length, road.end]].flatMap(([from, to]) =>
     Array.from({ length: Math.ceil((to! - from!) / CHUNK_LENGTH) }, (_, index) => {
       const start = from! + index * CHUNK_LENGTH;
