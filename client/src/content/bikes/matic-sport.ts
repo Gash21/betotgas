@@ -36,6 +36,7 @@ export default {
     valves: 0.14,
     beltWhine: 0.8,
   },
+  horn: { hertz: [620], brightness: 3200 },
   tuning: {
     maxDrive: 4,
     power: 60,

@@ -1,10 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { BIKES, ROUTES } from "../content/catalog";
 import { createRoad } from "../sim/road/road";
-import {
-  Ambience, birdSong, closenessOf, dropsLoop, gustAt, natureLevel, panOf, passingPitch, rainLevel, windHertz, windLevel,
-  type FriendBike,
-} from "./ambience";
+import { Ambience, birdSong, dropsLoop, gustAt, natureLevel, rainLevel, windHertz, windLevel } from "./ambience";
+import { closenessOf, loudClosenessOf, panOf, passingPitch, type FriendBike } from "./friend-voices";
 import { Sound } from "./sound";
 
 const KMH = 1 / 3.6;
@@ -34,7 +32,7 @@ class FakeNode {
   onended: (() => void) | null = null;
   isStopped = false;
   isConnected = false;
-  constructor(_context?: unknown, readonly options: { gain?: number; pan?: number } = {}) {
+  constructor(_context?: unknown, readonly options: { gain?: number; pan?: number; type?: string; frequency?: number; loop?: boolean } = {}) {
     this.gain = new FakeParam(options.gain ?? 1);
     this.pan = new FakeParam(options.pan);
     FakeNode.live.add(this);
@@ -60,22 +58,25 @@ class FakeContext {
   sampleRate = 8000;
   destination = new FakeNode();
   createBuffer = () => ({ getChannelData: () => new Float32Array(200), copyToChannel() {} });
+  decodeAudioData = async () => ({ ...this.createBuffer(), sampleRate: 8000 });
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 const road = createRoad(ROUTES.get(undefined));
 const straight = { s: 30, d: -1.6, heading: 0, speed: 10, crashSecondsLeft: 0 };
-const friendAt = (s: number, d: number, speed = 12): FriendBike => ({ s, d, speed, engine: 0.5 });
+const friendAt = (s: number, d: number, speed = 12): FriendBike =>
+  ({ bike: "matic", s, d, speed, engine: 0.5, isHonking: false, isDown: false });
+const crashFile = { ok: true, arrayBuffer: async () => new ArrayBuffer(0) };
 
 function startAmbience() {
   FakeNode.live.clear();
   vi.stubGlobal("navigator", {});
   vi.stubGlobal("AudioContext", FakeContext);
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  vi.stubGlobal("fetch", (url: string) => (url.includes("crash") ? Promise.resolve(crashFile) : new Promise(() => {})));
   for (const node of ["GainNode", "OscillatorNode", "BiquadFilterNode", "AudioBufferSourceNode"]) vi.stubGlobal(node, FakeNode);
   vi.stubGlobal("StereoPannerNode", FakePanner);
-  new Sound().start(BIKES.get(undefined).sound);
+  new Sound().start(BIKES.get(undefined));
   const ambience = new Ambience();
   const friends = new Map<number, FriendBike>();
   const hear = (ride = straight, isRiding = true) => ambience.update({ ride, road, friends }, isRiding);
@@ -205,4 +206,48 @@ test("a friend whose phone went quiet idles instead of revving", () => {
     return friendNodes()[0]!.playbackRate.value;
   };
   expect(rateAt(0)).toBeLessThan(rateAt(10) * 0.6);
+});
+
+test("a horn carries further than an engine, and fades with distance", () => {
+  for (const distance of [10, 40, 69]) expect(loudClosenessOf(distance)).toBeGreaterThan(closenessOf(distance));
+  expect(loudClosenessOf(60)).toBeLessThan(loudClosenessOf(20));
+  expect(loudClosenessOf(150)).toBe(0);
+});
+
+test("a friend's horn sounds from their side with the notes of their bike, until they let go", () => {
+  const { friends, hear, friendNodes } = startAmbience();
+  friends.set(1, { ...friendAt(110, 1), bike: "adventure", isHonking: true });
+  hear();
+  const nodes = friendNodes();
+  expect(nodes.filter(({ options }) => options.type === "square").map(({ options }) => options.frequency))
+    .toEqual(BIKES.get("adventure").horn.hertz);
+
+  friends.set(1, { ...friendAt(30, -5), isHonking: true });
+  hear();
+  expect(nodes.find((node) => node instanceof FakePanner)!.pan.value).toBeLessThan(-0.8);
+
+  friends.set(1, friendAt(400, 1));
+  hear();
+  expect(nodes.filter(({ options }) => options.type === "square").every(({ isStopped }) => isStopped)).toBe(true);
+  expect(nodes.find((node) => node instanceof FakePanner)!.isConnected).toBe(false);
+});
+
+test("a friend's fall is heard once, and not when they already lay there", async () => {
+  const { friends, hear, friendNodes } = startAmbience();
+  await new Promise((resolve) => setTimeout(resolve));
+  const fallen = { ...friendAt(110, 1, 6), isDown: true };
+  friends.set(1, fallen);
+  const places = () => friendNodes().filter((node) => node instanceof FakePanner);
+  hear();
+  expect(places()).toHaveLength(0);
+
+  friends.set(1, friendAt(110, 1));
+  hear();
+  friends.set(1, fallen);
+  for (let frame = 0; frame < 10; frame++) hear();
+  expect(places().map(({ isConnected }) => isConnected)).toEqual([true]);
+
+  friends.set(1, friendAt(110, 1));
+  hear();
+  expect(places().map(({ isConnected }) => isConnected)).toEqual([false]);
 });

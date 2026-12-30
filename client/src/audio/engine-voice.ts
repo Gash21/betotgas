@@ -3,6 +3,7 @@ import type { Telemetry } from "../sim/ride/telemetry";
 import { engineLoop } from "./engine-loop";
 import type { EngineLoop, EngineLoops } from "./engine-recording";
 import { PopTrigger, popSamples } from "./exhaust-pops";
+import { mufflerInto } from "./muffler";
 
 /** Share of the way from idle to the limiter at which each loop was made. */
 const LAYERS = [0, 0.18, 0.4, 0.68, 1];
@@ -57,7 +58,7 @@ export class EngineVoice {
       this.glide(gain.gain, 0);
       source.stop(this.context.currentTime + GLIDE_SECONDS * 8);
     }
-    const muffler = this.createMuffler();
+    const muffler = mufflerInto(this.context, this.output, this.sound);
     this.pulling = pulling.map((loop) => this.playLoop(loop, muffler));
     this.coasting = coasting.map((loop) => this.playLoop(loop, muffler));
   }
@@ -105,15 +106,6 @@ export class EngineVoice {
     const buffer = this.context.createBuffer(1, samples.length, LOOP_SAMPLE_RATE);
     buffer.copyToChannel(samples, 0);
     return buffer;
-  }
-
-  /** The way in to a chain of filters that gives the shared recording this bike's own tone. */
-  private createMuffler(): AudioNode {
-    return this.sound.tone.reduceRight<AudioNode>((next, { hertz, sharpness, decibels }) => {
-      const filter = new BiquadFilterNode(this.context, { type: "peaking", frequency: hertz, Q: sharpness, gain: decibels });
-      filter.connect(next);
-      return filter;
-    }, this.output);
   }
 
   private playLoop({ rpm, buffer }: EngineLoop, destination: AudioNode = this.output): Layer {

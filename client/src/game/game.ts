@@ -28,6 +28,11 @@ const ROAD_START = 10;
 export type CameraView = (pose: BikePose, seconds: number) => boolean;
 export type FrameListener = (seconds: number, now: number) => void;
 
+export interface FriendOnRoad extends FriendPose {
+  /** Id of the bike they ride, which this version of the game may not know. */
+  bike: string;
+}
+
 function poseOf(state: RideState, input: RideInput): BikePose {
   return {
     ...state,
@@ -49,7 +54,7 @@ export class Game {
   /** The first view that claims a frame wins. The chase camera is the fallback. */
   readonly cameraViews: CameraView[] = [];
   /** Other riders in the room, by player id. */
-  readonly friends = new Map<number, FriendPose>();
+  readonly friends = new Map<number, FriendOnRoad>();
 
   screen: Screen = "menu";
   roomCode: string | null = null;
