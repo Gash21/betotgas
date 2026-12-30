@@ -20,6 +20,13 @@ describe("groundAt", () => {
     }
   });
 
+  it("knows a cliff that rises on the left", () => {
+    const turned = createRoad({ ...road.route, banks: [{ start: 0, left: "cliff", right: "valley" }] });
+    const { groundAt } = createTerrain(turned);
+    const { x, y, z } = turned.toWorld(150, -14);
+    expect(groundAt(x, z)).toBeGreaterThan(y + 4);
+  });
+
   it("follows the drawn hills far from the road", () => {
     (terrain.mesh.material as MeshLambertMaterial).side = DoubleSide;
     terrain.mesh.updateMatrixWorld();

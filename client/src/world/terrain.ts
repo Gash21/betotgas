@@ -12,6 +12,9 @@ const RAIL_TOP = 0.72;
 const GRASS = new THREE.Color(0x4f5a2c);
 const FOREST = new THREE.Color(0x36452a);
 const TEA = new THREE.Color(0x66753a);
+const TEA_ROWS = new THREE.Color(0x7c9348);
+/** Metres of hillside in one tile of the tea texture. */
+const TEA_TILE = 26;
 
 const PAD_HALF_LENGTH = 7;
 const PAD_BLEND_LENGTH = 9;
@@ -111,19 +114,25 @@ function hills(x: number, z: number): number {
 }
 
 export function createTerrain(road: Road): Terrain {
-  const samples: (RoadPoint & { leftCliff: number; rightCliff: number })[] = [];
+  const samples: (RoadPoint & { leftCliff: number; rightCliff: number; tea: number })[] = [];
   for (let s = 0; s <= road.length; s += ROAD_SAMPLE_SPACING) {
-    samples.push({ ...road.at(s), leftCliff: road.cliffShareAt(s, -1), rightCliff: road.cliffShareAt(s, 1) });
+    samples.push({
+      ...road.at(s), leftCliff: road.cliffShareAt(s, -1), rightCliff: road.cliffShareAt(s, 1), tea: road.teaShareAt(s),
+    });
   }
 
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
+    let tea = 0;
     let weightSum = 0;
     let heightSum = 0;
     let cliffSum = 0;
     for (const sample of samples) {
       const squared = (sample.x - x) ** 2 + (sample.z - z) ** 2;
-      nearest = Math.min(nearest, squared);
+      if (squared < nearest) {
+        nearest = squared;
+        tea = sample.tea;
+      }
       const weight = 1 / (squared + 4) ** 2;
       weightSum += weight;
       heightSum += weight * sample.y;
@@ -138,7 +147,7 @@ export function createTerrain(road: Road): Terrain {
       11 * smoothstep(distance, 10, 32) + wild * (hills(x, z) + 16),
       cliffSum / weightSum,
     );
-    return { distance, height: heightSum / weightSum - 2 + slope };
+    return { distance, tea, height: heightSum / weightSum - 2 + slope };
   };
 
   const groundAt = (x: number, z: number) => {
@@ -153,7 +162,7 @@ export function createTerrain(road: Road): Terrain {
       const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
       if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
       const s = index * ROAD_SAMPLE_SPACING + along;
-      const bank = bankHeight(road.route.stops, s, d);
+      const bank = bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d));
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
     });
     return height;
@@ -168,16 +177,20 @@ export function createTerrain(road: Road): Terrain {
 
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
+  const teaShares: number[] = [];
   const indices: number[] = [];
   const color = new THREE.Color();
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const x = left + column * GRID_SPACING;
       const z = back + row * GRID_SPACING;
-      const { height, distance } = surfaceAt(x, z);
+      const { height, distance, tea } = surfaceAt(x, z);
       positions.push(x, height, z);
+      uvs.push(x / TEA_TILE, z / TEA_TILE);
+      teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
-      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120));
+      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea);
       colors.push(color.r, color.g, color.b);
       if (row + 1 < rows && column + 1 < columns) {
         const corner = row * columns + column;
@@ -191,8 +204,13 @@ export function createTerrain(road: Road): Terrain {
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  const hasTea = teaShares.some((share) => share > 0);
+  if (hasTea) {
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setAttribute("teaShare", new THREE.Float32BufferAttribute(teaShares, 1));
+  }
   return {
-    mesh: new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true })),
+    mesh: new THREE.Mesh(geometry, hasTea ? teaHillMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true })),
     heightAt: (x, z) => surfaceAt(x, z).height,
     groundAt,
     distanceToRoad: (x, z) => surfaceAt(x, z).distance,
@@ -513,6 +531,34 @@ function damageGeometry(road: Road): THREE.BufferGeometry {
   return mergeGeometries(pieces);
 }
 
+/** Hedges seen from far away: bright tops, dark gaps between the rows and a footpath now and then. */
+function teaRowsTexture(): THREE.CanvasTexture {
+  const rows = 12;
+  return paintTexture(512, 512, [1, 1], (context) => {
+    fillPixels(context, (u, v) => {
+      const bend = 0.7 * noise(u * 3, v * 3, 3);
+      const row = Math.abs((((v * rows + bend) % 1) + 1) % 1 - 0.5) * 2;
+      const bush = 0.7 + 0.45 * noise(u * 36, v * 36, 36);
+      const path = smoothstep(Math.abs(u - 0.5), 0.004, 0.014);
+      const light = 255 * Math.min((0.74 + 0.26 * smoothstep(1 - row, 0, 0.7)) * bush * (0.75 + 0.25 * path), 1);
+      return [light, light, light];
+    });
+  });
+}
+
+function teaHillMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ map: teaRowsTexture(), vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float teaShare;\nvarying float vTeaShare;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTeaShare = teaShare;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vTeaShare;")
+      .replace("#include <map_fragment>", "diffuseColor.rgb *= mix(vec3(1.0), texture2D(map, vMapUv).rgb, vTeaShare);");
+  };
+  return material;
+}
+
 /** Grass on gentle ground and bare rock on steep ground, in one draw call. */
 function vergeMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ map: groundTexture(), vertexColors: true });
@@ -542,7 +588,8 @@ function bankGeometry(road: Road, side: -1 | 1): THREE.BufferGeometry {
     height: heightAt,
     color: (s, d) => {
       const steepness = Math.abs(heightAt(s, d + 0.4) - heightAt(s, d - 0.4)) / 0.8;
-      rockShares.push(smoothstep(steepness + (noise(s / 7, d / 3) - 0.5) * 0.9, 0.5, 0.85));
+      const rock = smoothstep(steepness + (noise(s / 7, d / 3) - 0.5) * 0.9, 0.5, 0.85);
+      rockShares.push(rock * (1 - road.teaShareAt(s)));
       const light = 0.75 + 0.5 * noise(s / 11, d / 5 + 20);
       const dry = noise(s / 23, d / 9 + 60);
       return [light * (0.9 + 0.25 * dry), light, light * (1 - 0.2 * dry)];
