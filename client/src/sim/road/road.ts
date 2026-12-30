@@ -35,7 +35,8 @@ export interface Road {
   length: number;
   at(s: number): RoadPoint;
   toWorld(s: number, d: number): { x: number; y: number; z: number };
-  bumpHeight(s: number): number;
+  /** How far a speed bump rises above the smooth road here, or how far a pothole drops below it. */
+  bumpHeight(s: number, d: number): number;
   /** 1 where a cliff rises on that side, 0 where a valley falls away. A side of 1 is right. */
   cliffShareAt(s: number, side: number): number;
   /** From 0 to 1. */
@@ -88,7 +89,7 @@ const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valle
 const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
 
 export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
+  const { segments, slope, speedBumps, potholes = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -144,12 +145,16 @@ export function createRoad(route: RouteSpec): Road {
         z: point.z + Math.sin(point.heading) * d,
       };
     },
-    bumpHeight(s) {
+    bumpHeight(s, d) {
       for (const center of speedBumps) {
         const distance = Math.abs(s - center);
         if (distance < SPEED_BUMP_HALF_LENGTH) {
           return (SPEED_BUMP_HEIGHT * (1 + Math.cos((Math.PI * distance) / SPEED_BUMP_HALF_LENGTH))) / 2;
         }
+      }
+      for (const hole of potholes) {
+        const fromMiddle = ((s - hole.s) / (hole.length / 2)) ** 2 + ((d - hole.d) / (hole.width / 2)) ** 2;
+        if (fromMiddle < 1) return -hole.depth * (1 - fromMiddle ** 2);
       }
       return 0;
     },

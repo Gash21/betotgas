@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import { wrapInCloth } from "./cloth";
-import { LIMBS, type JointName, type RestJoints } from "./joints";
+import { BONES, LIMBS, type JointName, type RestJoints } from "./joints";
 import { shapeJoints, shapePart } from "./proportions";
 
 export interface Layer {
@@ -14,10 +14,10 @@ export interface Layer {
 /** Everything about a dressed rider that riders in the same clothes share. */
 export interface BodyPlan {
   rest: RestJoints;
-  /** Skinned to the bones, in the order of `LIMBS`. */
+  /** Skinned to the bones, in the order of `BONES`. */
   limbs: Layer[];
-  /** Measured from their own joint. */
   torso: Layer[];
+  /** Measured from its own joint. */
   head: Layer[];
   /** A mesh that wears each material, by the material's name. */
   wornBy: Map<string, { piece: THREE.Object3D; mesh: string }>;
@@ -25,6 +25,10 @@ export interface BodyPlan {
 
 const JOINTS: readonly JointName[] = ["torso", "head", ...LIMBS];
 const NEXT_JOINT: Partial<Record<string, string>> = { upper_arm: "lower_arm", lower_arm: "hand", thigh: "shin", shin: "foot" };
+/** From the hips to the waist, along the back as it is drawn. */
+const WAIST = new THREE.Vector3(0, 0.24, -0.042);
+/** Metres above and below the waist over which the jacket folds. */
+const WAIST_FOLD = 0.11;
 const FACING_FORWARD = new THREE.Matrix4().makeRotationY(Math.PI);
 const plans = new WeakMap<Models, Map<string, BodyPlan>>();
 
@@ -34,11 +38,16 @@ function pieceOf(models: Models, slot: keyof Models["wardrobe"], name: string): 
   return piece;
 }
 
-function skinTo(bone: number, part: THREE.BufferGeometry): void {
-  const { count } = part.getAttribute("position");
-  part.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(new Uint8Array(count * 4).fill(bone), 4));
-  const weights = new Float32Array(count * 4);
-  for (let vertex = 0; vertex < count; vertex++) weights[vertex * 4] = 1;
+function skinTo(bone: JointName, part: THREE.BufferGeometry, second = bone, secondShare = (_height: number) => 0): void {
+  const position = part.getAttribute("position");
+  const bones = new Uint8Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    const share = secondShare(position.getY(vertex));
+    bones.set([BONES.indexOf(bone), BONES.indexOf(second)], vertex * 4);
+    weights.set([1 - share, share], vertex * 4);
+  }
+  part.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(bones, 4));
   part.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
 }
 
@@ -72,7 +81,9 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
     if (hair && lock) worn[name].push({ piece: hair, group: lock });
     drawn[name] = new THREE.Vector3().setFromMatrixPosition(group.matrixWorld).applyMatrix4(FACING_FORWARD);
   }
+  drawn.chest = drawn.torso.clone().add(WAIST);
   const rest = shapeJoints(drawn, outfit.body);
+  const chestShare = (height: number) => THREE.MathUtils.smoothstep(height - rest.chest.y, -WAIST_FOLD, WAIST_FOLD);
 
   const wornBy: BodyPlan["wornBy"] = new Map();
   const layersOf = (names: readonly JointName[], place: (part: THREE.BufferGeometry, name: JointName) => void): Layer[] => {
@@ -95,8 +106,8 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
   const fromJoint = (part: THREE.BufferGeometry, name: JointName) => part.translate(-rest[name].x, -rest[name].y, -rest[name].z);
   return {
     rest,
-    limbs: layersOf(LIMBS, (part, name) => skinTo(LIMBS.indexOf(name as (typeof LIMBS)[number]), part)),
-    torso: layersOf(["torso"], fromJoint),
+    limbs: layersOf(LIMBS, (part, name) => skinTo(name, part)),
+    torso: layersOf(["torso"], (part) => skinTo("torso", part, "chest", chestShare)),
     head: layersOf(["head"], fromJoint),
     wornBy,
   };

@@ -23,7 +23,10 @@ The bike lives in road coordinates: `s`, `d`, heading, speed and lean. There is 
 
 - The same inputs give the same ride. No clock and no randomness in `client/src/sim/ride`.
 - Results do not depend on frame rate. Only the fixed 120 Hz step moves the bike.
-- Braking and cornering share one grip limit per tyre. A tyre slides as far as it is overloaded, so easing off saves it.
+- Braking and cornering share one grip limit per tyre. A tyre slides as far as it is overloaded, so easing off saves it. The exception is a rear tyre deep in a slide while leaned over: if it grips again at once, the bike highsides.
+- A fallen bike slides the way it was going and stops by friction. Its heading is that direction, and `spin` is how far the bike has turned from it.
 - The squeal starts before the slide. A rider always hears the limit before falling.
 - `maxLean` is where the footrest touches down. Low `maxLean` scrapes before it slides, and low `tyreGrip` slides before it scrapes.
+- Bumps hit harder with speed. The road only pushes, so a wheel that is thrown up has less grip until it lands.
+- No bump or pothole on a route makes a rider fall who just rides over it.
 - Speed never goes negative, and no input produces `NaN`.

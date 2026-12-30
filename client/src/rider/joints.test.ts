@@ -7,6 +7,7 @@ const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const REST: RestJoints = {
   torso: at(0, 0.87, 0.32),
+  chest: at(0, 1.11, 0.278),
   head: at(0, 1.62, 0.15),
   upper_arm_left: at(-0.2, 1.355, 0.225), upper_arm_right: at(0.2, 1.355, 0.225),
   lower_arm_left: at(-0.335, 1.13, 0.05), lower_arm_right: at(0.335, 1.13, 0.05),

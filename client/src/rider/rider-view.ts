@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
-import { Joints, LIMBS } from "./joints";
+import { BONES, Joints } from "./joints";
+import { LimpBody } from "./limp-body";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
+const PRINT_FROM_HIPS = new THREE.Vector3(0, 0.385, 0.084);
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
@@ -52,63 +55,91 @@ export class RiderView {
   readonly root = new THREE.Group();
   private readonly eye = new THREE.Object3D();
   private readonly joints: Joints;
-  private readonly torso = new THREE.Group();
   private readonly head = new THREE.Group();
-  private readonly bones = LIMBS.map(() => new THREE.Bone());
+  private readonly bones = BONES.map(() => new THREE.Bone());
   private readonly skeleton: THREE.Skeleton;
   private readonly clothes: THREE.Material[] = [];
+  private readonly skinned: THREE.SkinnedMesh[] = [];
+  /** The head and torso, which would block the view from the rider's own eyes. */
+  private readonly hiddenInCockpit: THREE.Object3D[] = [this.head];
+  private limp: LimpBody | null = null;
 
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
     const { rest } = plan;
     this.joints = new Joints(rest);
     const materials = this.materialsFor(plan, outfit, personalize);
-    const addLayers = (parent: THREE.Object3D, layers: readonly Layer[]) => {
-      for (const { geometry, material } of layers) {
-        const mesh = new THREE.Mesh(geometry, materials.get(material));
-        mesh.castShadow = true;
-        parent.add(mesh);
-      }
-    };
-    addLayers(this.torso, plan.torso);
-    addLayers(this.head, plan.head);
+    for (const { geometry, material } of plan.head) {
+      const mesh = new THREE.Mesh(geometry, materials.get(material));
+      mesh.castShadow = true;
+      this.head.add(mesh);
+    }
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.set(0, 0.385, 0.084);
+    print.position.copy(PRINT_FROM_HIPS).add(rest.torso).sub(rest.chest);
     print.rotation.x = -0.26;
-    this.torso.add(print);
+    this.bones[BONES.indexOf("chest")]!.add(print);
 
-    const inverses = LIMBS.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
+    const inverses = BONES.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
-    this.root.add(this.torso, this.head, this.eye, ...this.bones);
-    for (const { geometry, material } of plan.limbs) {
+    this.root.add(this.head, this.eye, ...this.bones);
+    const addSkinned = ({ geometry, material }: Layer) => {
       const mesh = new THREE.SkinnedMesh(geometry, materials.get(material));
       mesh.castShadow = true;
       mesh.boundingSphere = BODY_BOUNDS;
+      this.skinned.push(mesh);
       mesh.bind(this.skeleton, new THREE.Matrix4());
       this.root.add(mesh);
-    }
+      return mesh;
+    };
+    plan.limbs.forEach(addSkinned);
+    this.hiddenInCockpit.push(print, ...plan.torso.map(addSkinned));
   }
 
   update(pose: RiderPose): void {
-    const { position, turn } = this.joints;
     this.joints.solve(pose);
-    this.torso.position.copy(position.torso);
-    this.torso.quaternion.copy(turn.torso);
+    this.showJoints();
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
+    this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
+  }
+
+  /** Takes the rider off the bike, and gives where their body is in the world. */
+  letGo(): Record<BodyPoint, Vector> {
+    this.limp = new LimpBody(this.joints, this.root);
+    this.setCulling(false);
+    return this.limp.start;
+  }
+
+  /** Lays a rider who let go where the ragdoll is. Call after the bike has moved. */
+  follow(ragdoll: Ragdoll): void {
+    this.limp?.follow((name) => ragdoll.point(name));
+    this.showJoints();
+  }
+
+  holdOn(): void {
+    this.limp = null;
+    this.setCulling(true);
+  }
+
+  /** The bounds of the body are only right on the seat. */
+  private setCulling(isCulled: boolean): void {
+    for (const mesh of this.skinned) mesh.frustumCulled = isCulled;
+  }
+
+  private showJoints(): void {
+    const { position, turn } = this.joints;
     this.head.position.copy(position.head);
     this.head.quaternion.copy(turn.head);
-    LIMBS.forEach((name, index) => {
+    BONES.forEach((name, index) => {
       const bone = this.bones[index]!;
       bone.position.copy(position[name]);
       bone.quaternion.copy(turn[name]);
     });
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
-    this.eye.position.x = position.head.x * EYE_FOLLOWS_HEAD;
   }
 
   showFromCockpit(isCockpit: boolean): void {
-    this.torso.visible = this.head.visible = !isCockpit;
+    for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
   }
 
   dispose(): void {
