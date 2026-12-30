@@ -26,6 +26,9 @@ const MAX_TRIANGLES = {
   saung: 4000,
   jemuran: 800,
   masjid_attaawun: 9000,
+  angkot: 2500,
+  truk: 2500,
+  motor_warga: 2500,
 };
 /** Together with the body above, one of each makes a rider of at most 7,000. */
 const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 700, rambut: 250 };
