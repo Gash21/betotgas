@@ -30,6 +30,20 @@ export interface RiderPose {
   lean: number;
   /** Radians the head turns towards the bend ahead, positive to the right. */
   look: number;
+  /** Left out, the hands and feet rest. */
+  hold?: ControlHold;
+}
+
+/** What the hands and feet do with the controls. */
+export interface ControlHold {
+  /** 0 is around the grip, 1 is out on the lever. */
+  leftFingers: number;
+  rightFingers: number;
+  /** 0 is shut, 1 is wide open. */
+  throttle: number;
+  /** Radians the toes are up. */
+  leftToe: number;
+  rightToe: number;
 }
 
 function jacketPrint(): THREE.Mesh {
