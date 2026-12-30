@@ -1,0 +1,27 @@
+# Plan
+
+## Goal
+
+A relaxed tour with friends that starts within seconds of opening a link on a mid-range phone.
+
+| Target | Value |
+|---|---|
+| Frame rate on a mid-range phone | 30 FPS or more, steady |
+| First load | under 8 MB |
+| Room size | 8 riders |
+
+## In the first version
+
+One 1.2 km road, one scooter, rooms by code, rain, crashes, touch and tilt steering.
+
+## Next
+
+- Tune frame rate and ride feel on real phones.
+- Cockpit camera.
+- A more detailed scooter and a rider whose arms follow the bars.
+- Puddles, spray and drops on the lens in the rain zone.
+- A second road.
+
+## Not planned yet
+
+Off-road riding, collisions between players, accounts, scoreboards and a garage.

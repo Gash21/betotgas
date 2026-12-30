@@ -1,0 +1,11 @@
+{
+  "name": "betotgas-models",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "sculta-3d": "0.6.0"
+  },
+  "type": "module"
+}

@@ -1,0 +1,10 @@
+# Contributing
+
+1. Pick an open issue and comment on it, so two people do not do the same work.
+2. Branch from `main` as `area/short-name`, for example `ride/rear-brake`.
+3. Keep the pull request to one area from the table in `CLAUDE.md`.
+4. Run that area's checks, then open the pull request with the problem first and the solution second.
+
+If you use a coding agent, it should read `CLAUDE.md` first. The skills in `.claude/skills` cover models, ride feel and multiplayer.
+
+By contributing you agree that your work is released under the MIT licence. Only submit work that you made or have the right to share, and list outside assets in `CREDITS.md`.

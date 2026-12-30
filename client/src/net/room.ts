@@ -1,0 +1,103 @@
+import { decodeSnapshot, encodeRideState, type NetworkRideState, type PlayerState } from "./codec";
+
+const PROTOCOL_VERSION = 1;
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const ROOM_CODE_LENGTH = 6;
+const FIRST_RETRY_MS = 500;
+const MAX_RETRY_MS = 10_000;
+const MAX_BUFFERED_BYTES = 512;
+
+export type RejectReason = "full" | "version" | "invalid";
+
+export interface Profile {
+  name: string;
+  color: string;
+}
+
+export interface RosterEntry extends Profile {
+  id: number;
+}
+
+export interface RoomEvents {
+  onRoster(players: RosterEntry[], ownId: number): void;
+  onStates(states: PlayerState[], ownId: number): void;
+  onConnectionChange(isConnected: boolean): void;
+  onRejected(reason: RejectReason): void;
+}
+
+export function createRoomCode(): string {
+  const random = crypto.getRandomValues(new Uint32Array(ROOM_CODE_LENGTH));
+  return Array.from(random, (value) => ROOM_CODE_ALPHABET[value % ROOM_CODE_ALPHABET.length]).join("");
+}
+
+export function normalizeRoomCode(text: string): string | null {
+  const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const isValid = code.length === ROOM_CODE_LENGTH && [...code].every((char) => ROOM_CODE_ALPHABET.includes(char));
+  return isValid ? code : null;
+}
+
+export class Room {
+  private socket: WebSocket | null = null;
+  private ownId: number | null = null;
+  private failedAttempts = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private sequence = 0;
+  private hasLeft = false;
+
+  constructor(readonly code: string, private readonly profile: Profile, private readonly events: RoomEvents) {
+    this.connect();
+  }
+
+  send(state: Omit<NetworkRideState, "sequence">): void {
+    const { socket } = this;
+    if (this.ownId === null || socket?.readyState !== WebSocket.OPEN) return;
+    if (socket.bufferedAmount > MAX_BUFFERED_BYTES) return;
+    this.sequence = (this.sequence + 1) & 0xffff;
+    socket.send(encodeRideState({ ...state, sequence: this.sequence }));
+  }
+
+  leave(): void {
+    this.hasLeft = true;
+    clearTimeout(this.retryTimer);
+    this.socket?.close();
+  }
+
+  private connect(): void {
+    const scheme = location.protocol === "https:" ? "wss" : "ws";
+    const socket = new WebSocket(`${scheme}://${location.host}/ws/${this.code}`);
+    socket.binaryType = "arraybuffer";
+    this.socket = socket;
+    socket.onopen = () =>
+      socket.send(JSON.stringify({ type: "join", version: PROTOCOL_VERSION, ...this.profile }));
+    socket.onmessage = ({ data }) => {
+      if (typeof data === "string") this.receiveControl(data);
+      else this.receiveSnapshot(data);
+    };
+    socket.onclose = () => {
+      this.ownId = null;
+      if (this.hasLeft) return;
+      this.events.onConnectionChange(false);
+      const delay = Math.min(FIRST_RETRY_MS * 2 ** this.failedAttempts++, MAX_RETRY_MS);
+      this.retryTimer = setTimeout(() => this.connect(), delay);
+    };
+  }
+
+  private receiveControl(text: string): void {
+    const message = JSON.parse(text);
+    if (message.type === "welcome") {
+      this.ownId = message.id;
+      this.failedAttempts = 0;
+      this.events.onConnectionChange(true);
+    } else if (message.type === "roster" && this.ownId !== null) {
+      this.events.onRoster(message.players, this.ownId);
+    } else if (message.type === "rejected") {
+      this.leave();
+      this.events.onRejected(message.reason);
+    }
+  }
+
+  private receiveSnapshot(buffer: ArrayBuffer): void {
+    const states = decodeSnapshot(buffer);
+    if (states && this.ownId !== null) this.events.onStates(states, this.ownId);
+  }
+}

@@ -1,0 +1,7 @@
+half = 5.2
+
+pillars = union([box(0.9,0.9,0.5,at=(s*half,0,0.25)) | add(box(0.7,0.7,4.6,at=(s*half,0,2.7))) | add(box(0.9,0.9,0.22,at=(s*half,0,5.0))) | add(cone(0.55,0.02,0.7,segs=4) | rot(0,0,45) | move(s*half,0,5.40)) for s in [-1,1]]) | mat("concrete", color=(0.86,0.84,0.78), roughness=0.9)
+stripes = union([box(0.74,0.74,0.22,at=(s*half,0,z)) for s in [-1,1] for z in [1.2,1.9,2.6]]) | mat("trim", color=(0.72,0.13,0.10), roughness=0.7)
+beam = box(2*half,0.34,1.0,at=(0,0,4.35)) | bevel(outer_rim,0.03) | mat("sign", color=(0.09,0.35,0.24), roughness=0.6)
+crown = extrude2d([(-3.2,4.82),(3.2,4.82),(0,5.95)], -0.12, 0.12, plane="xz") | mat("trim", color=(0.72,0.13,0.10), roughness=0.7)
+greeting = text3d("SELAMAT JALAN", height=0.52, depth=0.05) | rot(90,0,0) | align(x,center,0) | align(z,center,4.35) | align(y,max,-0.165) | mat("text", color=(0.96,0.94,0.86), roughness=0.6)

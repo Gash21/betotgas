@@ -1,0 +1,53 @@
+import { createServer } from "vite";
+
+const [address = "ws://127.0.0.1:8080", code = "ABC234", botCount = "7", seconds = "60"] = process.argv.slice(2);
+const BOT_COLORS = ["#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6"];
+const SEND_INTERVAL_MS = 100;
+
+const vite = await createServer({ server: { middlewareMode: true, watch: null }, appType: "custom", logLevel: "error" });
+const { createRoad } = await vite.ssrLoadModule("/src/road/road.ts");
+const { startingState, step, STEP_SECONDS } = await vite.ssrLoadModule("/src/ride/bike.ts");
+const { autopilotInput } = await vite.ssrLoadModule("/src/ride/autopilot.ts");
+const { MATIC } = await vite.ssrLoadModule("/src/ride/tuning.ts");
+const { encodeRideState, decodeSnapshot } = await vite.ssrLoadModule("/src/net/codec.ts");
+const road = createRoad();
+
+function startBot(index) {
+  const report = { bot: index, joined: false, snapshots: 0, mostPlayers: 0, longestGapMs: 0 };
+  let ride = startingState(20 + index * 7);
+  let sequence = 0;
+  let lastSnapshotAt = 0;
+  const socket = new WebSocket(`${address}/ws/${code}`);
+  socket.binaryType = "arraybuffer";
+  socket.onopen = () =>
+    socket.send(JSON.stringify({ type: "join", version: 1, name: `Bot ${index + 1}`, color: BOT_COLORS[index % 4] }));
+  socket.onmessage = ({ data }) => {
+    if (typeof data === "string") {
+      report.joined ||= JSON.parse(data).type === "welcome";
+      return;
+    }
+    const now = performance.now();
+    if (lastSnapshotAt) report.longestGapMs = Math.max(report.longestGapMs, Math.round(now - lastSnapshotAt));
+    lastSnapshotAt = now;
+    report.snapshots++;
+    report.mostPlayers = Math.max(report.mostPlayers, decodeSnapshot(data).length);
+  };
+  const timer = setInterval(() => {
+    const input = autopilotInput(ride, road, MATIC, 10 + index * 0.4);
+    for (let time = 0; time < SEND_INTERVAL_MS / 1000; time += STEP_SECONDS) ride = step(ride, input, road, MATIC);
+    if (ride.finished) ride = startingState();
+    if (report.joined && socket.readyState === WebSocket.OPEN) {
+      socket.send(encodeRideState({ ...ride, flags: input.frontBrake > 0 ? 1 : 0, sequence: ++sequence & 0xffff }));
+    }
+  }, SEND_INTERVAL_MS);
+  return () => {
+    clearInterval(timer);
+    socket.close();
+    return report;
+  };
+}
+
+const stopBots = Array.from({ length: Number(botCount) }, (_, index) => startBot(index));
+await new Promise((resolve) => setTimeout(resolve, Number(seconds) * 1000));
+console.table(stopBots.map((stop) => stop()));
+await vite.close();

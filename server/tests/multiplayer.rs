@@ -1,0 +1,106 @@
+use std::{path::Path, time::Duration};
+
+use betotgas_server::{SharedRooms, app, send_snapshots};
+use futures_util::{SinkExt, StreamExt};
+use tokio::{net::TcpListener, net::TcpStream, time::timeout};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
+
+type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+async fn start_server() -> String {
+    let rooms = SharedRooms::default();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(send_snapshots(rooms.clone()));
+    tokio::spawn(async move {
+        axum::serve(listener, app(Path::new("missing"), rooms))
+            .await
+            .unwrap();
+    });
+    format!("ws://{address}/ws/ABC234")
+}
+
+async fn join(url: &str, name: &str) -> Socket {
+    let (mut socket, _) = connect_async(url).await.unwrap();
+    let message = format!(r##"{{"type":"join","version":1,"name":"{name}","color":"#d8342b"}}"##);
+    socket.send(Message::text(message)).await.unwrap();
+    socket
+}
+
+async fn next_matching(socket: &mut Socket, matches: impl Fn(&Message) -> bool) -> Message {
+    timeout(Duration::from_secs(2), async {
+        loop {
+            let message = socket.next().await.unwrap().unwrap();
+            if matches(&message) {
+                return message;
+            }
+        }
+    })
+    .await
+    .expect("the server answers within two seconds")
+}
+
+fn text_contains(message: &Message, part: &str) -> bool {
+    matches!(message, Message::Text(text) if text.contains(part))
+}
+
+#[tokio::test]
+async fn a_friend_sees_my_ride_and_my_departure() {
+    let url = start_server().await;
+    let mut aris = join(&url, "Aris").await;
+    let mut budi = join(&url, "Budi").await;
+    next_matching(&mut aris, |message| text_contains(message, "Budi")).await;
+
+    let mut state = [0; 16];
+    state[0] = 1;
+    state[4] = 42;
+    aris.send(Message::binary(state.to_vec())).await.unwrap();
+    let snapshot = next_matching(&mut budi, Message::is_binary)
+        .await
+        .into_data();
+    assert_eq!(snapshot.len(), 22);
+    assert_eq!((snapshot[1], snapshot[6], snapshot[10]), (1, 0, 42));
+
+    aris.close(None).await.unwrap();
+    next_matching(&mut budi, |message| {
+        text_contains(message, "roster") && !text_contains(message, "Aris")
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_ninth_rider_is_told_the_room_is_full() {
+    let url = start_server().await;
+    let mut riders = Vec::new();
+    for _ in 0..8 {
+        let mut rider = join(&url, "A").await;
+        next_matching(&mut rider, |message| text_contains(message, "welcome")).await;
+        riders.push(rider);
+    }
+    let mut ninth = join(&url, "B").await;
+    next_matching(&mut ninth, |message| {
+        text_contains(message, r#""reason":"full""#)
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_flooding_client_is_disconnected() {
+    let url = start_server().await;
+    let mut socket = join(&url, "A").await;
+    let mut state = [0; 16];
+    state[0] = 1;
+    for _ in 0..60 {
+        if socket.send(Message::binary(state.to_vec())).await.is_err() {
+            break;
+        }
+    }
+    let closed = timeout(Duration::from_secs(2), async {
+        while let Some(Ok(message)) = socket.next().await {
+            if message.is_close() {
+                break;
+            }
+        }
+    });
+    assert!(closed.await.is_ok());
+}

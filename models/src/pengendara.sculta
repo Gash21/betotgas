@@ -1,0 +1,8 @@
+torso = loft([(z, [(rx*cos(2*pi*i/20), ry*sin(2*pi*i/20)) for i in range(20)]) for (z,rx,ry) in [(0,0.15,0.11),(0.2,0.17,0.115),(0.45,0.20,0.115),(0.56,0.11,0.08)]]) | rot(12,0,0) | move(0,0.30,0.86) | mat("paint", color=(0.78,0.12,0.10), roughness=0.7)
+arms = union([tube([(s*0.19,0.19,1.33),(s*0.30,0.02,1.14),(s*0.31,-0.24,1.08)], r=0.052) for s in [-1,1]]) | mat("paint", color=(0.78,0.12,0.10), roughness=0.7)
+gloves = union([sphere(0.05,segs=12,rings=8) | move(s*0.31,-0.27,1.07) for s in [-1,1]]) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+legs = union([tube([(s*0.09,0.30,0.90),(s*0.16,-0.08,0.86),(s*0.14,-0.04,0.47)], r=0.070) for s in [-1,1]]) | mat("denim", color=(0.13,0.18,0.29), roughness=0.9)
+shoes = union([box(0.09,0.26,0.09,at=(s*0.14,-0.10,0.435)) | bevel(all,0.025,segs=2) for s in [-1,1]]) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+neck = cyl(0.055,0.14,segs=12,at=(0,0.17,1.43)) | mat("skin", color=(0.55,0.36,0.25), roughness=0.8)
+helmet = sphere(1,segs=24,rings=14) | scale(0.135,0.155,0.15) | move(0,0.13,1.60) | mat("helmet", color=(0.93,0.92,0.88), roughness=0.3)
+visor = sphere(1,segs=24,rings=14) | scale(0.128,0.150,0.10) | move(0,0.115,1.60) | intersect(box(0.24,0.12,0.11,at=(0,-0.02,1.60))) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)

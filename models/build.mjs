@@ -1,0 +1,58 @@
+import { execFile } from "node:child_process";
+import { copyFile, mkdir, readFile, readdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const here = dirname(fileURLToPath(import.meta.url));
+const outputDir = join(here, "out");
+const clientDir = join(here, "../client/src/scene/models");
+const sculta = join(here, "node_modules/sculta-3d/bin/sculta.mjs");
+
+const MAX_TRIANGLES = {
+  matic: 9000,
+  matic_far: 2000,
+  pengendara: 5000,
+  warung: 4000,
+  gapura: 4000,
+  rambu: 800,
+};
+
+async function countTriangles(glbPath) {
+  const glb = await readFile(glbPath);
+  const { meshes, accessors, nodes } = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+  const perMesh = meshes.map(({ primitives }) =>
+    primitives.reduce((sum, part) => sum + accessors[part.indices].count / 3, 0),
+  );
+  return nodes.reduce((sum, node) => sum + (node.mesh === undefined ? 0 : perMesh[node.mesh]), 0);
+}
+
+async function buildModel(name) {
+  const glb = join(outputDir, `${name}.glb`);
+  const preview = join(outputDir, `${name}.png`);
+  const source = join(here, "src", `${name}.sculta`);
+  await run(process.execPath, [
+    sculta, "eval", "--strict", "--scene", "--out", glb, "--render", preview, "--size", "1000", source,
+  ]);
+  const triangles = await countTriangles(glb);
+  const limit = MAX_TRIANGLES[name];
+  if (limit === undefined) throw new Error(`${name}: add a triangle budget to build.mjs`);
+  if (triangles > limit) throw new Error(`${name}: ${triangles} triangles, budget is ${limit}`);
+  await copyFile(glb, join(clientDir, `${name}.glb`));
+  return `${name}: ${triangles} of ${limit} triangles`;
+}
+
+const requested = process.argv.slice(2);
+const names = requested.length
+  ? requested
+  : (await readdir(join(here, "src"))).map((file) => file.replace(/\.sculta$/, ""));
+
+await mkdir(outputDir, { recursive: true });
+await mkdir(clientDir, { recursive: true });
+const results = await Promise.allSettled(names.map(buildModel));
+for (const result of results) {
+  if (result.status === "fulfilled") console.log(result.value);
+  else console.error(result.reason.stderr || result.reason.message);
+}
+if (results.some(({ status }) => status === "rejected")) process.exitCode = 1;

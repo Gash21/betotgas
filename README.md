@@ -1,0 +1,49 @@
+# Betot Gas
+
+A motorbike touring game for phone browsers. Ride 1.2 km of misty mountain road with up to 8 friends, joined by a room code. No install and no login.
+
+Play it at <https://betotgas.arisjirat.com>.
+
+## Controls
+
+| | Phone | Keyboard |
+|---|---|---|
+| Throttle | Gas | Up or W |
+| Front brake | Rem depan | Down or S (both brakes) |
+| Rear brake | Rem belakang | Space |
+| Steer | Drag on the left half, or tilt the phone (set it under Jeda) | Left and right, or A and D |
+| Horn | Tin | H |
+
+The front brake stops you fastest, but a full squeeze while leaning in the rain puts you on the ground.
+
+## Run it
+
+You need Node.js 22 and Rust 1.95 or newer.
+
+```sh
+(cd client && npm ci && npm run build)
+(cd server && cargo run)
+```
+
+Open <http://127.0.0.1:8080>. To fill a room with bots, run `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 7` in `client`.
+
+## How it works
+
+```mermaid
+flowchart TB
+    input[Touch or tilt] --> physics[Bike physics, 120 Hz]
+    physics --> scene[Three.js scene]
+    physics -->|16 bytes, 10 times a second| server[Rust server: rooms in memory]
+    server -->|snapshot of the room| prediction[Friend prediction]
+    prediction --> scene
+```
+
+- `client`: TypeScript and Three.js. Plants, sky, road textures and sounds are generated in code.
+- `server`: one Rust binary that serves the game and relays rooms.
+- `models`: the bike, rider and buildings, written in [Sculta](https://github.com/wrong-nebula/sculta) and built to GLB without a GPU.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to help, [docs/PLAN.md](docs/PLAN.md) for what is next and [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format.
+
+## Licence
+
+MIT. See [CREDITS.md](CREDITS.md) for outside work.

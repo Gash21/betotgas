@@ -1,0 +1,190 @@
+:root {
+  --asphalt: #1b2023;
+  --marking: #ffc21a;
+  --brake: #d8342b;
+  --paper: #fff6dc;
+  --display: "Arial Narrow", "Roboto Condensed", "Helvetica Neue Condensed", Impact, sans-serif;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: var(--paper);
+  background: var(--asphalt);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+button, input {
+  font: inherit;
+  color: inherit;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  background: rgb(27 32 35 / 0.72);
+  padding: 0.6rem 0.9rem;
+  min-height: 46px;
+}
+button { font-weight: 700; cursor: pointer; }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--marking); border-color: var(--marking); color: var(--asphalt); }
+:focus-visible { outline: 3px solid var(--marking); outline-offset: 2px; }
+
+#menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(100%, 400px);
+  padding: max(20px, env(safe-area-inset-top)) 24px 20px max(24px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: linear-gradient(90deg, rgb(27 32 35 / 0.92), rgb(27 32 35 / 0.7));
+}
+h1, h2 {
+  font: italic 900 clamp(3.4rem, 17vw, 5.6rem) / 0.82 var(--display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--marking);
+}
+#join { display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
+#join > label, #join > input, #colors, .code-row, #menu-message { grid-column: 1 / -1; }
+#join label, legend { font-size: 0.9rem; }
+#join input { width: 100%; user-select: text; -webkit-user-select: text; }
+#room-code { text-transform: uppercase; letter-spacing: 0.15em; }
+#colors { border: 0; padding: 0; display: flex; gap: 8px; }
+#colors label { width: 44px; height: 44px; position: relative; }
+#colors input { position: absolute; inset: 0; opacity: 0; min-height: 0; }
+#colors i { display: block; height: 100%; border-radius: 4px; background: var(--color); border: 3px solid transparent; }
+#colors input:checked + i { border-color: var(--paper); box-shadow: 0 0 0 2px var(--asphalt) inset; }
+#colors input:focus-visible + i { outline: 3px solid var(--marking); outline-offset: 2px; }
+#menu-message:empty { display: none; }
+#menu-message { color: var(--marking); }
+
+#hud, #controls, .panel { position: fixed; inset: 0; display: none; pointer-events: none; }
+#hud button, #controls > *, .panel button { pointer-events: auto; }
+#speedometer {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.55);
+}
+#speed { font: italic 900 3.6rem/1 var(--display); font-variant-numeric: tabular-nums; }
+#progress { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: rgb(27 32 35 / 0.45); }
+#progress-bar { display: block; height: 100%; background: var(--marking); transform-origin: left; transform: scaleX(0); }
+#riders {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  left: max(16px, env(safe-area-inset-left));
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+#riders i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--color); }
+#tools {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 6px;
+}
+#tools button { padding: 0.3rem 0.6rem; font-size: 0.82rem; min-height: 44px; border-width: 1px; }
+#notice {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.4rem 0.8rem;
+  background: rgb(27 32 35 / 0.82);
+  text-align: center;
+}
+#notice:empty { display: none; }
+
+#controls > button {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  padding: 0;
+  line-height: 1.15;
+  font-size: 0.85rem;
+  touch-action: none;
+}
+#controls > .held { background: var(--marking); color: var(--asphalt); }
+#throttle {
+  right: max(16px, env(safe-area-inset-right));
+  width: 96px;
+  height: 138px;
+  font: italic 900 1.9rem/1 var(--display) !important;
+}
+#front-brake { right: calc(max(16px, env(safe-area-inset-right)) + 106px); width: 82px; height: 96px; color: #ffb4ae; }
+#rear-brake { left: max(16px, env(safe-area-inset-left)); width: 82px; height: 74px; color: #ffb4ae; }
+#horn { right: max(16px, env(safe-area-inset-right)); margin-bottom: 150px; width: 60px; height: 48px; }
+#steer-pad {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 48%;
+  height: 58%;
+  touch-action: none;
+}
+#steer-pad span {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: calc(104px + env(safe-area-inset-bottom));
+  font-size: 0.85rem;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+#controls > #steer-pad.held { background: none; }
+#steer-pad.held span { visibility: hidden; }
+#steer-pad.held::before, #steer-pad.held::after { content: ""; position: absolute; top: 50%; background: var(--paper); }
+#steer-pad.held::before { left: calc(var(--origin) - 70px); width: 140px; height: 3px; opacity: 0.6; }
+#steer-pad.held::after {
+  left: calc(var(--origin) + var(--steer) - 5px);
+  width: 10px;
+  height: 34px;
+  margin-top: -16px;
+  background: var(--marking);
+}
+
+.panel {
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  background: rgb(27 32 35 / 0.72);
+}
+.panel button { min-width: 230px; }
+.panel h2 { font-size: clamp(2.4rem, 9vw, 4rem); }
+
+body[data-screen="menu"] #loading { display: none; }
+body[data-screen="menu"] #join { display: grid; }
+body:is([data-screen="ride"], [data-screen="pause"], [data-screen="finish"]) #menu { display: none; }
+body:is([data-screen="ride"], [data-screen="pause"], [data-screen="finish"]) #hud { display: block; }
+body[data-screen="ride"] #controls { display: block; }
+body[data-screen="pause"] #tools, body[data-screen="finish"] #tools { display: none; }
+body[data-screen="pause"] #pause-menu,
+body[data-screen="finish"] #finish { display: grid; }
+body[data-tilt] #steer-pad span { display: none; }
+body:not([data-online]) #share { display: none; }
+
+@media (max-height: 460px) {
+  #menu { width: min(100%, 520px); gap: 10px; justify-content: flex-start; }
+  h1 { font-size: 2.6rem; }
+  h1 br { display: none; }
+  .panel { gap: 7px; }
+  .panel h2 { font-size: 2rem; }
+  #speed { font-size: 2.6rem; }
+  #riders { top: 58px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  #steer-pad span { display: none; }
+}

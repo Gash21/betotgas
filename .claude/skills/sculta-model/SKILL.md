@@ -1,0 +1,39 @@
+---
+name: sculta-model
+description: Create or change a 3D model in Betot Gas with Sculta, the text-based modelling engine. Use for the motorbike, warung, gates, signs, fences, bridges and any other hard-surface prop, and for triangle budget or GLB build problems. Not for plants, terrain or animated characters.
+---
+
+# Sculta models
+
+Sources are `models/src/<name>.sculta`. GLB files are build output, so change the source and rebuild. No Blender or GPU is needed.
+
+## Steps
+
+1. Read the language: `npx sculta spec`, run inside `models`.
+2. Write or edit the source. Keep each moving part as its own named part.
+3. Build and render: `npm run build -- <name>`. It writes a preview PNG to `models/out`, checks the triangle budget and copies the GLB to `client/src/scene/models`. Commit that GLB with the source.
+4. Open the preview and compare it with the real object. Passing the watertight check does not mean it looks right.
+5. Put the preview in the pull request.
+
+## Conventions
+
+- Metres, Z up, front facing -Y in the source. Real size.
+- The origin is on the ground at the centre. A bike's origin is the ground point midway between the axles.
+- A bike has the groups `fork`, `fork/wheel_front` and `wheel_rear`, because the client animates them by name. Everything else is body.
+- The brake light uses the material `brake`.
+- Use at most 6 materials per model. The part that takes the player's colour uses the material `paint`.
+
+## Triangle budgets
+
+| Model | Near | Far |
+|---|---|---|
+| Bike | 9,000 | 2,000 |
+| Rider | 5,000 | none |
+| Building | 4,000 | none |
+| Small prop | 800 | none |
+
+The limits are enforced by `MAX_TRIANGLES` in `models/build.mjs`. Lower `segs` before using `decimate`, which spoils clean edges.
+
+## Limits
+
+Sculta cannot rig, sculpt or paint textures. If a shape still looks wrong after three revisions, say so in the pull request and propose a licensed asset.

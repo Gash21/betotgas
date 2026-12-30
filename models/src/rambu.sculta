@@ -1,0 +1,4 @@
+post = cyl(0.035,2.3,segs=10,z0=0) | mat("metal", color=(0.62,0.63,0.65), metallic=0.6, roughness=0.5)
+rim = box(0.74,0.03,0.74,at=(0,-0.05,2.25),rot=(0,45,0)) | bevel(outer_rim,0.01) | mat("sign_rim", color=(0.05,0.05,0.05), roughness=0.6)
+face = box(0.68,0.03,0.68,at=(0,-0.062,2.25),rot=(0,45,0)) | mat("sign", color=(0.98,0.74,0.05), roughness=0.5)
+arrow = extrude2d([(-0.16,1.98),(-0.07,1.98),(-0.07,2.22),(0.10,2.32),(0.13,2.24),(0.27,2.43),(0.04,2.48),(0.07,2.41),(-0.16,2.28)], 0.07, 0.09, plane="xz") | align(y,min,-0.090) | mat("sign_rim", color=(0.05,0.05,0.05), roughness=0.6)

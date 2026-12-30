@@ -1,0 +1,186 @@
+use std::collections::HashMap;
+
+use axum::extract::ws::Message;
+use tokio::sync::mpsc;
+
+use crate::protocol::{
+    Profile, RejectReason, RelayedState, RosterEntry, ServerMessage, encode_snapshot,
+};
+
+pub const MAX_PLAYERS: usize = 8;
+const MAX_ROOMS: usize = 200;
+pub const OUTBOX_MESSAGES: usize = 32;
+
+struct Player {
+    profile: Profile,
+    outbox: mpsc::Sender<Message>,
+    state: Option<RelayedState>,
+}
+
+#[derive(Default)]
+struct Room {
+    players: [Option<Player>; MAX_PLAYERS],
+    has_new_state: bool,
+}
+
+#[derive(Default)]
+pub struct Rooms {
+    rooms: HashMap<String, Room>,
+}
+
+impl Rooms {
+    pub fn join(
+        &mut self,
+        code: &str,
+        profile: Profile,
+        outbox: mpsc::Sender<Message>,
+    ) -> Result<u8, RejectReason> {
+        if !self.rooms.contains_key(code) && self.rooms.len() >= MAX_ROOMS {
+            return Err(RejectReason::Full);
+        }
+        let room = self.rooms.entry(code.to_owned()).or_default();
+        let id = room
+            .players
+            .iter()
+            .position(Option::is_none)
+            .ok_or(RejectReason::Full)?;
+        let welcome = ServerMessage::Welcome { id: id as u8 }.to_json();
+        let _ = outbox.try_send(Message::text(welcome));
+        room.players[id] = Some(Player {
+            profile,
+            outbox,
+            state: None,
+        });
+        room.has_new_state = true;
+        room.broadcast_roster();
+        Ok(id as u8)
+    }
+
+    pub fn leave(&mut self, code: &str, id: u8) {
+        let Some(room) = self.rooms.get_mut(code) else {
+            return;
+        };
+        room.players[id as usize] = None;
+        if room.players.iter().all(Option::is_none) {
+            self.rooms.remove(code);
+        } else {
+            room.broadcast_roster();
+        }
+    }
+
+    pub fn update_state(&mut self, code: &str, id: u8, state: RelayedState) {
+        if let Some(room) = self.rooms.get_mut(code)
+            && let Some(player) = &mut room.players[id as usize]
+        {
+            player.state = Some(state);
+            room.has_new_state = true;
+        }
+    }
+
+    pub fn broadcast_snapshots(&mut self, server_milliseconds: u32) {
+        for room in self.rooms.values_mut().filter(|room| room.has_new_state) {
+            room.has_new_state = false;
+            let states: Vec<_> = room
+                .players
+                .iter()
+                .enumerate()
+                .filter_map(|(id, player)| Some((id as u8, player.as_ref()?.state?)))
+                .collect();
+            if states.is_empty() {
+                continue;
+            }
+            let snapshot = Message::binary(encode_snapshot(server_milliseconds, &states));
+            for player in room.players.iter().flatten() {
+                // A phone that cannot keep up skips snapshots, since the next one replaces it.
+                let _ = player.outbox.try_send(snapshot.clone());
+            }
+        }
+    }
+
+    pub fn counts(&self) -> (usize, usize) {
+        let players = self
+            .rooms
+            .values()
+            .map(|room| room.players.iter().flatten().count())
+            .sum();
+        (self.rooms.len(), players)
+    }
+}
+
+impl Room {
+    fn broadcast_roster(&self) {
+        let players: Vec<_> = self
+            .players
+            .iter()
+            .enumerate()
+            .filter_map(|(id, player)| {
+                let profile = &player.as_ref()?.profile;
+                Some(RosterEntry {
+                    id: id as u8,
+                    name: profile.name.clone(),
+                    color: profile.color.clone(),
+                })
+            })
+            .collect();
+        let roster = Message::text(ServerMessage::Roster { players: &players }.to_json());
+        for player in self.players.iter().flatten() {
+            let _ = player.outbox.try_send(roster.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rider(name: &str) -> Profile {
+        Profile {
+            name: name.into(),
+            color: "#d8342b".into(),
+        }
+    }
+
+    #[test]
+    fn a_room_takes_eight_players_and_reuses_a_free_place() {
+        let mut rooms = Rooms::default();
+        let (outbox, _inbox) = mpsc::channel(OUTBOX_MESSAGES);
+        for expected_id in 0..8 {
+            assert_eq!(
+                rooms.join("ABC234", rider("A"), outbox.clone()),
+                Ok(expected_id)
+            );
+        }
+        assert_eq!(
+            rooms.join("ABC234", rider("B"), outbox.clone()),
+            Err(RejectReason::Full)
+        );
+        rooms.leave("ABC234", 4);
+        assert_eq!(rooms.join("ABC234", rider("C"), outbox), Ok(4));
+    }
+
+    #[test]
+    fn an_empty_room_disappears() {
+        let mut rooms = Rooms::default();
+        let (outbox, _inbox) = mpsc::channel(OUTBOX_MESSAGES);
+        let id = rooms.join("ABC234", rider("A"), outbox).unwrap();
+        assert_eq!(rooms.counts(), (1, 1));
+        rooms.leave("ABC234", id);
+        assert_eq!(rooms.counts(), (0, 0));
+    }
+
+    #[test]
+    fn snapshots_are_sent_only_after_a_change() {
+        let mut rooms = Rooms::default();
+        let (outbox, mut inbox) = mpsc::channel(OUTBOX_MESSAGES);
+        let id = rooms.join("ABC234", rider("A"), outbox).unwrap();
+        while inbox.try_recv().is_ok() {}
+        rooms.update_state("ABC234", id, [7; 15]);
+        rooms.broadcast_snapshots(5);
+        rooms.broadcast_snapshots(6);
+        assert_eq!(
+            inbox.try_recv().unwrap(),
+            Message::binary(encode_snapshot(5, &[(id, [7; 15])]))
+        );
+        assert!(inbox.try_recv().is_err());
+    }
+}

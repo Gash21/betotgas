@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#1b2023" />
+    <meta name="description" content="Touring motor bareng teman, langsung dari browser." />
+    <title>Betot Gas</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l15 15-15 15L1 16z' fill='%23ffc21a'/><path d='M11 23l3-7h-4l8-8-2 6h5z' fill='%231b2023'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-screen="loading">
+    <canvas id="view" aria-label="Jalan touring"></canvas>
+
+    <main id="menu">
+      <h1>Betot <br />Gas</h1>
+      <p id="loading">Manasin motor <span id="loading-share">0</span>%</p>
+      <form id="join" autocomplete="off">
+        <label for="rider-name">Nama</label>
+        <input id="rider-name" maxlength="12" required placeholder="Nama lo" />
+        <fieldset id="colors"><legend>Warna motor</legend></fieldset>
+        <button type="submit" id="ride-room" class="primary">Bikin room</button>
+        <button type="button" id="ride-alone">Gas sendiri</button>
+        <div class="code-row">
+          <label for="room-code">Punya kode room?</label>
+          <input id="room-code" maxlength="8" placeholder="ABC234" autocapitalize="characters" spellcheck="false" />
+        </div>
+        <p id="menu-message" role="alert"></p>
+      </form>
+    </main>
+
+    <section id="hud" aria-label="Info berkendara">
+      <div id="speedometer"><output id="speed">0</output><span>km/h</span></div>
+      <div id="progress"><i id="progress-bar"></i></div>
+      <ol id="riders"></ol>
+      <div id="tools">
+        <button type="button" id="share">Ajak teman</button>
+        <button type="button" id="pause">Jeda</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </section>
+
+    <section id="controls">
+      <div id="steer-pad"><span>Geser buat belok</span></div>
+      <button type="button" id="rear-brake">Rem<br />belakang</button>
+      <button type="button" id="horn">Tin</button>
+      <button type="button" id="front-brake">Rem<br />depan</button>
+      <button type="button" id="throttle">Gas</button>
+    </section>
+
+    <section id="pause-menu" class="panel" aria-label="Jeda">
+      <h2>Jeda</h2>
+      <button type="button" id="resume" class="primary">Lanjut</button>
+      <button type="button" id="steer-mode">Belok: geser jari</button>
+      <button type="button" id="mute">Suara: nyala</button>
+      <button type="button" id="restart">Ulang dari awal</button>
+      <button type="button" id="exit">Ke menu</button>
+    </section>
+
+    <section id="finish" class="panel" aria-live="polite">
+      <h2>Sampai!</h2>
+      <p><strong id="finish-time"></strong> di jalan, <span id="finish-crashes"></span></p>
+      <button type="button" id="again" class="primary">Jalan lagi</button>
+      <button type="button" id="back">Ke menu</button>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

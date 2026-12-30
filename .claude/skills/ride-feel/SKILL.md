@@ -1,0 +1,27 @@
+---
+name: ride-feel
+description: Change how the bike rides in Betot Gas, including throttle, front and rear brakes, lean, grip, suspension, crashes and steering input. Use for "it feels heavy", "it slides too much", tuning numbers, or a physics bug.
+---
+
+# Ride feel
+
+The game is a relaxed tour on tarmac. A new player should finish the road on a phone without crashing, and a good one should be able to ride it smoothly at speed.
+
+## How it works
+
+The bike lives in road coordinates: `s`, `d`, heading, speed and lean. There is no physics engine. Each step takes the state, the input and the road, and returns the next state. Tuning values live in one object per bike.
+
+## Steps
+
+1. Describe the feeling as something measurable, such as "stopping from 60 km/h takes 25 m".
+2. Write that as a test and watch it fail.
+3. Change one tuning value or one rule at a time.
+4. Run `npm run check` in `client`.
+5. Ride it on a real phone, with both tilt and buttons, before calling it done.
+
+## Must stay true
+
+- The same inputs give the same ride. No clock and no randomness in `client/src/ride`.
+- Results do not depend on frame rate. Only the fixed 120 Hz step moves the bike.
+- Braking and cornering share one grip limit per tyre.
+- Speed never goes negative, and no input produces `NaN`.

@@ -1,0 +1,17 @@
+{
+  "rideState": {
+    "hex": "0101010240e2010060ff32006d05d4fe",
+    "flags": 1,
+    "sequence": 513,
+    "s": 1234.56,
+    "d": -1.6,
+    "heading": 0.05,
+    "speed": 13.89,
+    "lean": -0.3
+  },
+  "snapshot": {
+    "hex": "0201e80300000301010240e2010060ff32006d05d4fe",
+    "serverMilliseconds": 1000,
+    "playerId": 3
+  }
+}

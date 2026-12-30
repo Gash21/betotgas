@@ -1,0 +1,34 @@
+wheel_y = 0.66
+wheel_r = 0.28
+
+def tyre(w=0.11) = revolve([(0.205,-w*0.42),(0.235,-w*0.5),(0.262,-w*0.42),(0.277,-w*0.2),(0.28,0),(0.277,w*0.2),(0.262,w*0.42),(0.235,w*0.5),(0.205,w*0.42),(0.205,-w*0.42)], segs=36) | rot(0,90,0)
+def rim(w=0.11) = add([revolve([(0.185,-w*0.44),(0.212,-w*0.44),(0.212,w*0.44),(0.185,w*0.44),(0.185,-w*0.44)], segs=40), cyl(0.045,w*0.95,segs=20), union([box(0.165,0.026,0.03,at=(0.112*cos(2*pi*i/5),0.112*sin(2*pi*i/5),0),rot=(0,0,72*i+9)) for i in range(5)]), union([box(0.165,0.026,0.03,at=(0.112*cos(2*pi*i/5),0.112*sin(2*pi*i/5),0),rot=(0,0,72*i-9)) for i in range(5)])]) | rot(0,90,0)
+
+tyre_f = tyre(0.11) | move(0,-wheel_y,wheel_r) | mat("rubber", color=(0.07,0.07,0.075), roughness=0.9) | group("fork/wheel_front", pivot=(0,-wheel_y,wheel_r))
+rim_f = rim(0.11) | move(0,-wheel_y,wheel_r) | mat("metal", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.35) | group("fork/wheel_front", pivot=(0,-wheel_y,wheel_r))
+tyre_r = tyre(0.13) | move(0,wheel_y,wheel_r) | mat("rubber", color=(0.07,0.07,0.075), roughness=0.9) | group("wheel_rear", pivot=(0,wheel_y,wheel_r))
+rim_r = rim(0.13) | move(0,wheel_y,wheel_r) | mat("metal", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.35) | group("wheel_rear", pivot=(0,wheel_y,wheel_r))
+
+_tail_side = extrude2d(fillet2d([(0.08,0.46,0.05),(0.34,0.50,0.1),(0.72,0.62,0.08),(1.02,0.80,0.02),(0.99,0.86,0.02),(0.55,0.80,0.1),(0.06,0.76,0.04)], segs=6), -0.22, 0.22, plane="yz")
+_tail_plan = extrude2d(fillet2d([(-0.13,0.02,0.04),(0.13,0.02,0.04),(0.185,0.30,0.15),(0.16,0.66,0.2),(0.05,1.05,0.03),(-0.05,1.05,0.03),(-0.16,0.66,0.2),(-0.185,0.30,0.15)], segs=6), 0.3, 1.0)
+tail = _tail_side | intersect(_tail_plan) | mat("paint", color=(0.78,0.12,0.10), roughness=0.3)
+
+_shield_side = extrude2d(fillet2d([(-0.30,0.33,0.03),(-0.36,0.33,0.03),(-0.47,0.62,0.1),(-0.70,0.80,0.05),(-0.66,0.90,0.05),(-0.46,1.00,0.05),(-0.36,0.99,0.03),(-0.29,0.70,0.1)], segs=6), -0.3, 0.3, plane="yz")
+_shield_front = extrude2d(fillet2d([(-0.13,0.30,0.05),(0.13,0.30,0.05),(0.24,0.62,0.1),(0.19,0.90,0.08),(0.10,1.02,0.05),(-0.10,1.02,0.05),(-0.19,0.90,0.08),(-0.24,0.62,0.1)], segs=6), -0.8, 0.0, plane="xz")
+_nose_plan = extrude2d(fillet2d([(-0.05,-0.74,0.04),(0.05,-0.74,0.04),(0.25,-0.46,0.08),(0.25,-0.2,0.02),(-0.25,-0.2,0.02),(-0.25,-0.46,0.08)], segs=6), 0.2, 1.1)
+shield = _shield_side | intersect(_shield_front) | intersect(_nose_plan) | mat("paint", color=(0.78,0.12,0.10), roughness=0.3)
+
+_floor_side = extrude2d(fillet2d([(-0.36,0.27,0.03),(0.30,0.25,0.05),(0.36,0.48,0.05),(0.10,0.52,0.06),(0.02,0.40,0.06),(-0.30,0.38,0.05),(-0.34,0.44,0.02)], segs=5), -0.19, 0.19, plane="yz")
+floor = _floor_side | bevel(vertical, 0.01) | add(box(0.12,0.42,0.22,at=(0,-0.12,0.47))) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+seat = extrude2d(fillet2d([(-0.02,0.74,0.02),(0.50,0.78,0.05),(0.86,0.83,0.02),(0.84,0.90,0.03),(0.56,0.90,0.05),(0.46,0.835,0.06),(0.06,0.82,0.05)], segs=6), -0.2, 0.2, plane="yz") | intersect(extrude2d(fillet2d([(-0.07,-0.04,0.05),(0.07,-0.04,0.05),(0.155,0.30,0.12),(0.13,0.66,0.12),(0.07,0.90,0.05),(-0.07,0.90,0.05),(-0.13,0.66,0.12),(-0.155,0.30,0.12)], segs=6), 0.6, 1.0)) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+engine = box(0.09,0.56,0.15,at=(-0.115,0.42,0.33)) | bevel(all,0.025,segs=2) | add(cyl(0.085,0.05,segs=24,axis=x),at=(-0.155,0.60,0.31)) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+exhaust = tube([(0.09,0.12,0.25),(0.13,0.30,0.22),(0.145,0.42,0.27)],r=0.018) | add(capsule(0.05,0.40) | rot(78,0,0) | move(0.15,0.68,0.35)) | mat("metal", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.35)
+shocks = union([tube([(x,0.70,0.36),(x,0.62,0.66)],r=0.02) for x in [-0.12,0.12]]) | mat("metal", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.35)
+lamp_front = union([box(0.13,0.05,0.045,at=(s*0.105,-0.650,0.825),rot=(0,0,s*54)) | bevel(all,0.012) for s in [-1,1]]) | mat("lamp", color=(1.0,0.96,0.86), emissive=(1.0,0.93,0.75), emissive_strength=1.5)
+lamp_rear = box(0.09,0.035,0.045,at=(0,1.01,0.815)) | bevel(all,0.01) | mat("brake", color=(0.75,0.03,0.03), emissive=(0.8,0.02,0.02), emissive_strength=1.0)
+plate = box(0.20,0.008,0.10,at=(0,0.98,0.66),rot=(20,0,0)) | add(box(0.05,0.03,0.18,at=(0,0.955,0.72),rot=(20,0,0))) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7)
+
+legs = union([tube([(x,-wheel_y,wheel_r),(x,-0.47,0.76)],r=0.021) for x in [-0.085,0.085]]) | add(cyl(0.02,0.21,segs=16,axis=x,at=(0,-wheel_y,wheel_r))) | mat("metal", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.35) | group("fork", pivot=(0,-0.40,0.95))
+fender = revolve([(0.296,-0.07),(0.306,-0.07),(0.318,0),(0.306,0.07),(0.296,0.07),(0.306,0),(0.296,-0.07)], segs=40) | rot(0,90,0) | move(0,-wheel_y,wheel_r) | intersect(box(0.3,0.60,0.4,at=(0,0.04-wheel_y,wheel_r+0.31))) | mat("paint", color=(0.78,0.12,0.10), roughness=0.3) | group("fork", pivot=(0,-0.40,0.95))
+bar = tube([(-0.34,-0.27,1.05),(-0.20,-0.33,1.06),(0,-0.38,1.03),(0.20,-0.33,1.06),(0.34,-0.27,1.05)],r=0.014) | add(capsule(0.02,0.11) | rot(0,90,0),at=[(-0.31,-0.283,1.052),(0.31,-0.283,1.052)]) | add(box(0.20,0.12,0.08,at=(0,-0.38,1.03)) | bevel(all,0.02,segs=2)) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7) | group("fork", pivot=(0,-0.40,0.95))
+mirrors = union([tube([(s*0.20,-0.33,1.06),(s*0.27,-0.36,1.17),(s*0.32,-0.36,1.22)],r=0.007) | add(sphere(1,segs=14,rings=8) | scale(0.065,0.018,0.045),at=(s*0.34,-0.36,1.245)) for s in [-1,1]]) | mat("dark", color=(0.10,0.10,0.11), roughness=0.7) | group("fork", pivot=(0,-0.40,0.95))
