@@ -44,12 +44,12 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
   const { speed } = state;
   const isRiding = state.crashSecondsLeft === 0;
   const throttle = isRiding ? share(input.throttle) : 0;
-  const isShifting = isShiftingUp(state.engineSpeed, state.gear, speed, tuning);
+  const isShifting = state.biteSecondsLeft === 0 && isShiftingUp(state.engineSpeed, state.gear, speed, tuning);
   return {
     speed,
     engineSpeed: state.engineSpeed,
     engineLoad: isShifting ? 0 : throttle,
-    engineBraking: isRiding && !isShifting ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
+    engineBraking: isRiding && !isShifting && !state.isClutchIn ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
     clutch: state.clutch,
     gearPedal: gearPedal(state.shift),
     frontBrake: share(input.frontBrake),

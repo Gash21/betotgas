@@ -17,6 +17,10 @@ export default {
     });
 
     game.events.on("start", () => sound.start(game.bikeSpec));
+    // The bike can still be downloading when a room gathers, so the engine is chosen again when the ride begins.
+    game.events.on("screen", (screen) => {
+      if (screen === "ride") sound.start(game.bikeSpec);
+    });
     // iOS stops audio after a call or a lock, and only a finished tap may start it again.
     for (const tap of ["pointerup", "touchend", "click"]) document.addEventListener(tap, () => sound.resume());
     document.addEventListener("visibilitychange", () => (document.hidden ? sound.suspend() : sound.resume()));

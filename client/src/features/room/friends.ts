@@ -3,13 +3,16 @@ import type { Game } from "../../game/game";
 import { RideFlag, type PlayerState } from "../../net/codec";
 import { FriendMotion } from "../../net/friend-motion";
 import type { RosterEntry } from "../../net/room";
+import type { Preparation } from "./preparation";
 
 const POSE_BLEND_PER_SECOND = 7;
 const HALF_WHEELBASE = 0.66;
 
 interface Friend {
   profile: RosterEntry;
-  view: BikeView;
+  /** Null until their bike and clothes are on this phone. */
+  view: BikeView | null;
+  isStandIn: boolean;
   motion: FriendMotion | null;
   wheelie: number;
   standing: number;
@@ -19,7 +22,7 @@ interface Friend {
 export class Friends {
   private readonly friends = new Map<number, Friend>();
 
-  constructor(private readonly game: Game) {}
+  constructor(private readonly game: Game, private readonly preparation: Preparation) {}
 
   setRoster(players: RosterEntry[]): void {
     const present = new Map(players.map((player) => [player.id, player]));
@@ -28,10 +31,22 @@ export class Friends {
       const known = this.friends.get(id)?.profile;
       if (known && JSON.stringify(known) === JSON.stringify(player)) continue;
       this.remove(id);
-      const view = new BikeView(this.game.models, player, true);
-      view.root.visible = false;
-      this.game.stage.scene.add(view.root);
-      this.friends.set(id, { profile: player, view, motion: null, wheelie: 0, standing: 0 });
+      this.friends.set(id, { profile: player, view: null, isStandIn: false, motion: null, wheelie: 0, standing: 0 });
+    }
+    this.dress();
+  }
+
+  /** Call when a download ends. */
+  dress(): void {
+    const { models, profile: own } = this.game;
+    for (const friend of this.friends.values()) {
+      const { profile, view, isStandIn } = friend;
+      if (models.looks.has(profile)) {
+        if (!view || isStandIn) this.show(friend, profile, false);
+      } else if (!view && this.preparation.hasFailed(profile) && models.looks.has(own)) {
+        const { bike, outfit, body, helmet, build } = own;
+        this.show(friend, { ...profile, bike, outfit, body, helmet, build }, true);
+      }
     }
   }
 
@@ -50,13 +65,13 @@ export class Friends {
     const blend = Math.min(seconds * POSE_BLEND_PER_SECOND, 1);
     for (const [id, friend] of this.friends) {
       const { view, motion } = friend;
-      view.root.visible = motion !== null;
+      if (view) view.root.visible = motion !== null;
       if (!motion) continue;
       const pose = motion.poseAt(now);
       poses.set(id, Object.assign(pose, { bike: friend.profile.bike }));
       friend.wheelie += (pose.wheelie - friend.wheelie) * blend;
       friend.standing += ((pose.flags & RideFlag.standing ? 1 : 0) - friend.standing) * blend;
-      view.update({
+      view?.update({
         ...pose,
         wheelie: friend.wheelie,
         standing: friend.standing,
@@ -72,8 +87,16 @@ export class Friends {
     for (const id of [...this.friends.keys()]) this.remove(id);
   }
 
+  private show(friend: Friend, look: RosterEntry, isStandIn: boolean): void {
+    friend.view?.dispose();
+    friend.view = new BikeView(this.game.models, look, true);
+    friend.view.root.visible = false;
+    friend.isStandIn = isStandIn;
+    this.game.stage.scene.add(friend.view.root);
+  }
+
   private remove(id: number): void {
-    this.friends.get(id)?.view.dispose();
+    this.friends.get(id)?.view?.dispose();
     this.friends.delete(id);
     this.game.friends.delete(id);
   }
