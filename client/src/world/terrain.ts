@@ -141,6 +141,8 @@ function hills(x: number, z: number): number {
   );
 }
 
+const PACKED_NUMBERS = 7;
+
 export function createTerrain(road: Road): Terrain {
   const samples: (RoadPoint & { leftCliff: number; rightCliff: number; tea: number })[] = [];
   for (let s = 0; s <= road.length; s += ROAD_SAMPLE_SPACING) {
@@ -149,26 +151,33 @@ export function createTerrain(road: Road): Terrain {
     });
   }
 
+  // Every point of the land reads every sample, so they lie side by side as plain numbers.
+  const packed = Float64Array.from(samples.flatMap(({ x, y, z, heading, leftCliff, rightCliff }) =>
+    [x, y, z, Math.cos(heading), Math.sin(heading), leftCliff, rightCliff - leftCliff]));
   const land = buildingLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
-    let tea = 0;
+    let nearestSample = 0;
     let weightSum = 0;
     let heightSum = 0;
     let cliffSum = 0;
-    for (const sample of samples) {
-      const squared = (sample.x - x) ** 2 + (sample.z - z) ** 2;
+    for (let at = 0; at < packed.length; at += PACKED_NUMBERS) {
+      const right = x - packed[at]!;
+      const forward = z - packed[at + 2]!;
+      const squared = right * right + forward * forward;
       if (squared < nearest) {
         nearest = squared;
-        tea = sample.tea;
+        nearestSample = at / PACKED_NUMBERS;
       }
-      const weight = 1 / (squared + 4) ** 2;
+      const softened = squared + 4;
+      const weight = 1 / (softened * softened);
       weightSum += weight;
-      heightSum += weight * sample.y;
-      const d = (x - sample.x) * Math.cos(sample.heading) + (z - sample.z) * Math.sin(sample.heading);
-      const rightShare = (THREE.MathUtils.clamp(d / 6, -1, 1) + 1) / 2;
-      cliffSum += weight * THREE.MathUtils.lerp(sample.leftCliff, sample.rightCliff, rightShare);
+      heightSum += weight * packed[at + 1]!;
+      const d = right * packed[at + 3]! + forward * packed[at + 4]!;
+      const rightShare = d >= 6 ? 1 : d <= -6 ? 0 : (d / 6 + 1) / 2;
+      cliffSum += weight * (packed[at + 5]! + packed[at + 6]! * rightShare);
     }
+    const { tea } = samples[nearestSample]!;
     const distance = Math.sqrt(nearest);
     const wild = smoothstep(distance, 20, 95);
     const garden = land.gardenAt(x, z);
