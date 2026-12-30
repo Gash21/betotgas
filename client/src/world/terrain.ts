@@ -602,15 +602,23 @@ export function createRoadSurface(road: Road): THREE.Group {
   return group;
 }
 
-function createRailPosts(road: Road, material: THREE.Material): THREE.InstancedMesh {
+const POSTS_PER_MESH = 60;
+
+/** Posts in short stretches of road, so the ones out of view are skipped. */
+function createRailPosts(road: Road, material: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  const post = new THREE.BoxGeometry(0.1, 0.9, 0.1);
   const count = Math.floor(road.length / RAIL_PANEL) * 2;
-  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), material, count);
   const matrix = new THREE.Matrix4();
-  for (let index = 0; index < count; index++) {
-    const side = index % 2 ? 1 : -1;
-    const s = Math.floor(index / 2) * RAIL_PANEL;
-    const world = road.toWorld(s, side * (RAIL_OFFSET + 0.08));
-    posts.setMatrixAt(index, matrix.makeRotationY(-road.at(s).heading).setPosition(world.x, world.y + 0.27, world.z));
+  for (let first = 0; first < count; first += POSTS_PER_MESH) {
+    const posts = new THREE.InstancedMesh(post, material, Math.min(POSTS_PER_MESH, count - first));
+    for (let index = 0; index < posts.count; index++) {
+      const side = (first + index) % 2 ? 1 : -1;
+      const s = Math.floor((first + index) / 2) * RAIL_PANEL;
+      const world = road.toWorld(s, side * (RAIL_OFFSET + 0.08));
+      posts.setMatrixAt(index, matrix.makeRotationY(-road.at(s).heading).setPosition(world.x, world.y + 0.27, world.z));
+    }
+    group.add(posts);
   }
-  return posts;
+  return group;
 }
