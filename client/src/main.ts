@@ -6,6 +6,7 @@ import { loadModels } from "./content/models";
 import { mountFeatures } from "./game/feature";
 import { Game } from "./game/game";
 import { loadProfile } from "./game/profile";
+import { clickWithEveryFinger } from "./input/second-finger";
 import { Stage } from "./render/stage";
 import { startingState } from "./sim/ride/bike";
 
@@ -16,6 +17,7 @@ async function start(): Promise<void> {
   });
   await document.fonts.load("italic 800 40px 'Barlow Condensed'").catch(() => []);
   const game = new Game(stage, models, loadProfile());
+  clickWithEveryFinger();
   mountFeatures(game);
   if (import.meta.env.DEV) {
     Object.assign(window, {
