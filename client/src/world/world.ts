@@ -6,6 +6,7 @@ import { createPowerLine } from "./power-line";
 import { createProps } from "./props";
 import { Rain } from "./rain";
 import { Sparks } from "./sparks";
+import { splitLargeMeshes } from "./split";
 import { Spray } from "./spray";
 import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
 
@@ -34,6 +35,7 @@ export class World {
       terrain.mesh, createRoadSurface(road), plantRoadside(road, terrain), createProps(road, models),
       createPowerLine(road), this.rain.lines, this.spray.points, this.sparks.points,
     );
+    splitLargeMeshes(this.root);
   }
 
   groundHeight(x: number, z: number): number {
