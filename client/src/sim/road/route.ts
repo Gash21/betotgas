@@ -51,6 +51,10 @@ export interface RouteSpec {
   banks?: readonly { start: number; left: Bank; right: Bank }[];
   /** What grows beside the road. The highland has pines instead of bananas and palms. Lowland without it. */
   climate?: "lowland" | "highland";
+  /** The time of day. Warm late afternoon without it. */
+  air?: "dusk" | "morning";
+  /** A single mountain on the horizon. Both are radians: right of the direction the road starts in, and above the horizon. */
+  mountain?: { bearing: number; rise: number };
   /** Where tea covers the slopes on both sides. */
   tea?: readonly Stretch[];
   /** Where mist closes in. It is thickest in the middle of a stretch. */
