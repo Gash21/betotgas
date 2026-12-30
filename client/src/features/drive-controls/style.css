@@ -71,8 +71,6 @@
 }
 
 
-#steer-mode { order: 1; }
-
 @media (max-width: 480px) {
   #controls > #stand { left: calc(var(--left) + 6px); margin-bottom: 88px; }
   #steer-pad span { bottom: calc(var(--bottom) + 166px); }

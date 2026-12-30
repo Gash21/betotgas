@@ -1,5 +1,7 @@
 #tools > #pause { order: 3; padding: 0; }
 #settings { display: contents; }
+#settings > * { order: 1; }
+#restart, #exit { order: 2; }
 body[data-screen="pause"] #pause-menu { display: grid; }
 
 @media (max-height: 460px) {
