@@ -1,0 +1,2 @@
+#tools > #camera { order: 2; padding: 0; }
+#tools > #camera[aria-pressed="true"] { background: var(--marking); border-color: var(--marking); color: var(--asphalt); }

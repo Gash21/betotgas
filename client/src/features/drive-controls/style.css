@@ -1,0 +1,82 @@
+#controls > button {
+  --size: 76px;
+  position: absolute;
+  bottom: var(--bottom);
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 50%;
+  font: 600 0.88rem/1 var(--display);
+  touch-action: none;
+}
+#controls > button.held, #stand[aria-pressed="true"] {
+  background: var(--marking);
+  border-color: var(--marking);
+  color: var(--asphalt);
+}
+#controls > :is(#front-brake, #rear-brake).held { background: #e2473d; border-color: #e2473d; color: var(--paper); }
+#controls > #throttle { --size: 104px; right: var(--right); font: italic 800 1.5rem/0.9 var(--display); }
+#throttle .icon { width: 1.7em; height: 1.7em; stroke-width: 2.6; }
+#front-brake { right: calc(var(--right) + 116px); }
+#rear-brake { left: var(--left); }
+#controls > :is(#front-brake, #rear-brake) .icon { width: 2.2em; height: 2.2em; }
+#controls > #lift { --size: 64px; right: calc(var(--right) + 98px); margin-bottom: 86px; }
+#controls > #horn { --size: 52px; right: calc(var(--right) + 18px); margin-bottom: 116px; font-size: 1.05rem; }
+#controls > #stand { --size: 64px; left: calc(var(--left) + 88px); }
+
+#steer-pad { position: absolute; left: 0; bottom: 0; width: 48%; height: 62%; touch-action: none; }
+#steer-pad span {
+  position: absolute;
+  left: var(--left);
+  bottom: calc(var(--bottom) + 92px);
+  padding: 0 30px;
+  white-space: nowrap;
+  font: 600 1rem/34px var(--display);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
+}
+#steer-pad span::before, #steer-pad span::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--marking);
+  border-width: 2.5px 0 0 2.5px;
+  left: 6px;
+  transform: rotate(-45deg);
+}
+#steer-pad span::after { left: auto; right: 6px; transform: rotate(135deg); }
+#steer-pad.held span { visibility: hidden; }
+#steer-pad.held::before, #steer-pad.held::after { content: ""; position: absolute; border-radius: 30px; }
+#steer-pad.held::before {
+  top: calc(50% - 26px);
+  left: calc(var(--origin) - 96px);
+  width: 192px;
+  height: 52px;
+  border: 1.5px solid var(--rim);
+  background: var(--glass);
+}
+#steer-pad.held::after {
+  top: calc(50% - 20px);
+  left: calc(var(--origin) + var(--steer) - 20px);
+  width: 40px;
+  height: 40px;
+  background: var(--marking);
+}
+
+
+#steer-mode { order: 1; }
+
+@media (max-width: 480px) {
+  #controls > #stand { left: calc(var(--left) + 6px); margin-bottom: 88px; }
+  #steer-pad span { bottom: calc(var(--bottom) + 166px); }
+}
+@media (hover: hover) and (pointer: fine) {
+  #steer-pad span { display: none; }
+}

@@ -1,0 +1,16 @@
+#join { display: none; grid-template-columns: 1fr 1fr; gap: 10px; }
+#join > label, #join > input, #colors, .code-row, #menu-message { grid-column: 1 / -1; }
+#join label, legend { font-size: 0.9rem; }
+#join input { width: 100%; user-select: text; -webkit-user-select: text; }
+#room-code { text-transform: uppercase; letter-spacing: 0.12em; }
+#colors { border: 0; padding: 0; display: flex; gap: 8px; }
+#colors label { width: 44px; height: 44px; position: relative; }
+#colors input { position: absolute; inset: 0; opacity: 0; min-height: 0; }
+#colors i { display: block; height: 100%; border-radius: 50%; background: var(--color); border: 1.5px solid var(--rim); }
+#colors input:checked + i { border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--asphalt) inset; }
+#colors input:focus-visible + i { outline: 3px solid var(--marking); outline-offset: 2px; }
+#menu-message:empty { display: none; }
+#menu-message { color: var(--marking); }
+
+
+body[data-screen="menu"] #join { display: grid; }

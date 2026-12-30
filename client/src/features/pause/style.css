@@ -1,0 +1,8 @@
+#tools > #pause { order: 3; padding: 0; }
+#settings { display: contents; }
+body[data-screen="pause"] #pause-menu { display: grid; }
+
+@media (max-height: 460px) {
+  #pause-menu { grid-template-columns: auto auto; }
+  #pause-menu :is(h2, .primary) { grid-column: 1 / -1; }
+}
