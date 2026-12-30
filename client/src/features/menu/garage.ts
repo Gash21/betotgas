@@ -1,6 +1,6 @@
 import { buildOf, BUILDS } from "../../content/builds";
 import { BIKES, OUTFITS, ROUTES } from "../../content/catalog";
-import { BODIES, dressedAs, HELMET_COLORS, HELMETS, VISOR_COLORS } from "../../content/rider-look";
+import { BODIES, dressedAs, HELMET_COLORS, HELMET_STYLES, HELMETS, VISOR_COLORS } from "../../content/rider-look";
 import type { RiderProfile } from "../../content/rider-profile";
 import type { Game } from "../../game/game";
 import { BIKE_COLORS } from "../../game/profile";
@@ -77,6 +77,10 @@ export function createGarage(game: Game, { openRoute, onLoadFailed }: GarageEven
     ] },
     { id: "helmet", name: "Helm", iconPaths: ICONS.helmet, rows: [
       createChoices({ id: "helmets", title: "Helm", shows: "helmet", choices: HELMETS, current: () => worn().helmet, choose: (helmet) => change({ helmet }) }),
+      createChoices({
+        id: "helmet-styles", title: "Motif helm", shows: "name", choices: HELMET_STYLES,
+        current: () => HELMET_STYLES[worn().hasPlainHelmet ? 1 : 0]!.id, choose: (helmetStyle) => change({ helmetStyle }),
+      }),
       stack([
         createChoices({
           id: "helmet-colors", title: "Warna helm", shows: "color", choices: HELMET_COLORS,

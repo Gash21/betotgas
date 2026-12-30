@@ -29,6 +29,12 @@ test("a chosen helmet colour and visor colour go over the ones of the outfit", (
   expect(dressedAs({ ...look, helmetColor: "", visorColor: "" }).colors).toEqual(colors);
 });
 
+test("only a plain helmet loses its stripes", () => {
+  const isPlain = (helmetStyle: string) =>
+    dressedAs({ outfit: "touring", body: "", helmet: "", build: "", helmetStyle }).hasPlainHelmet;
+  expect(["plain", "stripes", "", "from-the-future"].map(isPlain)).toEqual([true, false, false, false]);
+});
+
 test("every helmet has a name to show", () => {
   for (const { id, name } of HELMETS) expect(name, id).not.toBe(id);
 });

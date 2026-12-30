@@ -11,6 +11,8 @@ export interface Choice {
 export interface WornOutfit extends OutfitSpec {
   /** The typical one when it is missing. */
   build?: string;
+  /** Gives the stripes of the helmet the colour of its shell. */
+  hasPlainHelmet?: boolean;
 }
 
 export const BODIES: readonly (Choice & { id: OutfitSpec["body"] })[] = [
@@ -20,6 +22,9 @@ export const BODIES: readonly (Choice & { id: OutfitSpec["body"] })[] = [
 
 const HELMET_NAMES: Record<string, string> = { racing: "Full face", half: "Half face", classic: "Retro", adventure: "Adventure" };
 export const HELMETS: readonly Choice[] = [...WARDROBE.helmet.keys()].map((id) => ({ id, name: HELMET_NAMES[id] ?? id }));
+
+const PLAIN = "plain";
+export const HELMET_STYLES: readonly Choice[] = [{ id: "stripes", name: "Striping" }, { id: PLAIN, name: "Polos" }];
 
 /** The first of each is the colour of the models. */
 export const HELMET_COLORS: readonly Choice[] = [
@@ -43,7 +48,7 @@ export const VISOR_COLORS: readonly Choice[] = [
 
 const LONG_HAIR = "kuncir";
 
-type Look = Pick<RiderProfile, "outfit" | "body" | "helmet" | "build"> & Partial<Pick<RiderProfile, "helmetColor" | "visorColor">>;
+type Look = Pick<RiderProfile, "outfit" | "body" | "helmet" | "build"> & Partial<Pick<RiderProfile, "helmetStyle" | "helmetColor" | "visorColor">>;
 
 /** The outfit with the rider's own choices put on. Friends may send ids that this version does not know. */
 export function dressedAs(look: Look): WornOutfit {
@@ -56,5 +61,8 @@ export function dressedAs(look: Look): WornOutfit {
     ...(look.helmetColor && { helmet: look.helmetColor }),
     ...(look.visorColor && { visor: look.visorColor }),
   };
-  return { ...clothes, body, helmet, colors, build: buildOf(look.build).id, ...(body === "female" && { hair: hair ?? LONG_HAIR }) };
+  return {
+    ...clothes, body, helmet, colors, build: buildOf(look.build).id, hasPlainHelmet: look.helmetStyle === PLAIN,
+    ...(body === "female" && { hair: hair ?? LONG_HAIR }),
+  };
 }

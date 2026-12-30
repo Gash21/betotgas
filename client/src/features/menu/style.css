@@ -68,6 +68,9 @@ body[data-screen="menu"] #join { display: grid; }
 #helmets { flex: none; gap: 6px; }
 #helmets .card { --width: 66px; }
 #helmets .card span { padding-inline: 2px; }
+#helmet-styles { flex: none; flex-direction: column; justify-content: space-between; gap: 0; }
+#helmet-styles .card { --width: 66px; flex: none; }
+#helmet-styles .card span { height: 46px; padding: 0; align-content: center; }
 .stack { flex: none; display: grid; align-content: space-between; }
 .stack .choices { align-items: center; gap: 2px; }
 .stack .choices::before { width: 38px; font: 600 1rem/1 var(--display); }
@@ -103,5 +106,6 @@ body[data-screen="menu"] #join { display: grid; }
   #garage [role="tab"] { min-height: 46px; }
   .cards { padding-top: 8px; }
   .card span { height: 92px; }
+  #helmet-styles .card span { height: 43px; }
   .card img, .route-shape { height: 60px; }
 }

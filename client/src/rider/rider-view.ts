@@ -94,7 +94,8 @@ export class RiderView {
     this.joints = new Joints(rest);
     const materials = this.materialsFor(plan, outfit, personalize);
     for (const { geometry, material } of plan.head) {
-      const mesh = new THREE.Mesh(geometry, materials.get(material));
+      const isStripe = outfit.hasPlainHelmet && material === "paint";
+      const mesh = new THREE.Mesh(geometry, materials.get(isStripe ? "helmet" : material));
       mesh.castShadow = true;
       this.head.add(mesh);
     }

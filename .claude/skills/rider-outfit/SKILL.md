@@ -20,7 +20,7 @@ export default {
 
 `colors` replaces the colour of a material by its name, such as `{ jacket: "#2b2f33" }`. `hair` is optional. In the menu a rider can swap the body and the helmet of any outfit, and `dressedAs` in `client/src/content/rider-look.ts` puts those choices on. Give outfits different colours, or they look the same once the helmet is swapped.
 
-Riders also pick the colour of the shell and of the visor, from `HELMET_COLORS` and `VISOR_COLORS` in `rider-look.ts`. They replace the materials `helmet` and `visor`, so use those two names on every helmet. The stripes stay `paint`, in the colour of the bike, so friends can still tell each other apart. A colour that an outfit gives its helmet must be in these lists, or the menu shows none as chosen.
+Riders also pick the colour of the shell and of the visor, from `HELMET_COLORS` and `VISOR_COLORS` in `rider-look.ts`. They replace the materials `helmet` and `visor`, so use those two names on every helmet. The stripes stay `paint`, in the colour of the bike, so friends can still tell each other apart. A rider who picks "Polos" gets the stripes and the peak in the colour of the shell, so check that a new helmet also looks right without them. A colour that an outfit gives its helmet must be in these lists, or the menu shows none as chosen.
 
 ## Add a piece
 
