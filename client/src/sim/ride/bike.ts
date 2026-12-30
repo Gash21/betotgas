@@ -163,7 +163,7 @@ function edgePull(road: Road, s: number, d: number, speed: number): number {
 
 function wheelieStep(state: RideState, input: RideInput, throttle: number, rearLever: number, tuning: BikeTuning) {
   const isDown = state.wheelie === 0;
-  const canHold = input.isLifting && !state.finished && state.speed > WHEELIE_MIN_SPEED;
+  const canHold = input.isLifting && state.speed > WHEELIE_MIN_SPEED;
   if (isDown && !(canHold && throttle > WHEELIE_START_THROTTLE)) return { wheelie: 0, wheelieRate: 0 };
   const heldRate = throttle * (tuning.wheelieRise + tuning.wheelieFall) - tuning.wheelieFall;
   const targetRate = (canHold ? heldRate : -WHEELIE_DROP_RATE) - rearLever * WHEELIE_DROP_RATE;
@@ -180,11 +180,11 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const point = road.at(state.s);
   const grip = tuning.tyreGrip * road.gripAt(state.s, state.d);
-  const throttle = state.finished ? 0 : clamp(input.throttle, 0, 1);
+  const throttle = clamp(input.throttle, 0, 1);
   const steer = clamp(input.steer, -1, 1);
   const frontIsUp = state.wheelie > 0;
-  const frontLever = frontIsUp ? 0 : state.finished ? 0.5 : clamp(input.frontBrake, 0, 1);
-  const rearLever = state.finished ? 0.5 : clamp(input.rearBrake, 0, 1);
+  const frontLever = frontIsUp ? 0 : clamp(input.frontBrake, 0, 1);
+  const rearLever = clamp(input.rearBrake, 0, 1);
   const { speed } = state;
 
   const leanLimit = Math.min(tuning.maxLean, Math.atan(grip * LEAN_GRIP_SHARE));
@@ -236,7 +236,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     state.heading + (yawRate - point.curvature * progress) * STEP_SECONDS, -0.9, 0.9,
   );
   const sideways = nextSpeed * Math.sin(heading) + Math.sign(cornering) * -frontSlide * 0.8;
-  const s = Math.min(state.s + progress * STEP_SECONDS, road.length - 1);
+  const s = Math.min(state.s + progress * STEP_SECONDS, road.end - 1);
   const d = state.d + sideways * STEP_SECONDS;
 
   const wheelOn = (shift: number) => {
