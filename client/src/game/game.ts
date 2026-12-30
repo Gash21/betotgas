@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 import { BikeView, type BikePose } from "../bike/bike-view";
+import { BIKES, ROUTES, type BikeSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import type { RiderProfile } from "../content/rider-profile";
 import { Controls } from "../input/controls";
 import type { FriendPose } from "../net/friend-motion";
 import { Atmosphere } from "../render/atmosphere";
@@ -8,11 +10,11 @@ import { CameraRig } from "../render/camera-rig";
 import { Stage } from "../render/stage";
 import { autopilotInput } from "../sim/ride/autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "../sim/ride/bike";
-import { MATIC } from "../sim/ride/tuning";
+import { telemetryOf, type Telemetry } from "../sim/ride/telemetry";
 import { createRoad, LANE_CENTER } from "../sim/road/road";
 import { World } from "../world/world";
 import { Events, type GameEvents, type Screen } from "./events";
-import type { Profile } from "./profile";
+import { RoomMessages } from "./room-messages";
 
 const MAX_CATCH_UP_SECONDS = 0.1;
 const MENU_START = 60;
@@ -34,9 +36,10 @@ function poseOf(state: RideState, input: RideInput): BikePose {
 
 /** The ride in progress. Features read it, listen to its events and add frame listeners. */
 export class Game {
-  readonly road = createRoad();
+  readonly road = createRoad(ROUTES.get(undefined));
   readonly controls = new Controls();
   readonly events = new Events<GameEvents>();
+  readonly roomMessages = new RoomMessages();
   readonly rig: CameraRig;
   /** The first view that claims a frame wins. The chase camera is the fallback. */
   readonly cameraViews: CameraView[] = [];
@@ -48,7 +51,10 @@ export class Game {
   ride: RideState = startingState(MENU_START);
   rideSeconds = 0;
   input: RideInput = this.controls.read(0);
+  bikeSpec: BikeSpec;
   bike: BikeView;
+  /** Refreshed every frame before the frame listeners run. */
+  telemetry: Telemetry;
 
   private readonly world: World;
   private readonly atmosphere: Atmosphere;
@@ -57,10 +63,12 @@ export class Game {
   private leftoverSeconds = 0;
   private lastFrame = performance.now();
 
-  constructor(readonly stage: Stage, readonly models: Models, readonly profile: Profile) {
+  constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
     this.rig = new CameraRig(stage.camera);
     this.atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
     this.world = new World(this.road, models);
+    this.bikeSpec = BIKES.get(profile.bike);
+    this.telemetry = this.readTelemetry();
     this.bike = this.createBike();
     stage.scene.add(this.world.root);
   }
@@ -110,6 +118,7 @@ export class Game {
   /** Call after the rider changes how their bike looks. */
   rebuildBike(): void {
     this.bike.dispose();
+    this.bikeSpec = BIKES.get(this.profile.bike);
     this.bike = this.createBike();
   }
 
@@ -119,8 +128,12 @@ export class Game {
     this.stage.renderer.setAnimationLoop(() => this.frame());
   }
 
+  private readTelemetry(): Telemetry {
+    return telemetryOf(this.ride, this.input, this.road, this.bikeSpec.tuning);
+  }
+
   private createBike(): BikeView {
-    const bike = new BikeView(this.models, this.profile.color, this.profile.name, false);
+    const bike = new BikeView(this.models, this.profile, false);
     this.stage.scene.add(bike.root);
     return bike;
   }
@@ -133,6 +146,7 @@ export class Game {
 
     if (this.isPlaying) this.input = this.controls.read(seconds);
     if (this.screen !== "pause") this.advance(seconds);
+    this.telemetry = this.readTelemetry();
     this.placeCamera(seconds);
     const { ride, bike, stage } = this;
     const camera = stage.camera.position;
@@ -145,11 +159,12 @@ export class Game {
   }
 
   private advance(seconds: number): void {
+    const { tuning } = this.bikeSpec;
     const crashesBefore = this.ride.crashes;
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
-      if (!this.isPlaying) this.input = autopilotInput(this.ride, this.road, MATIC, MENU_SPEED);
-      this.ride = step(this.ride, this.input, this.road, MATIC);
+      if (!this.isPlaying) this.input = autopilotInput(this.ride, this.road, tuning, MENU_SPEED);
+      this.ride = step(this.ride, this.input, this.road, tuning);
       if (this.screen === "ride") this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
     }

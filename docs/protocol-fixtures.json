@@ -1,16 +1,20 @@
 {
   "rideState": {
-    "hex": "0101010240e2010060ff32006d05d4fe",
+    "hex": "0101010240e2010060ff32006d05d4fe648102ff",
     "flags": 1,
     "sequence": 513,
     "s": 1234.56,
     "d": -1.6,
     "heading": 0.05,
     "speed": 13.89,
-    "lean": -0.3
+    "lean": -0.3,
+    "wheelie": 0.5,
+    "steer": -1,
+    "gesture": 2,
+    "engine": 1
   },
   "snapshot": {
-    "hex": "0201e80300000301010240e2010060ff32006d05d4fe",
+    "hex": "0201e80300000301010240e2010060ff32006d05d4fe648102ff",
     "serverMilliseconds": 1000,
     "playerId": 3
   }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 
 const STANDING_RISE = 0.17;
@@ -35,10 +36,13 @@ export class RiderView {
   private readonly eye = new THREE.Object3D();
   private readonly hiddenInCockpit: THREE.Object3D[] = [];
 
-  constructor(models: Models, personalize: (source: THREE.Object3D) => THREE.Object3D) {
+  private readonly clothes: THREE.Material[] = [];
+
+  constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     sharedPrint ??= jacketPrint();
-    const dress = (pose: THREE.Group, source: THREE.Object3D, printY: number, printZ: number, printTilt: number) => {
+    const addPose = (pose: THREE.Group, source: THREE.Object3D, printY: number, printZ: number, printTilt: number) => {
       const body = personalize(source);
+      this.dress(body, outfit);
       body.rotation.y = Math.PI;
       const print = sharedPrint!.clone();
       print.position.set(0, printY, printZ);
@@ -46,8 +50,8 @@ export class RiderView {
       pose.add(body, print);
       this.hiddenInCockpit.push(print, ...HIDDEN_IN_COCKPIT.map((name) => body.getObjectByName(name)!));
     };
-    dress(this.seated, models.rider, 1.29, 0.378, -0.12);
-    dress(this.standing, models.standingRider, 1.505, 0.212, -0.47);
+    addPose(this.seated, models.rider, 1.29, 0.378, -0.12);
+    addPose(this.standing, models.standingRider, 1.505, 0.212, -0.47);
     this.root.add(this.seated, this.standing, this.eye);
   }
 
@@ -62,6 +66,27 @@ export class RiderView {
 
   showFromCockpit(isCockpit: boolean): void {
     for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
+  }
+
+  dispose(): void {
+    for (const material of this.clothes) material.dispose();
+  }
+
+  private dress(body: THREE.Object3D, { colors }: OutfitSpec): void {
+    const own = new Map<string, THREE.Material>();
+    body.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const { name } = node.material;
+      const color = colors[name as keyof typeof colors];
+      if (!color) return;
+      if (!own.has(name)) {
+        const material = node.material.clone();
+        material.color.set(color);
+        own.set(name, material);
+        this.clothes.push(material);
+      }
+      node.material = own.get(name);
+    });
   }
 
   eyePosition(target: THREE.Vector3): THREE.Vector3 {

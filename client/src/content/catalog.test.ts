@@ -1,0 +1,25 @@
+import { expect, test } from "vitest";
+import { BIKES, OUTFITS, ROUTES } from "./catalog";
+
+test("every id can be sent to the server and is used once", () => {
+  for (const { all } of [BIKES, ROUTES, OUTFITS]) {
+    expect(all.length).toBeGreaterThan(0);
+    for (const { id } of all) expect(id).toMatch(/^[a-z0-9-]{1,24}$/);
+    expect(new Set(all.map(({ id }) => id)).size).toBe(all.length);
+  }
+});
+
+test("an unknown id falls back to the first entry", () => {
+  expect(BIKES.get("from-the-future").id).toBe("matic");
+  expect(ROUTES.get(undefined)).toBe(ROUTES.all[0]);
+});
+
+test("a route keeps its features on the road", () => {
+  for (const { segments, speedBumps, wetZone, stops } of ROUTES.all) {
+    const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
+    for (const s of [...speedBumps, wetZone.start, wetZone.end, ...stops.map((stop) => stop.s)]) {
+      expect(s).toBeGreaterThan(0);
+      expect(s).toBeLessThan(length);
+    }
+  }
+});

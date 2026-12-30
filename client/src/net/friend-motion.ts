@@ -9,14 +9,7 @@ const MAX_FRIEND_SPEED = 60;
 const MAX_FRIEND_OFFSET = 6;
 const MAX_FRIEND_ANGLE = 1.6;
 
-export interface FriendPose {
-  s: number;
-  d: number;
-  heading: number;
-  lean: number;
-  speed: number;
-  flags: number;
-}
+export type FriendPose = Omit<NetworkRideState, "sequence">;
 
 const clampMagnitude = (value: number, limit: number) => Math.min(Math.max(value, -limit), limit);
 
@@ -60,13 +53,14 @@ export class FriendMotion {
     const errorLeft = Math.exp(-age / ERROR_BLEND_MS);
     const s = latest.s + latest.speed * Math.cos(latest.heading) * ahead + error.s * errorLeft;
     const d = latest.d + latest.speed * Math.sin(latest.heading) * sidewaysAhead + error.d * errorLeft;
+    const { flags, wheelie, steer, gesture, engine } = latest;
     return {
+      flags, wheelie, steer, gesture, engine,
       s: Math.min(Math.max(s, 0), this.roadLength),
       d: clampMagnitude(d, MAX_FRIEND_OFFSET),
       heading: latest.heading + error.heading * errorLeft,
       lean: latest.lean + error.lean * errorLeft,
       speed: age > MAX_PREDICTION_MS ? 0 : latest.speed,
-      flags: latest.flags,
     };
   }
 

@@ -4,7 +4,8 @@ use axum::extract::ws::Message;
 use tokio::sync::mpsc;
 
 use crate::protocol::{
-    Profile, RejectReason, RelayedState, RosterEntry, ServerMessage, encode_snapshot,
+    Join, Profile, RejectReason, RelayedState, RoomMessage, RosterEntry, ServerMessage,
+    encode_snapshot,
 };
 
 pub const MAX_PLAYERS: usize = 8;
@@ -19,6 +20,8 @@ struct Player {
 
 #[derive(Default)]
 struct Room {
+    /// Chosen by the first rider and kept until the room is empty.
+    route: String,
     players: [Option<Player>; MAX_PLAYERS],
     has_new_state: bool,
 }
@@ -32,19 +35,26 @@ impl Rooms {
     pub fn join(
         &mut self,
         code: &str,
-        profile: Profile,
+        Join { route, profile }: Join,
         outbox: mpsc::Sender<Message>,
     ) -> Result<u8, RejectReason> {
         if !self.rooms.contains_key(code) && self.rooms.len() >= MAX_ROOMS {
             return Err(RejectReason::Full);
         }
-        let room = self.rooms.entry(code.to_owned()).or_default();
+        let room = self.rooms.entry(code.to_owned()).or_insert_with(|| Room {
+            route,
+            ..Room::default()
+        });
         let id = room
             .players
             .iter()
             .position(Option::is_none)
             .ok_or(RejectReason::Full)?;
-        let welcome = ServerMessage::Welcome { id: id as u8 }.to_json();
+        let welcome = ServerMessage::Welcome {
+            id: id as u8,
+            route: &room.route,
+        }
+        .to_json();
         let _ = outbox.try_send(Message::text(welcome));
         room.players[id] = Some(Player {
             profile,
@@ -74,6 +84,21 @@ impl Rooms {
         {
             player.state = Some(state);
             room.has_new_state = true;
+        }
+    }
+
+    pub fn relay_message(&self, code: &str, from: u8, message: &RoomMessage) {
+        let Some(room) = self.rooms.get(code) else {
+            return;
+        };
+        let RoomMessage { name, data } = message;
+        let relayed = Message::text(ServerMessage::Message { from, name, data }.to_json());
+        for (id, player) in room.players.iter().enumerate() {
+            if let Some(player) = player
+                && id != from as usize
+            {
+                let _ = player.outbox.try_send(relayed.clone());
+            }
         }
     }
 
@@ -114,11 +139,9 @@ impl Room {
             .iter()
             .enumerate()
             .filter_map(|(id, player)| {
-                let profile = &player.as_ref()?.profile;
                 Some(RosterEntry {
                     id: id as u8,
-                    name: profile.name.clone(),
-                    color: profile.color.clone(),
+                    profile: player.as_ref()?.profile.clone(),
                 })
             })
             .collect();
@@ -133,11 +156,36 @@ impl Room {
 mod tests {
     use super::*;
 
-    fn rider(name: &str) -> Profile {
-        Profile {
-            name: name.into(),
-            color: "#d8342b".into(),
+    fn rider(name: &str) -> Join {
+        rider_on("bukit-kopi", name)
+    }
+
+    fn rider_on(route: &str, name: &str) -> Join {
+        Join {
+            route: route.into(),
+            profile: Profile {
+                name: name.into(),
+                color: "#d8342b".into(),
+                bike: "matic".into(),
+                outfit: "touring".into(),
+                plate: String::new(),
+            },
         }
+    }
+
+    #[test]
+    fn a_room_keeps_the_route_of_its_first_rider() {
+        let mut rooms = Rooms::default();
+        let (outbox, mut inbox) = mpsc::channel(OUTBOX_MESSAGES);
+        rooms
+            .join("ABC234", rider_on("pantai", "A"), outbox.clone())
+            .unwrap();
+        while inbox.try_recv().is_ok() {}
+        rooms
+            .join("ABC234", rider_on("gunung", "B"), outbox)
+            .unwrap();
+        let welcome = inbox.try_recv().unwrap().into_text().unwrap();
+        assert!(welcome.contains(r#""route":"pantai""#));
     }
 
     #[test]
@@ -174,12 +222,12 @@ mod tests {
         let (outbox, mut inbox) = mpsc::channel(OUTBOX_MESSAGES);
         let id = rooms.join("ABC234", rider("A"), outbox).unwrap();
         while inbox.try_recv().is_ok() {}
-        rooms.update_state("ABC234", id, [7; 15]);
+        rooms.update_state("ABC234", id, [7; 19]);
         rooms.broadcast_snapshots(5);
         rooms.broadcast_snapshots(6);
         assert_eq!(
             inbox.try_recv().unwrap(),
-            Message::binary(encode_snapshot(5, &[(id, [7; 15])]))
+            Message::binary(encode_snapshot(5, &[(id, [7; 19])]))
         );
         assert!(inbox.try_recv().is_err());
     }

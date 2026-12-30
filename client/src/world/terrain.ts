@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BARRIER_OFFSET, SPEED_BUMPS, TARMAC_HALF_WIDTH, WET_ZONE, type Road, type RoadPoint } from "../sim/road/road";
+import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
@@ -204,7 +204,8 @@ function asphaltTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-export function createRoadSurface(road: Road, pads: readonly RoadsidePad[]): THREE.Group {
+export function createRoadSurface(road: Road): THREE.Group {
+  const { speedBumps, stops, wetZone } = road.route;
   const group = new THREE.Group();
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -222,12 +223,12 @@ export function createRoadSurface(road: Road, pads: readonly RoadsidePad[]): THR
   const verge = new THREE.MeshLambertMaterial({ map: groundTexture() });
   const paint = new THREE.MeshLambertMaterial({ color: 0xf1eee2, polygonOffset: true, polygonOffsetFactor: -2 });
   const tarmac = strip(0, TARMAC_HALF_WIDTH * 2, 0);
-  add(ribbon(road, tarmac, 0, WET_ZONE.start, 2), dry);
-  add(ribbon(road, tarmac, WET_ZONE.start, WET_ZONE.end, 2), wet);
-  add(ribbon(road, tarmac, WET_ZONE.end, road.length, 2), dry);
+  add(ribbon(road, tarmac, 0, wetZone.start, 2), dry);
+  add(ribbon(road, tarmac, wetZone.start, wetZone.end, 2), wet);
+  add(ribbon(road, tarmac, wetZone.end, road.length, 2), dry);
 
   const bank = (offsets: number[]) =>
-    ribbon(road, offsets.map((d) => ({ d, y: 0 })), 0, road.length, 3, (s, d) => bankHeight(pads, s, d));
+    ribbon(road, offsets.map((d) => ({ d, y: 0 })), 0, road.length, 3, (s, d) => bankHeight(stops, s, d));
   add(bank([TARMAC_HALF_WIDTH, 5.8, 7.5, 10, 14, 19, 25]), verge);
   add(bank([-20, -16, -12, -8, -5.8, -TARMAC_HALF_WIDTH]), verge);
 
@@ -253,7 +254,7 @@ export function createRoadSurface(road: Road, pads: readonly RoadsidePad[]): THR
 
   const yellow = new THREE.MeshLambertMaterial({ color: 0xf2b714 });
   const black = new THREE.MeshLambertMaterial({ color: 0x1b1c1e });
-  for (const center of SPEED_BUMPS) {
+  for (const center of speedBumps) {
     for (let stripe = 0; stripe < 8; stripe++) {
       const geometry = ribbon(road, strip(-2.8 + stripe * 0.8, 0.8, 0.014), center - 0.6, center + 0.6, 0.1);
       const position = geometry.getAttribute("position");

@@ -2,7 +2,7 @@ import "./style.css";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { build, find, icon, showNotice, slots } from "../../game/shell";
-import { RideFlag, wheelieFlags } from "../../net/codec";
+import { RideFlag } from "../../net/codec";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
 
@@ -14,16 +14,19 @@ const REJECTIONS: Record<RejectReason, string> = {
   invalid: "Nama atau kode room ditolak server.",
 };
 
-function sendRide(room: Room, { ride, input, controls, screen }: Game): void {
+function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game): void {
   const isPaused = document.hidden || screen === "pause";
-  let flags = wheelieFlags(ride.wheelie);
+  let flags = 0;
   if (input.frontBrake > 0.05 || input.rearBrake > 0.05) flags |= RideFlag.brake;
   if (controls.isHonking) flags |= RideFlag.horn;
   if (ride.crashSecondsLeft > 0) flags |= RideFlag.crashed;
   if (isPaused) flags |= RideFlag.paused;
   if (ride.standing > 0.5) flags |= RideFlag.standing;
-  const { s, d, heading, lean } = ride;
-  room.send({ flags, s, d, heading, lean, speed: isPaused ? 0 : ride.speed });
+  const { s, d, heading, lean, wheelie } = ride;
+  room.send({
+    flags, s, d, heading, lean, wheelie,
+    speed: isPaused ? 0 : ride.speed, steer: input.steer, gesture: 0, engine: telemetry.engineSpeed,
+  });
 }
 
 function riderRow({ id, name, color }: RosterEntry, ownId: number): HTMLElement {
@@ -63,7 +66,7 @@ export default {
     game.events.on("start", (code) => {
       if (!code) return;
       let wasConnected = false;
-      room = new Room(code, { ...game.profile }, {
+      room = new Room(code, { ...game.profile }, game.road.route.id, {
         onRoster(players, ownId) {
           riders.replaceChildren(...players.map((player) => riderRow(player, ownId)));
           friends.setRoster(players.filter(({ id }) => id !== ownId));
@@ -77,14 +80,18 @@ export default {
           }
           wasConnected ||= isConnected;
         },
+        onMessage: (name, data, from) => game.roomMessages.receive(name, data, from),
         onRejected: (reason) => game.leave(REJECTIONS[reason]),
       });
+      const joined = room;
+      game.roomMessages.connect((name, data) => joined.sendMessage(name, data));
       share.hidden = false;
       history.replaceState(null, "", `#${code}`);
     });
 
     game.events.on("leave", () => {
       room?.leave();
+      game.roomMessages.connect(null);
       room = null;
       friends.clear();
       riders.replaceChildren();

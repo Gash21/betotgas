@@ -22,7 +22,9 @@ async fn start_server() -> String {
 
 async fn join(url: &str, name: &str) -> Socket {
     let (mut socket, _) = connect_async(url).await.unwrap();
-    let message = format!(r##"{{"type":"join","version":1,"name":"{name}","color":"#d8342b"}}"##);
+    let message = format!(
+        r##"{{"type":"join","version":2,"route":"bukit-kopi","name":"{name}","color":"#d8342b","bike":"matic","outfit":"touring","plate":""}}"##
+    );
     socket.send(Message::text(message)).await.unwrap();
     socket
 }
@@ -51,14 +53,14 @@ async fn a_friend_sees_my_ride_and_my_departure() {
     let mut budi = join(&url, "Budi").await;
     next_matching(&mut aris, |message| text_contains(message, "Budi")).await;
 
-    let mut state = [0; 16];
+    let mut state = [0; 20];
     state[0] = 1;
     state[4] = 42;
     aris.send(Message::binary(state.to_vec())).await.unwrap();
     let snapshot = next_matching(&mut budi, Message::is_binary)
         .await
         .into_data();
-    assert_eq!(snapshot.len(), 22);
+    assert_eq!(snapshot.len(), 26);
     assert_eq!((snapshot[1], snapshot[6], snapshot[10]), (1, 0, 42));
 
     aris.close(None).await.unwrap();
@@ -66,6 +68,29 @@ async fn a_friend_sees_my_ride_and_my_departure() {
         text_contains(message, "roster") && !text_contains(message, "Aris")
     })
     .await;
+}
+
+#[tokio::test]
+async fn a_message_reaches_the_others_but_not_its_sender() {
+    let url = start_server().await;
+    let mut aris = join(&url, "Aris").await;
+    let mut budi = join(&url, "Budi").await;
+    next_matching(&mut aris, |message| text_contains(message, "Budi")).await;
+    next_matching(&mut budi, |message| text_contains(message, "Budi")).await;
+
+    let countdown = r#"{"type":"message","name":"photo.countdown","data":{"seconds":3}}"#;
+    aris.send(Message::text(countdown)).await.unwrap();
+    let received = next_matching(&mut budi, |message| {
+        text_contains(message, "photo.countdown")
+    });
+    assert!(text_contains(
+        &received.await,
+        r#""from":0,"name":"photo.countdown","data":{"seconds":3}"#
+    ));
+
+    budi.close(None).await.unwrap();
+    let next = next_matching(&mut aris, Message::is_text).await;
+    assert!(text_contains(&next, "roster"));
 }
 
 #[tokio::test]
@@ -88,7 +113,7 @@ async fn the_ninth_rider_is_told_the_room_is_full() {
 async fn a_flooding_client_is_disconnected() {
     let url = start_server().await;
     let mut socket = join(&url, "A").await;
-    let mut state = [0; 16];
+    let mut state = [0; 20];
     state[0] = 1;
     for _ in 0..60 {
         if socket.send(Message::binary(state.to_vec())).await.is_err() {

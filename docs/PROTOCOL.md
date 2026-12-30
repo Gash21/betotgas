@@ -1,4 +1,4 @@
-# Wire protocol, version 1
+# Wire protocol, version 2
 
 One WebSocket per player at `/ws/{code}`. Control messages are JSON text frames. Ride state is binary, little-endian.
 
@@ -8,29 +8,37 @@ A room code is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. A room holds
 
 | From | Message | Meaning |
 |---|---|---|
-| Client | `{"type":"join","version":1,"name":"Aris","color":"#d8342b"}` | Must be the first frame, within 5 seconds |
-| Server | `{"type":"welcome","id":3}` | Your player id, 0 to 7 |
-| Server | `{"type":"roster","players":[{"id":3,"name":"Aris","color":"#d8342b"}]}` | Full list, sent on every change |
+| Client | `{"type":"join","version":2,"route":"bukit-kopi","name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI"}` | Must be the first frame, within 5 seconds |
+| Server | `{"type":"welcome","id":3,"route":"bukit-kopi"}` | Your player id, 0 to 7, and the route of the first rider in the room |
+| Server | `{"type":"roster","players":[{"id":3,"name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI"}]}` | Full list, sent on every change |
+| Client | `{"type":"message","name":"photo.countdown","data":{"seconds":3}}` | Any small data for the same feature on the other phones |
+| Server | `{"type":"message","from":3,"name":"photo.countdown","data":{"seconds":3}}` | The same message, sent to everyone except the sender |
 | Server | `{"type":"rejected","reason":"full"}` | `full`, `version` or `invalid`, then the socket closes |
 
-`name` is 1 to 12 characters after trimming. `color` is `#rrggbb`.
+`name` is 1 to 12 characters after trimming. `plate` is up to 12 characters and can be empty. `color` is `#rrggbb`. `route`, `bike` and `outfit` are ids of 1 to 24 characters from `a-z`, `0-9` and `-`. A client that does not know an id uses its first bike or outfit.
 
-## Ride state, client to server, 16 bytes
+A message name is 1 to 32 characters from `a-z`, `0-9`, `-` and `.`, and starts with the name of its feature. A message can be lost when a phone is too slow to keep up, and the server does not check its data.
+
+## Ride state, client to server, 20 bytes
 
 Sent 10 times per second.
 
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u8 | Message type, `1` |
-| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing. The top three bits are the wheelie angle, 0 to 7, where 7 is 1.2 rad |
+| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing |
 | 2 | u16 | Sequence, wraps |
 | 4 | u32 | `s` in centimetres |
 | 8 | i16 | `d` in centimetres |
 | 10 | i16 | Heading relative to the road, milliradians |
 | 12 | u16 | Speed, centimetres per second |
 | 14 | i16 | Lean, milliradians, positive to the right |
+| 16 | u8 | Front wheel height, 200 steps per radian |
+| 17 | i8 | Steering, -127 full left to 127 full right |
+| 18 | u8 | Gesture, 0 for none |
+| 19 | u8 | Engine speed, 0 idle to 255 at the limiter |
 
-## Snapshot, server to client, 6 + 16n bytes
+## Snapshot, server to client, 6 + 20n bytes
 
 Sent every 100 ms if any state changed. It includes the receiver, who ignores their own entry.
 
@@ -39,9 +47,9 @@ Sent every 100 ms if any state changed. It includes the receiver, who ignores th
 | 0 | u8 | Message type, `2` |
 | 1 | u8 | Player count `n` |
 | 2 | u32 | Server time in milliseconds, wraps |
-| 6 + 16i | u8 | Player id |
-| 7 + 16i | 15 bytes | Bytes 1 to 15 of that player's last ride state |
+| 6 + 20i | u8 | Player id |
+| 7 + 20i | 19 bytes | Bytes 1 to 19 of that player's last ride state |
 
 ## Limits
 
-The server closes a socket that sends a frame over 256 bytes, more than 30 frames per second, or nothing for 30 seconds.
+The server closes a socket that sends a frame over 1024 bytes, more than 30 frames per second, or nothing for 30 seconds.

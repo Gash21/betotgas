@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { createRoad, SPEED_BUMPS, WET_ZONE } from "./road";
+import { ROUTES } from "../../content/catalog";
+import { createRoad } from "./road";
 
-const road = createRoad();
+const road = createRoad(ROUTES.get("bukit-kopi"));
 
 test("one metre of road is one metre in the world", () => {
   for (let s = 0; s < road.length - 1; s += 7) {
@@ -28,9 +29,9 @@ test("the road never runs close to an earlier part of itself", () => {
 });
 
 test("bumps, rain and the verge change the surface", () => {
-  expect(road.bumpHeight(SPEED_BUMPS[0]!)).toBeCloseTo(0.06);
+  expect(road.bumpHeight(road.route.speedBumps[0]!)).toBeCloseTo(0.06);
   expect(road.bumpHeight(100)).toBe(0);
   expect(road.gripAt(100, 0)).toBe(1);
-  expect(road.gripAt(WET_ZONE.start + 10, 0)).toBeLessThan(1);
+  expect(road.gripAt(road.route.wetZone.start + 10, 0)).toBeLessThan(1);
   expect(road.gripAt(100, 4)).toBeLessThan(1);
 });

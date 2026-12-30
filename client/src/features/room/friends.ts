@@ -1,6 +1,6 @@
 import { BikeView } from "../../bike/bike-view";
 import type { Game } from "../../game/game";
-import { RideFlag, wheelieFromFlags, type PlayerState } from "../../net/codec";
+import { RideFlag, type PlayerState } from "../../net/codec";
 import { FriendMotion } from "../../net/friend-motion";
 import type { RosterEntry } from "../../net/room";
 
@@ -26,9 +26,9 @@ export class Friends {
     for (const id of [...this.friends.keys()]) if (!present.has(id)) this.remove(id);
     for (const [id, player] of present) {
       const known = this.friends.get(id)?.profile;
-      if (known?.name === player.name && known.color === player.color) continue;
+      if (known && JSON.stringify(known) === JSON.stringify(player)) continue;
       this.remove(id);
-      const view = new BikeView(this.game.models, player.color, player.name, true);
+      const view = new BikeView(this.game.models, player, true);
       view.root.visible = false;
       this.game.stage.scene.add(view.root);
       this.friends.set(id, { profile: player, view, motion: null, wheelie: 0, standing: 0 });
@@ -54,13 +54,12 @@ export class Friends {
       if (!motion) continue;
       const pose = motion.poseAt(now);
       poses.set(id, pose);
-      friend.wheelie += (wheelieFromFlags(pose.flags) - friend.wheelie) * blend;
+      friend.wheelie += (pose.wheelie - friend.wheelie) * blend;
       friend.standing += ((pose.flags & RideFlag.standing ? 1 : 0) - friend.standing) * blend;
       view.update({
         ...pose,
         wheelie: friend.wheelie,
         standing: friend.standing,
-        steer: 0,
         frontHeight: road.bumpHeight(pose.s + HALF_WHEELBASE),
         rearHeight: road.bumpHeight(pose.s - HALF_WHEELBASE),
         isBraking: Boolean(pose.flags & RideFlag.brake),
