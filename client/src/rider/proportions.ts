@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { buildOf } from "../content/builds";
 import type { OutfitSpec } from "../content/catalog";
+import type { WornOutfit } from "../content/rider-look";
 import { SIDES, type JointName, type LimbPart, type RestJoints } from "./joints";
 
 const TORSO_LEAN = Math.tan(THREE.MathUtils.degToRad(10));
@@ -7,7 +9,7 @@ const NEXT_PART: Partial<Record<LimbPart, LimbPart>> = { upper_arm: "lower_arm",
 type LongPart = "upper_arm" | "lower_arm" | "thigh" | "shin";
 
 /** Shares of the drawn body, except for the shifts. */
-interface Proportions {
+export interface Proportions {
   /** Metres away from the middle. */
   shoulderShift: number;
   hipShift: number;
@@ -51,6 +53,29 @@ const PROPORTIONS: Record<OutfitSpec["body"], Proportions> = {
   },
 };
 
+const TORSO_PARTS = ["hips", "belly", "chest", "chest"] as const;
+/** Hands and feet change less than the limbs they belong to. */
+const END_GIRTH_SHARE = 0.35;
+
+export function proportionsOf({ body, build: buildId }: Pick<WornOutfit, "body" | "build">): Proportions {
+  const build = buildOf(buildId);
+  const typical = PROPORTIONS[body];
+  const scaled = <Part extends string>(sizes: Record<Part, number>, share: (part: Part) => number) =>
+    Object.fromEntries((Object.entries(sizes) as [Part, number][]).map(([part, size]) => [part, size * share(part)])) as Record<Part, number>;
+  return {
+    shoulderShift: typical.shoulderShift + build.shoulderShift,
+    hipShift: typical.hipShift + build.hipShift,
+    head: typical.head * build.head,
+    torsoLength: typical.torsoLength * build.length,
+    length: scaled(typical.length, () => build.length),
+    girth: scaled(typical.girth, (part) => (NEXT_PART[part] ? build.girth : THREE.MathUtils.lerp(1, build.girth, END_GIRTH_SHARE))),
+    torso: typical.torso.map(({ height, width, depth }, row) => {
+      const share = build[TORSO_PARTS[row]!];
+      return { height, width: width * share, depth: depth * share };
+    }),
+  };
+}
+
 function torsoScaleAt(rows: Proportions["torso"], height: number): { width: number; depth: number } {
   const above = rows.findIndex((row) => row.height > height);
   if (above === -1) return rows.at(-1)!;
@@ -61,8 +86,7 @@ function torsoScaleAt(rows: Proportions["torso"], height: number): { width: numb
 }
 
 /** Moves the joints of the drawn body to where this body has them. */
-export function shapeJoints(drawn: RestJoints, body: OutfitSpec["body"]): RestJoints {
-  const { shoulderShift, hipShift, torsoLength, length, girth } = PROPORTIONS[body];
+export function shapeJoints(drawn: RestJoints, { shoulderShift, hipShift, torsoLength, length, girth }: Proportions): RestJoints {
   const shaped = Object.fromEntries(Object.entries(drawn).map(([name, joint]) => [name, joint.clone()])) as RestJoints;
   const alongTorso = (name: JointName) => shaped[name].sub(drawn.torso).multiplyScalar(torsoLength).add(drawn.torso);
   alongTorso("chest");
@@ -82,16 +106,15 @@ export function shapeJoints(drawn: RestJoints, body: OutfitSpec["body"]): RestJo
 }
 
 /** Fits a point on the jacket's body, measured from the hips, to this body. */
-export function shapeTorsoPoint(point: THREE.Vector3, body: OutfitSpec["body"]): THREE.Vector3 {
-  const { torso, torsoLength } = PROPORTIONS[body];
+export function shapeTorsoPoint(point: THREE.Vector3, { torso, torsoLength }: Proportions): THREE.Vector3 {
   const { width, depth } = torsoScaleAt(torso, point.y);
   const middle = -point.y * TORSO_LEAN;
   return point.set(point.x * width, point.y * torsoLength, middle * torsoLength + (point.z - middle) * depth);
 }
 
 /** Fits one drawn part, still in its drawn place, to this body. */
-export function shapePart(part: THREE.BufferGeometry, name: JointName, drawn: RestJoints, shaped: RestJoints, body: OutfitSpec["body"]): void {
-  const { head, girth, length } = PROPORTIONS[body];
+export function shapePart(part: THREE.BufferGeometry, name: JointName, drawn: RestJoints, shaped: RestJoints, proportions: Proportions): void {
+  const { head, girth, length } = proportions;
   const position = part.getAttribute("position");
   const point = new THREE.Vector3();
   const [limb, side] = name.split(/_(?=left|right)/) as [LimbPart, "left" | "right"];
@@ -100,7 +123,7 @@ export function shapePart(part: THREE.BufferGeometry, name: JointName, drawn: Re
   const lengthwise = new THREE.Vector3();
   for (let vertex = 0; vertex < position.count; vertex++) {
     point.fromBufferAttribute(position, vertex).sub(drawn[name]);
-    if (name === "torso") shapeTorsoPoint(point, body);
+    if (name === "torso") shapeTorsoPoint(point, proportions);
     else if (name === "head") point.multiplyScalar(head);
     else {
       lengthwise.copy(along).multiplyScalar(point.dot(along));

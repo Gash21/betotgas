@@ -52,6 +52,8 @@ const BOX_TRIANGLES = 12;
 test("riders in the same clothes share their geometry", () => {
   expect(bodyPlanOf(models, { ...outfit, id: "other", colors: { jacket: "#fff" } })).toBe(bodyPlanOf(models, outfit));
   expect(bodyPlanOf(models, { ...outfit, body: "female" })).not.toBe(bodyPlanOf(models, outfit));
+  expect(bodyPlanOf(models, { ...outfit, build: "tall" })).not.toBe(bodyPlanOf(models, outfit));
+  expect(bodyPlanOf(models, { ...outfit, build: "from-the-future" })).toBe(bodyPlanOf(models, outfit));
 });
 
 test("the parts of a dressed rider become one layer per material", () => {

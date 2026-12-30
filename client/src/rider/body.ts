@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { OutfitSpec } from "../content/catalog";
+import { buildOf } from "../content/builds";
 import type { Models } from "../content/models";
+import type { WornOutfit } from "../content/rider-look";
 import { wrapInCloth } from "./cloth";
 import { BONES, FINGERS, LIMBS, SIDES, type JointName, type RestJoints } from "./joints";
-import { shapeJoints, shapePart } from "./proportions";
+import { proportionsOf, shapeJoints, shapePart } from "./proportions";
 
 export interface Layer {
   geometry: THREE.BufferGeometry;
@@ -59,7 +60,7 @@ function axisOf(name: JointName, rest: RestJoints): THREE.Vector3 {
   return end.clone().sub(rest[name]).normalize();
 }
 
-function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
+function planBody(models: Models, outfit: WornOutfit): BodyPlan {
   const pieces = [
     models.rider,
     pieceOf(models, "jacket", outfit.jacket),
@@ -88,7 +89,8 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
       ? new THREE.Vector3().setFromMatrixPosition(fingers.matrixWorld).applyMatrix4(FACING_FORWARD)
       : drawn[`hand_${side}`].clone();
   }
-  const rest = shapeJoints(drawn, outfit.body);
+  const proportions = proportionsOf(outfit);
+  const rest = shapeJoints(drawn, proportions);
   const chestShare = (height: number) => THREE.MathUtils.smoothstep(height - rest.chest.y, -WAIST_FOLD, WAIST_FOLD);
 
   const wornBy: BodyPlan["wornBy"] = new Map();
@@ -99,7 +101,7 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
         if (!(node instanceof THREE.Mesh)) return;
         const drawnPart: THREE.BufferGeometry = node.geometry.clone();
         drawnPart.applyMatrix4(node.matrixWorld).applyMatrix4(FACING_FORWARD);
-        shapePart(drawnPart, name, drawn, rest, outfit.body);
+        shapePart(drawnPart, name, drawn, rest, proportions);
         const part = wrapInCloth(drawnPart, rest[name], axisOf(name, rest));
         place(part, FINGERS.find((fingers) => fingers === node.parent?.name) ?? name);
         const material: string = node.material.name;
@@ -120,10 +122,10 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
 }
 
 /** Dresses a body. The parts become one geometry per material, so a rider costs few draw calls. */
-export function bodyPlanOf(models: Models, outfit: OutfitSpec): BodyPlan {
+export function bodyPlanOf(models: Models, outfit: WornOutfit): BodyPlan {
   const known = plans.get(models) ?? new Map<string, BodyPlan>();
   plans.set(models, known);
-  const key = [outfit.body, outfit.jacket, outfit.helmet, outfit.gloves, outfit.hair].join();
+  const key = [outfit.body, buildOf(outfit.build).id, outfit.jacket, outfit.helmet, outfit.gloves, outfit.hair].join();
   const plan = known.get(key) ?? planBody(models, outfit);
   known.set(key, plan);
   return plan;

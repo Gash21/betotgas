@@ -18,7 +18,8 @@ export class Stage {
     this.renderer.toneMappingExposure = 0.95;
     this.camera.layers.enable(NAME_LAYER);
     this.resize();
-    window.addEventListener("resize", () => this.resize());
+    // An iPhone sends its resize event before the page has its new size.
+    new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
   /** Lets glossy paint and wet tarmac mirror the sky. */
@@ -55,8 +56,10 @@ export class Stage {
   private resize(): void {
     const { pixelRatio, drawDistance } = this.graphics.quality;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    if (!clientWidth || !clientHeight) return;
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.camera.aspect = clientWidth / clientHeight;
     this.camera.far = drawDistance;
     this.camera.updateProjectionMatrix();
   }

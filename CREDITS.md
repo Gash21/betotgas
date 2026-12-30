@@ -11,6 +11,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Plastic bodywork, in the same file | adr1911 | [Helmet drop Impact](https://freesound.org/s/550295/), from the preview file | CC0 1.0 | Single knocks cut out, slowed down and filtered |
 | Metal grit, in the same file | BehanSean | [metal scrape 2](https://freesound.org/s/422437/), from the preview file | CC0 1.0 | Filtered, evened out and built into a loop |
 | Slide over the road, in the same file | dslrguide | [Scraping Stone](https://freesound.org/s/321488/), from the preview file | CC0 1.0 | Filtered and built into a loop |
+| Crickets, `client/src/audio/recordings/cricket.mp3` | TRP | [200906 Cricket, single close loud](https://freesound.org/s/568820/), from the preview file | CC0 1.0 | Two parts cut out, low sounds filtered away, mixed to mono |
 | Road shapes, `client/src/content/routes/shapes` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0, which also covers the files in that folder | One section cut out, smoothed and turned into bends |
 | Place of the landmarks and of Masjid Atta'awun in `client/src/content/routes/puncak.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The model is our own, sized after the outline |
 | Road heights, `client/src/content/routes/shapes` | NASA SRTM | <https://www.earthdata.nasa.gov/data/instruments/srtm> | Public domain | Sampled along the road and smoothed |
