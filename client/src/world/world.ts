@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Models } from "../content/models";
 import type { Road } from "../sim/road/road";
 import { plantRoadside } from "./planting";
+import { createPotholes } from "./potholes";
 import { createPowerLine } from "./power-line";
 import { createProps } from "./props";
 import { Rain } from "./rain";
@@ -31,7 +32,7 @@ export class World {
     const terrain = createTerrain(road);
     this.terrain = terrain;
     this.root.add(
-      terrain.mesh, createRoadSurface(road), plantRoadside(road, terrain), createProps(road, models),
+      terrain.mesh, createRoadSurface(road), createPotholes(road),plantRoadside(road, terrain), createProps(road, models),
       createPowerLine(road), this.rain.lines, this.spray.points, this.sparks.points,
     );
   }

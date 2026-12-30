@@ -13,6 +13,8 @@
   { "name": "drone-orbit", "s": 460, "speed": 11, "keys": ["KeyV", "KeyB"], "frames": 10 },
   { "name": "drone-free", "s": 82, "speed": 11, "keys": ["KeyV", "KeyB", "KeyB"] },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
+  { "name": "potholes", "s": 539, "speed": 6 },
+  { "name": "flooded-pothole", "s": 736, "speed": 5 },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
   { "name": "puncak-climb", "route": "puncak", "s": 690, "speed": 12 },

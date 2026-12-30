@@ -46,7 +46,7 @@ function latticeValue(x: number, y: number): number {
 }
 
 /** Smooth noise from 0 to 1 with one bump per unit. It tiles after `period` units. */
-function noise(x: number, y: number, period = 65536): number {
+export function noise(x: number, y: number, period = 65536): number {
   const column = Math.floor(x);
   const row = Math.floor(y);
   const x1 = x - column;
@@ -212,7 +212,7 @@ interface RibbonOptions {
   uv?: (s: number, across: number) => [number, number];
 }
 
-function ribbon(
+export function ribbon(
   road: Road, points: RibbonPoint[], from: number, to: number, spacing: number,
   { height = () => 0, color, uv = (s, across) => [across, s] }: RibbonOptions = {},
 ): THREE.BufferGeometry {
@@ -251,7 +251,7 @@ function ribbon(
 
 type Paint = (context: CanvasRenderingContext2D, random: () => number) => void;
 
-function paintTexture(width: number, height: number, metres: readonly [number, number], paint: Paint): THREE.CanvasTexture {
+export function paintTexture(width: number, height: number, metres: readonly [number, number], paint: Paint): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -265,7 +265,7 @@ function paintTexture(width: number, height: number, metres: readonly [number, n
 }
 
 /** Sets every pixel from a function of its place, where both sides run from 0 to 1. */
-function fillPixels(context: CanvasRenderingContext2D, pixel: (u: number, v: number) => readonly number[]): void {
+export function fillPixels(context: CanvasRenderingContext2D, pixel: (u: number, v: number) => readonly number[]): void {
   const { width, height } = context.canvas;
   const image = context.createImageData(width, height);
   for (let index = 0; index < width * height; index++) {
@@ -616,7 +616,7 @@ export function createRoadSurface(road: Road): THREE.Group {
       const position = geometry.getAttribute("position");
       for (let index = 0; index < position.count; index++) {
         const s = center - 0.6 + Math.floor(index / 2) * 0.1;
-        position.setY(index, position.getY(index) + road.bumpHeight(s));
+        position.setY(index, position.getY(index) + road.bumpHeight(s, 0));
       }
       geometry.computeVertexNormals();
       add(geometry, stripe % 2 ? yellow : black);

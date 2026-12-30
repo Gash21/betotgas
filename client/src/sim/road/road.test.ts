@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { ROUTES } from "../../content/catalog";
-import { createRoad } from "./road";
+import { createRoad, TARMAC_HALF_WIDTH } from "./road";
 
 const road = createRoad(ROUTES.get("bukit-kopi"));
 
@@ -54,9 +54,27 @@ test("the cliff and the valley can change sides", () => {
   expect([cliffShareAt(400, -1), cliffShareAt(400, 1)]).toEqual([0, 0]);
 });
 
+test("a pothole drops away only where it is, so a rider can steer around it", () => {
+  const { bumpHeight } = createRoad({ ...road.route, potholes: [{ s: 100, d: -1.6, length: 1, width: 0.6, depth: 0.06 }] });
+  expect(bumpHeight(100, -1.6)).toBeCloseTo(-0.06);
+  expect(bumpHeight(100.45, -1.6)).toBeLessThan(0);
+  expect(bumpHeight(100.55, -1.6)).toBe(0);
+  expect(bumpHeight(100, -1.2)).toBe(0);
+});
+
+test.each(ROUTES.all)("$id has a way past every pothole, and none on a speed bump", ({ potholes = [], speedBumps }) => {
+  for (const hole of potholes) {
+    expect(Math.abs(hole.d) + hole.width / 2).toBeLessThan(TARMAC_HALF_WIDTH);
+    for (const bump of speedBumps) expect(Math.abs(bump - hole.s)).toBeGreaterThan(5);
+    const beside = potholes.filter(({ s }) => Math.abs(s - hole.s) < 1.5);
+    const isFree = (d: number) => beside.every((other) => Math.abs(d - other.d) > other.width / 2 + 0.2);
+    expect([-2.8, -2, -1.4, -0.8, -0.3].some(isFree)).toBe(true);
+  }
+});
+
 test("bumps, rain and the verge change the surface", () => {
-  expect(road.bumpHeight(road.route.speedBumps[0]!)).toBeCloseTo(0.06);
-  expect(road.bumpHeight(100)).toBe(0);
+  expect(road.bumpHeight(road.route.speedBumps[0]!, 0)).toBeCloseTo(0.06);
+  expect(road.bumpHeight(100, 0)).toBe(0);
   expect(road.gripAt(100, 0)).toBe(1);
   expect(road.gripAt(road.route.wetZone.start + 10, 0)).toBeLessThan(1);
   expect(road.gripAt(100, 4)).toBeLessThan(1);

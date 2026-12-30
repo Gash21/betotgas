@@ -212,9 +212,9 @@ export class BikeView {
       this.frontWheel.rotation.x += roll;
       this.rearWheel.rotation.x += roll;
       this.frontWheel.position.y =
-        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2) - pose.frontHeight;
+        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2, pose.d)- pose.frontHeight;
       this.rearWheel.position.y =
-        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2) - pose.rearHeight;
+        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2, pose.d)- pose.rearHeight;
     }
     this.brakeLight.emissiveIntensity = pose.isBraking ? 2.5 : 0.4;
   }
