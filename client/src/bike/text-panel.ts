@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-/** A small sign drawn as text, such as the number plate or the speed on the dashboard. */
+/** A small sign drawn as text, such as the number plate. */
 export class TextPanel {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly context: CanvasRenderingContext2D;
