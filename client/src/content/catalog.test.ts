@@ -23,3 +23,7 @@ test("a route keeps its features on the road", () => {
     }
   }
 });
+
+test("every bike has gears in order", () => {
+  for (const { tuning } of BIKES.all) expect([...tuning.gearSpeeds].sort((a, b) => a - b)).toEqual(tuning.gearSpeeds);
+});

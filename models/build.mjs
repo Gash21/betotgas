@@ -11,8 +11,10 @@ const clientDir = join(here, "../client/src/content/models");
 const sculta = join(here, "node_modules/sculta-3d/bin/sculta.mjs");
 
 const MAX_TRIANGLES = {
-  matic: 14000,
+  matic: 20000,
   matic_far: 2000,
+  adventure: 20000,
+  adventure_far: 2000,
   pengendara: 7000,
   warung: 4000,
   gapura: 4000,

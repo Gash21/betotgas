@@ -5,7 +5,7 @@ import { bodyPlanOf } from "./body";
 import { Joints, LIMBS } from "./joints";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
-const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.13);
+const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
 
 /** Where the bike wants the rider, in the bike's own frame. Hands are on the grips and feet are soles on the board. */

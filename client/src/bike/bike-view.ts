@@ -1,13 +1,12 @@
 import * as THREE from "three";
-import { OUTFITS } from "../content/catalog";
+import { BIKES, OUTFITS, type BikeFit } from "../content/catalog";
 import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
-import { RiderView } from "../rider/rider-view";
+import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, restingRider } from "./contacts";
 import { TextPanel } from "./text-panel";
 
-const WHEEL_RADIUS = 0.28;
 const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
@@ -68,7 +67,8 @@ export class BikeView {
   /** Turns about the rear axle, which is where a wheelie pivots. */
   private readonly pitching = new THREE.Group();
   private readonly rider: RiderView;
-  private readonly riderPose = restingRider();
+  private readonly fit: BikeFit;
+  private readonly riderPose: RiderPose;
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
   private readonly dashboard = new TextPanel(0.14, 0.075, "#fff6dc", "#0c0f11");
   private readonly near: THREE.Object3D;
@@ -85,7 +85,9 @@ export class BikeView {
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.17, metalness: 0.15 });
+    this.fit = BIKES.get(look.bike).fit;
+    this.riderPose = restingRider(this.fit);
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.2 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
     });
@@ -125,19 +127,20 @@ export class BikeView {
     };
     this.rider = new RiderView(models, OUTFITS.get(look.outfit), personalize);
 
-    this.plate.mesh.position.set(0, 0.62, 1.038);
-    this.plate.mesh.rotation.x = 0.28;
+    const { plate, dashboard, wheelRadius } = this.fit;
+    this.plate.mesh.position.set(...plate.position);
+    this.plate.mesh.rotation.x = plate.tilt;
     this.plate.show(look.plate || name || "BETOT");
-    this.dashboard.mesh.position.set(0, 1.127, -0.396);
-    this.dashboard.mesh.rotation.x = -0.56;
+    this.dashboard.mesh.position.set(...dashboard.position);
+    this.dashboard.mesh.rotation.x = dashboard.tilt;
     this.dashboard.show("0");
 
     const bike = new THREE.Group();
-    bike.position.set(0, -WHEEL_RADIUS, -WHEELBASE / 2);
+    bike.position.set(0, -wheelRadius, -WHEELBASE / 2);
     bike.add(
       facingForward(this.near, this.far), this.rider.root, this.plate.mesh, this.dashboard.mesh,
     );
-    this.pitching.position.set(0, WHEEL_RADIUS, WHEELBASE / 2);
+    this.pitching.position.set(0, wheelRadius, WHEELBASE / 2);
     this.pitching.add(bike);
     this.leaning.add(this.pitching);
 
@@ -168,7 +171,7 @@ export class BikeView {
 
     this.pitching.rotation.x = pose.wheelie;
     this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
-    holdGrips(this.riderPose, this.fork.rotation.y);
+    holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
     this.riderPose.standing = pose.standing;
     this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
@@ -177,7 +180,7 @@ export class BikeView {
     this.near.visible = isNear;
     this.far.visible = !isNear;
     if (isNear) {
-      const roll = (pose.speed * seconds) / WHEEL_RADIUS;
+      const roll = (pose.speed * seconds) / this.fit.wheelRadius;
       this.frontWheel.rotation.x += roll;
       this.rearWheel.rotation.x += roll;
       this.frontWheel.position.y =
