@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { expect, test } from "vitest";
 import { BIKES } from "../content/catalog";
-import { forkAngle, holdGrips, restingRider } from "./contacts";
+import { forkAngle, holdGrips, placeDashboard, restingRider } from "./contacts";
 
 const { fit } = BIKES.get("matic");
 
@@ -39,6 +39,21 @@ test("a grip moves exactly like a point fixed to the fork of the turned bike mod
   model.updateMatrixWorld(true);
   holdGrips(rider, fit, angle);
   expect(rider.rightHand.distanceTo(grip.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6);
+});
+
+test("a dashboard on the bars keeps its distance to the grips, and one on the body stays put", () => {
+  const panel = new THREE.Object3D();
+  const distanceToGripAt = (angle: number, turnsWithBars: boolean) => {
+    const bikeFit = { ...fit, dashboard: { ...fit.dashboard, turnsWithBars } };
+    const rider = restingRider(bikeFit);
+    holdGrips(rider, bikeFit, angle);
+    placeDashboard(panel, bikeFit, angle);
+    return panel.position.distanceTo(rider.rightHand);
+  };
+  expect(distanceToGripAt(0.3, true)).toBeCloseTo(distanceToGripAt(0, true));
+  distanceToGripAt(0.3, false);
+  expect(panel.position.toArray()).toEqual(fit.dashboard.position);
+  expect(panel.rotation.y).toBe(0);
 });
 
 test("holding the grips again does not add up", () => {

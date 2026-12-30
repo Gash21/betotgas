@@ -24,8 +24,18 @@ export function restingRider({ rightGrip, rightFootrest }: BikeFit): RiderPose {
   };
 }
 
+function turnWithFork(point: THREE.Vector3, angle: number): void {
+  point.sub(FORK_PIVOT).applyAxisAngle(UP, angle).add(FORK_PIVOT);
+}
+
 export function holdGrips(rider: RiderPose, { rightGrip }: BikeFit, angle: number): void {
-  const turnWithFork = (hand: THREE.Vector3) => hand.sub(FORK_PIVOT).applyAxisAngle(UP, angle).add(FORK_PIVOT);
-  turnWithFork(rider.leftHand.copy(onLeft(rightGrip)));
-  turnWithFork(rider.rightHand.copy(onRight(rightGrip)));
+  turnWithFork(rider.leftHand.copy(onLeft(rightGrip)), angle);
+  turnWithFork(rider.rightHand.copy(onRight(rightGrip)), angle);
+}
+
+export function placeDashboard(panel: THREE.Object3D, { dashboard }: BikeFit, angle: number): void {
+  const turn = dashboard.turnsWithBars ? angle : 0;
+  panel.position.set(...dashboard.position);
+  turnWithFork(panel.position, turn);
+  panel.rotation.set(dashboard.tilt, turn, 0, "YXZ");
 }
