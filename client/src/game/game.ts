@@ -55,6 +55,8 @@ export class Game {
   ride: RideState = startingState(MENU_START);
   rideSeconds = 0;
   input: RideInput = this.controls.read(0);
+  /** Metres per second at which the bike rides itself, or null while the rider has the controls. */
+  autopilotSpeed: number | null = null;
   bikeSpec: BikeSpec;
   bike: BikeView;
   /** Refreshed every frame before the frame listeners run. */
@@ -86,6 +88,11 @@ export class Game {
 
   get isPlaying(): boolean {
     return this.screen !== "menu";
+  }
+
+  /** Height of the land, the road or the cliff at this place, whichever is highest. Plants and buildings do not count. */
+  groundHeight(x: number, z: number): number {
+    return this.world.groundHeight(x, z);
   }
 
   onFrame(listener: FrameListener): void {
@@ -175,9 +182,10 @@ export class Game {
   private advance(seconds: number): void {
     const { tuning } = this.bikeSpec;
     const crashesBefore = this.ride.crashes;
+    const autopilotSpeed = this.isPlaying ? this.autopilotSpeed : MENU_SPEED;
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
-      if (!this.isPlaying) this.input = autopilotInput(this.ride, this.road, tuning, MENU_SPEED);
+      if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
       this.ride = step(this.ride, this.input, this.road, tuning);
       if (this.screen === "ride") this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
