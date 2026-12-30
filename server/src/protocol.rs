@@ -1,12 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 pub const ROOM_CODE_LENGTH: usize = 6;
-pub const RIDE_STATE_BYTES: usize = 16;
+pub const RIDE_STATE_BYTES: usize = 20;
 const ROOM_CODE_ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const RIDE_STATE_TYPE: u8 = 1;
 const SNAPSHOT_TYPE: u8 = 2;
 const MAX_NAME_CHARS: usize = 12;
+const MAX_ID_LENGTH: usize = 24;
+const MAX_MESSAGE_NAME_LENGTH: usize = 32;
 
 /// A ride state without its type byte, relayed exactly as the rider sent it.
 pub type RelayedState = [u8; RIDE_STATE_BYTES - 1];
@@ -15,9 +17,13 @@ pub type RelayedState = [u8; RIDE_STATE_BYTES - 1];
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ClientMessage {
     Join {
-        version: u32,
+        route: String,
+        #[serde(flatten)]
+        profile: Profile,
+    },
+    Message {
         name: String,
-        color: String,
+        data: serde_json::Value,
     },
 }
 
@@ -32,16 +38,28 @@ pub enum RejectReason {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RosterEntry {
     pub id: u8,
-    pub name: String,
-    pub color: String,
+    #[serde(flatten)]
+    pub profile: Profile,
 }
 
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMessage<'a> {
-    Welcome { id: u8 },
-    Roster { players: &'a [RosterEntry] },
-    Rejected { reason: RejectReason },
+    Welcome {
+        id: u8,
+        route: &'a str,
+    },
+    Roster {
+        players: &'a [RosterEntry],
+    },
+    Message {
+        from: u8,
+        name: &'a str,
+        data: &'a serde_json::Value,
+    },
+    Rejected {
+        reason: RejectReason,
+    },
 }
 
 impl ServerMessage<'_> {
@@ -50,31 +68,79 @@ impl ServerMessage<'_> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
     pub name: String,
     pub color: String,
+    pub bike: String,
+    pub outfit: String,
+    pub plate: String,
 }
 
-pub fn parse_join(text: &str) -> Result<Profile, RejectReason> {
-    let ClientMessage::Join {
-        version,
-        name,
-        color,
-    } = serde_json::from_str(text).map_err(|_| RejectReason::Invalid)?;
-    if version != PROTOCOL_VERSION {
+#[derive(Debug, PartialEq, Eq)]
+pub struct Join {
+    pub route: String,
+    pub profile: Profile,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct RoomMessage {
+    pub name: String,
+    pub data: serde_json::Value,
+}
+
+pub fn parse_join(text: &str) -> Result<Join, RejectReason> {
+    // An older client lacks the newer fields, so its version is read before anything else.
+    let message: serde_json::Value =
+        serde_json::from_str(text).map_err(|_| RejectReason::Invalid)?;
+    if message["type"] == "join" && message["version"] != PROTOCOL_VERSION {
         return Err(RejectReason::Version);
     }
-    let name = name.trim();
-    let name_is_valid =
-        (1..=MAX_NAME_CHARS).contains(&name.chars().count()) && !name.chars().any(char::is_control);
-    if !name_is_valid || !is_hex_color(&color) {
+    let Ok(ClientMessage::Join { route, mut profile }) = serde_json::from_value(message) else {
         return Err(RejectReason::Invalid);
+    };
+    profile.name = profile.name.trim().to_owned();
+    profile.plate = profile.plate.trim().to_owned();
+    profile.color.make_ascii_lowercase();
+    let is_valid = !profile.name.is_empty()
+        && is_short_text(&profile.name)
+        && is_short_text(&profile.plate)
+        && is_hex_color(&profile.color)
+        && [&route, &profile.bike, &profile.outfit]
+            .into_iter()
+            .all(|id| is_id(id));
+    if is_valid {
+        Ok(Join { route, profile })
+    } else {
+        Err(RejectReason::Invalid)
     }
-    Ok(Profile {
-        name: name.to_owned(),
-        color: color.to_ascii_lowercase(),
-    })
+}
+
+pub fn parse_room_message(text: &str) -> Option<RoomMessage> {
+    match serde_json::from_str(text) {
+        Ok(ClientMessage::Message { name, data }) if is_message_name(&name) => {
+            Some(RoomMessage { name, data })
+        }
+        _ => None,
+    }
+}
+
+fn is_short_text(text: &str) -> bool {
+    text.chars().count() <= MAX_NAME_CHARS && !text.chars().any(char::is_control)
+}
+
+fn is_id(text: &str) -> bool {
+    (1..=MAX_ID_LENGTH).contains(&text.len())
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
+}
+
+fn is_message_name(text: &str) -> bool {
+    (1..=MAX_MESSAGE_NAME_LENGTH).contains(&text.len())
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.'))
 }
 
 fn is_hex_color(color: &str) -> bool {
@@ -132,39 +198,59 @@ mod tests {
     #[test]
     fn rejects_ride_states_with_the_wrong_type_or_length() {
         let mut frame = fixture_bytes("rideState");
-        assert!(parse_ride_state(&frame[..15]).is_none());
+        assert!(parse_ride_state(&frame[..19]).is_none());
         assert!(parse_ride_state(&[]).is_none());
         frame[0] = 9;
         assert!(parse_ride_state(&frame).is_none());
     }
 
+    fn join_with(field: &str, value: serde_json::Value) -> Result<Join, RejectReason> {
+        let mut message = serde_json::json!({
+            "type": "join", "version": 2, "route": "bukit-kopi", "name": " Aris ",
+            "color": "#D8342B", "bike": "matic", "outfit": "touring", "plate": "D 1 KOPI",
+        });
+        message[field] = value;
+        parse_join(&message.to_string())
+    }
+
     #[test]
     fn join_is_trimmed_and_checked() {
-        let profile =
-            parse_join(r##"{"type":"join","version":1,"name":" Aris ","color":"#D8342B"}"##);
-        assert_eq!(
-            profile,
-            Ok(Profile {
-                name: "Aris".into(),
-                color: "#d8342b".into()
-            })
-        );
-        for (text, reason) in [
-            (
-                r##"{"type":"join","version":9,"name":"A","color":"#d8342b"}"##,
-                RejectReason::Version,
-            ),
-            (
-                r##"{"type":"join","version":1,"name":" ","color":"#d8342b"}"##,
-                RejectReason::Invalid,
-            ),
-            (
-                r##"{"type":"join","version":1,"name":"A","color":"red"}"##,
-                RejectReason::Invalid,
-            ),
-            ("not json", RejectReason::Invalid),
+        let join = join_with("version", 2.into()).unwrap();
+        assert_eq!(join.route, "bukit-kopi");
+        assert_eq!(join.profile.name, "Aris");
+        assert_eq!(join.profile.color, "#d8342b");
+        assert!(join_with("plate", "".into()).is_ok());
+        for (field, value) in [
+            ("name", " "),
+            ("name", "thirteen char"),
+            ("color", "red"),
+            ("bike", "../secret"),
+            ("outfit", ""),
+            ("route", "Bukit Kopi"),
+            ("plate", "D\n1"),
         ] {
-            assert_eq!(parse_join(text), Err(reason));
+            assert_eq!(join_with(field, value.into()), Err(RejectReason::Invalid));
+        }
+        assert_eq!(parse_join("not json"), Err(RejectReason::Invalid));
+    }
+
+    #[test]
+    fn an_older_client_is_told_to_update() {
+        let old = r##"{"type":"join","version":1,"name":"A","color":"#d8342b"}"##;
+        assert_eq!(parse_join(old), Err(RejectReason::Version));
+    }
+
+    #[test]
+    fn room_messages_need_a_plain_name() {
+        let message = parse_room_message(r#"{"type":"message","name":"photo.start","data":3}"#);
+        assert_eq!(message.unwrap().data, 3);
+        for text in [
+            r#"{"type":"message","name":"Photo Start","data":3}"#,
+            r#"{"type":"message","name":"","data":3}"#,
+            r#"{"type":"join"}"#,
+            "not json",
+        ] {
+            assert!(parse_room_message(text).is_none());
         }
     }
 

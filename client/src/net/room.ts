@@ -1,6 +1,7 @@
+import type { RiderProfile } from "../content/rider-profile";
 import { decodeSnapshot, encodeRideState, type NetworkRideState, type PlayerState } from "./codec";
 
-const PROTOCOL_VERSION = 1;
+const PROTOCOL_VERSION = 2;
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 6;
 const FIRST_RETRY_MS = 500;
@@ -9,19 +10,16 @@ const MAX_BUFFERED_BYTES = 512;
 
 export type RejectReason = "full" | "version" | "invalid";
 
-export interface Profile {
-  name: string;
-  color: string;
-}
-
-export interface RosterEntry extends Profile {
+export interface RosterEntry extends RiderProfile {
   id: number;
 }
 
 export interface RoomEvents {
   onRoster(players: RosterEntry[], ownId: number): void;
   onStates(states: PlayerState[], ownId: number): void;
-  onConnectionChange(isConnected: boolean): void;
+  onMessage(name: string, data: unknown, fromPlayer: number): void;
+  /** The route is the one the first rider in the room chose. */
+  onConnectionChange(isConnected: boolean, route?: string): void;
   onRejected(reason: RejectReason): void;
 }
 
@@ -44,7 +42,12 @@ export class Room {
   private sequence = 0;
   private hasLeft = false;
 
-  constructor(readonly code: string, private readonly profile: Profile, private readonly events: RoomEvents) {
+  constructor(
+    readonly code: string,
+    private readonly profile: RiderProfile,
+    private readonly route: string,
+    private readonly events: RoomEvents,
+  ) {
     this.connect();
   }
 
@@ -54,6 +57,11 @@ export class Room {
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) return;
     this.sequence = (this.sequence + 1) & 0xffff;
     socket.send(encodeRideState({ ...state, sequence: this.sequence }));
+  }
+
+  sendMessage(name: string, data: unknown): void {
+    if (this.ownId === null || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ type: "message", name, data }));
   }
 
   leave(): void {
@@ -68,7 +76,7 @@ export class Room {
     socket.binaryType = "arraybuffer";
     this.socket = socket;
     socket.onopen = () =>
-      socket.send(JSON.stringify({ type: "join", version: PROTOCOL_VERSION, ...this.profile }));
+      socket.send(JSON.stringify({ type: "join", version: PROTOCOL_VERSION, route: this.route, ...this.profile }));
     socket.onmessage = ({ data }) => {
       if (typeof data === "string") this.receiveControl(data);
       else this.receiveSnapshot(data);
@@ -87,9 +95,11 @@ export class Room {
     if (message.type === "welcome") {
       this.ownId = message.id;
       this.failedAttempts = 0;
-      this.events.onConnectionChange(true);
+      this.events.onConnectionChange(true, message.route);
     } else if (message.type === "roster" && this.ownId !== null) {
       this.events.onRoster(message.players, this.ownId);
+    } else if (message.type === "message") {
+      this.events.onMessage(message.name, message.data, message.from);
     } else if (message.type === "rejected") {
       this.leave();
       this.events.onRejected(message.reason);

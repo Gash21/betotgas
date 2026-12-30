@@ -1,24 +1,18 @@
+import type { RouteSpec } from "./route";
+
 export const LANE_CENTER = -1.6;
 export const TARMAC_HALF_WIDTH = 3.2;
 export const BARRIER_OFFSET = 4.6;
 export const FINISH_MARGIN = 25;
 
 const CURVE_BLEND = 14;
-const START_HEIGHT = 60;
 const SPEED_BUMP_HALF_LENGTH = 0.6;
 const SPEED_BUMP_HEIGHT = 0.06;
 const WET_GRIP = 0.68;
 const VERGE_GRIP = 0.6;
 
-/** [length, radius], where a positive radius bends right and 0 is straight. */
-const SEGMENTS: readonly (readonly [number, number])[] = [
-  [80, 0], [60, 90], [30, 0], [70, -70], [50, 0], [60, 55], [30, 0],
-  [65, -48], [40, 0], [90, 130], [60, 0], [70, -60], [25, 0], [60, 50],
-  [80, 0], [80, -110], [50, 0], [70, 75], [30, 0], [100, 0],
-];
-
-export const SPEED_BUMPS: readonly number[] = [335, 905];
-export const WET_ZONE = { start: 690, end: 830 } as const;
+export type Surface = "dry" | "wet" | "verge";
+const GRIP: Record<Surface, number> = { dry: 1, wet: WET_GRIP, verge: VERGE_GRIP };
 
 export interface RoadPoint {
   x: number;
@@ -33,10 +27,12 @@ export interface RoadPoint {
 }
 
 export interface Road {
+  route: RouteSpec;
   length: number;
   at(s: number): RoadPoint;
   toWorld(s: number, d: number): { x: number; y: number; z: number };
   bumpHeight(s: number): number;
+  surfaceAt(s: number, d: number): Surface;
   gripAt(s: number, d: number): number;
 }
 
@@ -55,11 +51,12 @@ function smoothCurvature(raw: Float64Array): Float64Array {
   return smoothed;
 }
 
-export function createRoad(): Road {
-  const length = SEGMENTS.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
+export function createRoad(route: RouteSpec): Road {
+  const { segments, slope, speedBumps, wetZone } = route;
+  const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
-  for (const [segmentLength, radius] of SEGMENTS) {
+  for (const [segmentLength, radius] of segments) {
     rawCurvature.fill(radius ? 1 / radius : 0, segmentStart, segmentStart + segmentLength);
     segmentStart += segmentLength;
   }
@@ -70,9 +67,9 @@ export function createRoad(): Road {
   const y = new Float64Array(length + 1);
   const z = new Float64Array(length + 1);
   const grade = new Float64Array(length + 1);
-  y[0] = START_HEIGHT;
+  y[0] = route.startHeight;
   for (let s = 0; s <= length; s++) {
-    grade[s] = -0.035 + 0.035 * Math.sin(s / 47) + 0.015 * Math.sin(s / 19);
+    grade[s] = slope.waves.reduce((sum, wave) => sum + wave.height * Math.sin(s / wave.length), slope.average);
     if (s === 0) continue;
     heading[s] = heading[s - 1]! + (curvature[s]! + curvature[s - 1]!) / 2;
     const middle = (heading[s]! + heading[s - 1]!) / 2;
@@ -96,7 +93,13 @@ export function createRoad(): Road {
     grade: interpolate(grade, s),
   });
 
+  const surfaceAt = (s: number, d: number): Surface => {
+    if (Math.abs(d) > TARMAC_HALF_WIDTH) return "verge";
+    return s > wetZone.start && s < wetZone.end ? "wet" : "dry";
+  };
+
   return {
+    route,
     length,
     at,
     toWorld(s, d) {
@@ -108,7 +111,7 @@ export function createRoad(): Road {
       };
     },
     bumpHeight(s) {
-      for (const center of SPEED_BUMPS) {
+      for (const center of speedBumps) {
         const distance = Math.abs(s - center);
         if (distance < SPEED_BUMP_HALF_LENGTH) {
           return (SPEED_BUMP_HEIGHT * (1 + Math.cos((Math.PI * distance) / SPEED_BUMP_HALF_LENGTH))) / 2;
@@ -116,9 +119,7 @@ export function createRoad(): Road {
       }
       return 0;
     },
-    gripAt(s, d) {
-      if (Math.abs(d) > TARMAC_HALF_WIDTH) return VERGE_GRIP;
-      return s > WET_ZONE.start && s < WET_ZONE.end ? WET_GRIP : 1;
-    },
+    surfaceAt,
+    gripAt: (s, d) => GRIP[surfaceAt(s, d)],
   };
 }

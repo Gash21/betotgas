@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
-import { createRoad, WET_ZONE } from "../road/road";
+import { BIKES, ROUTES } from "../../content/catalog";
+import { createRoad } from "../road/road";
 import { autopilotInput } from "./autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "./bike";
-import { MATIC } from "./tuning";
 
-const road = createRoad();
+const road = createRoad(ROUTES.get("bukit-kopi"));
+const matic = BIKES.get("matic").tuning;
 const flatRoad = {
   ...road,
   length: 100_000,
@@ -12,18 +13,18 @@ const flatRoad = {
   bumpHeight: () => 0,
   gripAt: () => 1,
 };
-const wetRoad = { ...flatRoad, gripAt: () => road.gripAt(WET_ZONE.start + 1, 0) };
+const wetRoad = { ...flatRoad, gripAt: () => road.gripAt(road.route.wetZone.start + 1, 0) };
 const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 const kmh = (value: number) => value / 3.6;
 
 function rideFor(seconds: number, state: RideState, input: Partial<RideInput>, on = flatRoad): RideState {
-  for (let time = 0; time < seconds; time += STEP_SECONDS) state = step(state, { ...coast, ...input }, on, MATIC);
+  for (let time = 0; time < seconds; time += STEP_SECONDS) state = step(state, { ...coast, ...input }, on, matic);
   return state;
 }
 
 function stoppingDistance(input: Partial<RideInput>, on = flatRoad): number {
   let state = { ...startingState(), speed: kmh(60) };
-  while (state.speed > 0.01) state = step(state, { ...coast, ...input }, on, MATIC);
+  while (state.speed > 0.01) state = step(state, { ...coast, ...input }, on, matic);
   expect(state.crashes).toBe(0);
   return state.s - 10;
 }
@@ -66,7 +67,7 @@ test("full front brake in a straight line slides in the wet without crashing", (
   let state = { ...startingState(), speed: kmh(50) };
   let peakSlide = 0;
   while (state.speed > 0.01) {
-    state = step(state, { ...coast, frontBrake: 1 }, wetRoad, MATIC);
+    state = step(state, { ...coast, frontBrake: 1 }, wetRoad, matic);
     peakSlide = Math.max(peakSlide, state.frontSlide);
   }
   expect(state.crashes).toBe(0);
@@ -85,7 +86,7 @@ test("tapping the throttle holds a wheelie, and holding it open flips the bike",
   let secondsUp = 0;
   for (let time = 0; time < 8; time += STEP_SECONDS) {
     const throttle = state.wheelie < 0.6 ? 1 : 0;
-    state = step(state, { ...coast, throttle, isLifting: true }, flatRoad, MATIC);
+    state = step(state, { ...coast, throttle, isLifting: true }, flatRoad, matic);
     if (state.wheelie > 0.2) secondsUp += STEP_SECONDS;
   }
   expect(state.crashes).toBe(0);
@@ -117,7 +118,7 @@ test("a careful rider finishes the real road without crashing", () => {
   let state = startingState();
   let seconds = 0;
   while (!state.finished && seconds < 240) {
-    state = step(state, autopilotInput(state, road, MATIC), road, MATIC);
+    state = step(state, autopilotInput(state, road, matic), road, matic);
     expect(Math.abs(state.d)).toBeLessThan(3.2);
     seconds += STEP_SECONDS;
   }
@@ -133,7 +134,7 @@ test("wild input never breaks the state", () => {
     state = step(state, {
       throttle: tick % 7 ? 1 : -4, frontBrake: tick % 113 ? 0 : 9, rearBrake: tick % 31 ? 0 : 5, steer: wave * 3,
       isLifting: tick % 900 < 300, isStanding: tick % 500 < 200,
-    }, road, MATIC);
+    }, road, matic);
     const isFinite = Object.values(state).every((value) => typeof value === "boolean" || Number.isFinite(value));
     if (!isFinite || state.speed < 0) throw new Error(`broken at tick ${tick}: ${JSON.stringify(state)}`);
     if (state.finished) state = startingState();

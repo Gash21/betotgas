@@ -13,11 +13,13 @@ use tokio::{sync::mpsc, time::timeout};
 
 use crate::{
     SharedRooms,
-    protocol::{RejectReason, ServerMessage, is_room_code, parse_join, parse_ride_state},
+    protocol::{
+        RejectReason, ServerMessage, is_room_code, parse_join, parse_ride_state, parse_room_message,
+    },
     rooms::OUTBOX_MESSAGES,
 };
 
-const MAX_FRAME_BYTES: usize = 256;
+const MAX_FRAME_BYTES: usize = 1024;
 const MAX_FRAMES_PER_SECOND: u32 = 30;
 const JOIN_TIMEOUT: Duration = Duration::from_secs(5);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -40,7 +42,7 @@ async fn serve_player(mut socket: WebSocket, code: String, rooms: SharedRooms) {
     let (outbox, mut pending) = mpsc::channel(OUTBOX_MESSAGES);
     let joined = match timeout(JOIN_TIMEOUT, socket.recv()).await {
         Ok(Some(Ok(Message::Text(text)))) => {
-            parse_join(&text).and_then(|profile| rooms.lock().join(&code, profile, outbox))
+            parse_join(&text).and_then(|join| rooms.lock().join(&code, join, outbox))
         }
         _ => Err(RejectReason::Invalid),
     };
@@ -64,12 +66,12 @@ async fn serve_player(mut socket: WebSocket, code: String, rooms: SharedRooms) {
     };
     tokio::select! {
         () = deliver => {}
-        () = receive_states(stream, &code, id, &rooms) => {}
+        () = receive_frames(stream, &code, id, &rooms) => {}
     }
     rooms.lock().leave(&code, id);
 }
 
-async fn receive_states(
+async fn receive_frames(
     mut stream: SplitStream<WebSocket>,
     code: &str,
     id: u8,
@@ -92,7 +94,11 @@ async fn receive_states(
                 None => return,
             },
             Message::Ping(_) | Message::Pong(_) => {}
-            Message::Text(_) | Message::Close(_) => return,
+            Message::Text(text) => match parse_room_message(&text) {
+                Some(message) => rooms.lock().relay_message(code, id, &message),
+                None => return,
+            },
+            Message::Close(_) => return,
         }
     }
 }

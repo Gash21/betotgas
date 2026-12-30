@@ -35,11 +35,6 @@ export class Sound {
     this.resume();
   }
 
-  toggleMuted(): boolean {
-    this.setMuted(!this.isMuted);
-    return this.isMuted;
-  }
-
   suspend(): void {
     void this.voices?.context.suspend();
   }
@@ -62,7 +57,7 @@ export class Sound {
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
-  private setMuted(isMuted: boolean): void {
+  setMuted(isMuted: boolean): void {
     this.isMuted = isMuted;
     if (this.voices) this.voices.master.gain.value = isMuted ? 0 : 0.8;
   }

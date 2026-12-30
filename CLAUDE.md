@@ -33,6 +33,8 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 - Read `game.ride`, `game.input` and `game.friends`. Listen with `game.events.on` and `game.onFrame`.
 - Add a camera with `game.cameraViews`, and a pause menu entry with `slots.settings`.
 - Set `isOffByDefault: true` while it is unfinished, and open the game with `?with=<name>` to try it.
+- Keep a choice on the phone with `defineSetting` from `game/settings.ts`.
+- Talk to the same feature on the other phones with `game.roomMessages`.
 - If a feature needs something `Game` does not offer, change `Game` in its own pull request first.
 
 ## Contracts
@@ -40,6 +42,8 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 - `Game` in `client/src/game/game.ts` is what features build on.
 - Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right.
 - Physics runs at a fixed 120 Hz.
+- `Telemetry` in `client/src/sim/ride/telemetry.ts` is what the bike is doing. Sound, effects and displays read it, and only physics changes it.
+- Bikes, routes and outfits are one file each in `client/src/content`, described by `client/src/content/catalog.ts` and `client/src/sim/road/route.ts`.
 - The wire format is `docs/PROTOCOL.md`. Client and server both test against `docs/protocol-fixtures.json`.
 - Model names, axes and triangle budgets are in the `sculta-model` skill.
 

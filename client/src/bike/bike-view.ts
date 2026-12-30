@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { OUTFITS } from "../content/catalog";
 import type { Models } from "../content/models";
+import type { RiderProfile } from "../content/rider-profile";
 import { RiderView } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
 import { TextPanel } from "./text-panel";
@@ -79,7 +81,8 @@ export class BikeView {
   private readonly tag: THREE.Sprite | null;
   private fallenShare = 0;
 
-  constructor(models: Models, color: string, plateText: string, isFriend: boolean) {
+  constructor(models: Models, look: RiderProfile, isFriend: boolean) {
+    const { color, name } = look;
     const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.24, metalness: 0.15 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
@@ -98,11 +101,12 @@ export class BikeView {
       return copy;
     };
 
-    this.near = personalize(models.bike);
-    this.far = personalize(models.bikeFar);
+    const bikeModels = models.bikes.get(look.bike) ?? [...models.bikes.values()][0]!;
+    this.near = personalize(bikeModels.near);
+    this.far = personalize(bikeModels.far);
     const part = (partName: string) => {
       const found = this.near.getObjectByName(partName);
-      if (!found) throw new Error(`matic.glb has no ${partName} group`);
+      if (!found) throw new Error(`The ${look.bike} model has no ${partName} group`);
       return found;
     };
     this.fork = part("fork");
@@ -117,11 +121,11 @@ export class BikeView {
       group.add(...parts);
       return group;
     };
-    this.rider = new RiderView(models, personalize);
+    this.rider = new RiderView(models, OUTFITS.get(look.outfit), personalize);
 
     this.plate.mesh.position.set(0, 0.62, 1.038);
     this.plate.mesh.rotation.x = 0.28;
-    this.plate.show(plateText || "BETOT");
+    this.plate.show(look.plate || name || "BETOT");
     this.dashboard.mesh.position.set(0, 1.127, -0.396);
     this.dashboard.mesh.rotation.x = -0.56;
     this.dashboard.show("0");
@@ -142,7 +146,7 @@ export class BikeView {
     this.root.rotation.order = "YXZ";
     this.root.add(this.leaning, shadow);
 
-    this.tag = isFriend ? nameTag(plateText) : null;
+    this.tag = isFriend ? nameTag(name) : null;
     if (this.tag) this.root.add(this.tag);
   }
 
@@ -195,6 +199,7 @@ export class BikeView {
   dispose(): void {
     this.plate.dispose();
     this.dashboard.dispose();
+    this.rider.dispose();
     this.root.removeFromParent();
     for (const material of this.ownMaterials) material.dispose();
     this.tag?.material.map?.dispose();

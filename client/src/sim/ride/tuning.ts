@@ -28,25 +28,3 @@ export interface BikeTuning {
   /** Share of the road's bend that is steered for the rider. */
   bendAssist: number;
 }
-
-export const MATIC: BikeTuning = {
-  maxDrive: 3.6,
-  power: 55,
-  airDrag: 0.0018,
-  rollingDrag: 0.15,
-  engineBrake: 0.6,
-  frontBrake: 6.5,
-  rearBrake: 3.5,
-  tyreGrip: 1.1,
-  maxLean: 0.72,
-  leanResponse: 7.5,
-  wheelbase: 1.32,
-  massHeightRatio: 0.45,
-  suspensionStiffness: 190,
-  suspensionDamping: 15,
-  suspensionTravel: 0.006,
-  wheelieRise: 0.6,
-  wheelieFall: 0.5,
-  wheelieLimit: 1.15,
-  bendAssist: 0.35,
-};

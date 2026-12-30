@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
 import { createPlants, type PlantKind } from "./foliage";
-import { PADS } from "./pads";
 import { bankHeight, type Terrain } from "./terrain";
 
 const CHUNK_LENGTH = 70;
@@ -48,12 +47,12 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         const side = index < cliff ? 1 : -1;
         const s = Math.min(start + random() * CHUNK_LENGTH, road.length);
         const distance = nearest + (farthest - nearest) * random() ** 1.5;
-        const isOnPad = PADS.some((pad) => pad.side === side && Math.abs(pad.s - s) < 5.5 && distance < 14);
+        const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < 5.5 && distance < 14);
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
         const { x, y, z } = road.toWorld(s, side * distance);
         if (distance > 16 && terrain.distanceToRoad(x, z) < nearest) continue;
-        const bank = distance < 24 ? y + bankHeight(PADS, s, side * distance) : -Infinity;
+        const bank = distance < 24 ? y + bankHeight(road.route.stops, s, side * distance) : -Infinity;
         placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)) - 0.06, z);
         placement.rotation.set((random() - 0.5) * 0.16, random() * Math.PI * 2, (random() - 0.5) * 0.16);
         placement.scale.setScalar(size[0] + (size[1] - size[0]) * random());

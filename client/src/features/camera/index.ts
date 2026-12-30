@@ -1,9 +1,12 @@
 import { Vector3 } from "three";
 import "./style.css";
 import type { Feature } from "../../game/feature";
+import { defineSetting } from "../../game/settings";
 import { build, icon, slots } from "../../game/shell";
 
 const HANDLEBAR = `<path d="M2 9.5h4l2.5 3h7l2.5-3h4M12 12.5V16"/><path d="M8.5 20a3.5 3.5 0 0 1 7 0"/><path d="M5 9.5L4 5M19 9.5L20 5"/>`;
+
+const camera = defineSetting("camera", ["behind", "cockpit"]);
 
 export default {
   mount(game) {
@@ -12,15 +15,12 @@ export default {
     );
     slots.tools.append(button);
     const eye = new Vector3();
-    let isCockpit = false;
-    const toggle = () => {
-      isCockpit = !isCockpit;
-      button.setAttribute("aria-pressed", String(isCockpit));
-    };
+    const toggle = () => camera.set(camera.value === "cockpit" ? "behind" : "cockpit");
+    camera.watch((value) => button.setAttribute("aria-pressed", String(value === "cockpit")));
     button.addEventListener("click", toggle);
     game.onKey("KeyC", toggle);
     game.cameraViews.push((pose) => {
-      if (!isCockpit || !game.isPlaying || pose.isFallen) return false;
+      if (camera.value !== "cockpit" || !game.isPlaying || pose.isFallen) return false;
       game.bike.showFromCockpit(true);
       game.rig.rideAlong(pose, game.bike.eyePosition(eye), game.road);
       return true;

@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { Models } from "../content/models";
-import { WET_ZONE, type Road } from "../sim/road/road";
-import { PADS } from "./pads";
+import type { Road } from "../sim/road/road";
 import { plantRoadside } from "./planting";
 import { createPowerLine } from "./power-line";
 import { createProps } from "./props";
@@ -25,14 +24,14 @@ export class World {
   constructor(private readonly road: Road, models: Models) {
     const terrain = createTerrain(road);
     this.root.add(
-      terrain.mesh, createRoadSurface(road, PADS), plantRoadside(road, terrain), createProps(road, models),
+      terrain.mesh, createRoadSurface(road), plantRoadside(road, terrain), createProps(road, models),
       createPowerLine(road), this.rain.lines, this.spray.points,
     );
   }
 
   update({ camera, rearWheel, s, speed }: WorldView, seconds: number): void {
-    const isWet = s > WET_ZONE.start && s < WET_ZONE.end;
+    const isWet = this.road.surfaceAt(s, 0) === "wet";
     this.spray.update(rearWheel, this.road.at(s).heading, speed, isWet, seconds);
-    this.rain.update(camera, s, seconds);
+    this.rain.update(camera, this.road.route.wetZone, s, seconds);
   }
 }

@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Models } from "../content/models";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
-import { PADS } from "./pads";
 
 const SIGN_OFFSET = 5.6;
 const SHARP_BEND = 0.011;
@@ -35,7 +34,7 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
   };
   place(models.gate, 28, 0, 0);
   place(models.gate, road.length - FINISH_MARGIN, 0, 0);
-  for (const { s, side } of PADS) place(models.warung, s, side * 8.4, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+  for (const { s, side } of road.route.stops) place(models.warung, s, side * 8.4, side < 0 ? Math.PI / 2 : -Math.PI / 2);
   for (let s = 60; s < road.length - 60; s++) {
     const isBend = (at: number) => Math.abs(road.at(at).curvature) >= SHARP_BEND;
     if (isBend(s) || !isBend(s + 1)) continue;

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { WET_ZONE } from "../sim/road/road";
+import type { RouteSpec } from "../sim/road/route";
 
 const RAIN_DROPS = 420;
 const RAIN_BOX = 16;
@@ -21,12 +21,12 @@ export class Rain {
     this.lines.frustumCulled = false;
   }
 
-  update(camera: THREE.Vector3, s: number, seconds: number): void {
+  update(camera: THREE.Vector3, wetZone: RouteSpec["wetZone"], s: number, seconds: number): void {
     const { lines } = this;
     const { smoothstep } = THREE.MathUtils;
     const wetness =
-      smoothstep(s, WET_ZONE.start - FADE_LENGTH, WET_ZONE.start) *
-      (1 - smoothstep(s, WET_ZONE.end, WET_ZONE.end + FADE_LENGTH));
+      smoothstep(s, wetZone.start - FADE_LENGTH, wetZone.start) *
+      (1 - smoothstep(s, wetZone.end, wetZone.end + FADE_LENGTH));
     lines.visible = wetness > 0.01;
     if (!lines.visible) return;
     lines.material.opacity = wetness * 0.45;
