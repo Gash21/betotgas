@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { BIKES } from "../content/catalog";
 import { Sound } from "./sound";
 
 class FakeNode {
@@ -12,10 +13,10 @@ class FakeNode {
 class FakeContext {
   static latest: FakeContext;
   state = "suspended";
-  sampleRate = 100;
+  sampleRate = 8000;
   destination = new FakeNode();
   resume = vi.fn(async () => void (this.state = "running"));
-  createBuffer = () => ({ getChannelData: () => new Float32Array(200) });
+  createBuffer = () => ({ getChannelData: () => new Float32Array(200), copyToChannel() {} });
   constructor() {
     FakeContext.latest = this;
   }
@@ -28,7 +29,7 @@ function startOnPhone(navigator: object): Sound {
   vi.stubGlobal("AudioContext", FakeContext);
   for (const node of ["GainNode", "OscillatorNode", "BiquadFilterNode", "AudioBufferSourceNode"]) vi.stubGlobal(node, FakeNode);
   const sound = new Sound();
-  sound.start();
+  sound.start(BIKES.get("matic").sound);
   return sound;
 }
 

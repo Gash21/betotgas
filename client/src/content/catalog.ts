@@ -1,6 +1,20 @@
 import type { BikeTuning } from "../sim/ride/tuning";
 import type { RouteSpec } from "../sim/road/route";
 
+/** What makes one engine sound unlike another. Every sound is made from these numbers, not from a recording. */
+export interface EngineSound {
+  cylinders: number;
+  idleRpm: number;
+  limiterRpm: number;
+  /** Tones the exhaust rings with at every firing. Phone speakers play nothing below about 250 hertz. */
+  exhaust: readonly { hertz: number; decaySeconds: number; gain: number }[];
+  /** 0 to 1 each. */
+  crackle: number;
+  intake: number;
+  valves: number;
+  beltWhine: number;
+}
+
 /** Ids are lowercase letters, digits and dashes, at most 24, because other phones receive them. */
 export interface BikeSpec {
   id: string;
@@ -9,6 +23,7 @@ export interface BikeSpec {
   near: string;
   far: string;
   tuning: BikeTuning;
+  sound: EngineSound;
 }
 
 export interface OutfitSpec {

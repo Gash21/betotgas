@@ -18,7 +18,7 @@ export default {
       mute.textContent = value === "off" ? "Suara: mati" : "Suara: nyala";
     });
 
-    game.events.on("start", () => sound.start());
+    game.events.on("start", () => sound.start(game.bikeSpec.sound));
     // iOS stops audio after a call or a lock, and only a finished tap may start it again.
     for (const tap of ["pointerup", "touchend", "click"]) document.addEventListener(tap, () => sound.resume());
     document.addEventListener("visibilitychange", () => (document.hidden ? sound.suspend() : sound.resume()));
@@ -29,9 +29,7 @@ export default {
         ({ flags, s }) => flags & RideFlag.horn && Math.abs(s - ride.s) < HORN_REACH,
       );
       sound.update({
-        speed: telemetry.speed,
-        throttle: telemetry.engineLoad,
-        slide: Math.max(telemetry.frontSlip, telemetry.rearSlip),
+        telemetry,
         isHonking: isPlaying && (controls.isHonking || friendIsHonking),
         isRiding: isPlaying && screen !== "pause",
       });
