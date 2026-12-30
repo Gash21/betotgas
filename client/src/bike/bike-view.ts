@@ -9,6 +9,7 @@ import type { Fall } from "../sim/ride/crash";
 import type { Rub } from "../sim/ride/rub";
 import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
+import { Clock } from "./clock";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { ControlParts, type Controls } from "./controls";
 import { Dashboard } from "./dashboard";
@@ -109,6 +110,7 @@ export class BikeView {
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
   private readonly dashboard: Dashboard;
   private readonly tank = new Tank();
+  private readonly clock = new Clock();
   readonly lights: Lights;
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
@@ -250,10 +252,10 @@ export class BikeView {
     this.dashboard.show({
       fuel: isOwn ? this.tank.level : undefined,
       isFuelLow: isOwn && this.tank.isLow,
-      time: isOwn ? new Date().toTimeString().slice(0, 5) : undefined,
+      time: isOwn ? this.clock.read() : undefined,
       hasStalled: pose.isFallen,
       isSliding: Math.max(pose.frontSlide ?? 0, pose.rearSlide ?? 0) > SLIDE_LAMP_FROM,
-      kilometresPerHour: Math.round(pose.speed * 3.6),
+      kilometresPerHour: Math.round(Math.abs(pose.speed) * 3.6),
       engineSpeed: pose.engineSpeed,
       gear: pose.gear === undefined ? undefined : pose.gear + 1,
       isLeftLit: this.lights.isLit.left,

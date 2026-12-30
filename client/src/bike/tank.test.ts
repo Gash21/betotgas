@@ -30,3 +30,11 @@ test("a new ride starts with a full tank, and getting up after a crash does not 
   tank.burn(0, 0, 0, 1);
   expect(tank.level).toBe(1);
 });
+
+test("pushing the bike backwards does not fill the tank", () => {
+  const tank = new Tank();
+  ride(tank, 5000, 1);
+  const { level } = tank;
+  tank.burn(4980, -1, 0, 5);
+  expect(tank.level).toBe(level);
+});

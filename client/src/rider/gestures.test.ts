@@ -71,3 +71,17 @@ test("a bike that is put somewhere else has the foot in place at once, and slow 
     }
   }
 });
+
+test("the planted foot keeps its place on the road while the rider pushes the bike back", () => {
+  const gestures = new Gestures();
+  wait(gestures, 1);
+  const frame = 1 / 60;
+  const steps = wait(gestures, 2, { speed: -1 }, frame);
+  const planted = steps.filter(({ strideLift }, index) => index > 0 && strideLift === 0 && steps[index - 1]!.strideLift === 0);
+  expect(planted.length).toBeGreaterThan(steps.length / 2);
+  for (const step of planted) expect(step.stride - steps[steps.indexOf(step) - 1]!.stride).toBeCloseTo(frame);
+  expect(steps.some(({ strideLift }) => strideLift > 0.05)).toBe(true);
+  expect(steps.every(({ wave }) => wave === 0)).toBe(true);
+  wait(gestures, 0.5);
+  expect(gestures.shown).toMatchObject({ stride: 0, strideLift: 0 });
+});

@@ -14,11 +14,11 @@ export class Tank {
     return this.level < LOW_FROM;
   }
 
-  /** `s` is the place on the road. Full throttle burns three times as much as a closed one. */
+  /** `s` is the place on the road. Full throttle burns three times as much as a closed one, and pushing the bike backwards burns nothing. */
   burn(s: number, speed: number, engineLoad: number, seconds: number): void {
     if (s < this.furthest - NEW_RIDE_METRES) this.fill();
     this.furthest = Math.max(this.furthest, s);
-    this.level = Math.max(this.level - (speed * seconds * (0.5 + engineLoad)) / FULL_TANK_METRES, 0);
+    this.level = Math.max(this.level - (Math.max(speed, 0) * seconds * (0.5 + engineLoad)) / FULL_TANK_METRES, 0);
   }
 
   private fill(): void {
