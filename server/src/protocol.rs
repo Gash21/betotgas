@@ -19,7 +19,7 @@ pub enum ClientMessage {
     Join {
         route: String,
         #[serde(flatten)]
-        profile: Profile,
+        profile: Box<Profile>,
     },
     Message {
         name: String,
@@ -82,6 +82,10 @@ pub struct Profile {
     pub helmet: String,
     #[serde(default)]
     pub build: String,
+    #[serde(default, rename = "helmetColor")]
+    pub helmet_color: String,
+    #[serde(default, rename = "visorColor")]
+    pub visor_color: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -118,9 +122,15 @@ pub fn parse_join(text: &str) -> Result<Join, RejectReason> {
             .all(|id| is_id(id))
         && [&profile.body, &profile.helmet, &profile.build]
             .into_iter()
-            .all(|id| id.is_empty() || is_id(id));
+            .all(|id| id.is_empty() || is_id(id))
+        && [&profile.helmet_color, &profile.visor_color]
+            .into_iter()
+            .all(|color| color.is_empty() || is_hex_color(color));
     if is_valid {
-        Ok(Join { route, profile })
+        Ok(Join {
+            route,
+            profile: *profile,
+        })
     } else {
         Err(RejectReason::Invalid)
     }
@@ -241,6 +251,8 @@ mod tests {
             ("body", "Male"),
             ("helmet", "../secret"),
             ("build", "very tall"),
+            ("helmetColor", "white"),
+            ("visorColor", "#12345"),
         ] {
             assert_eq!(join_with(field, value.into()), Err(RejectReason::Invalid));
         }
@@ -248,15 +260,17 @@ mod tests {
     }
 
     #[test]
-    fn body_helmet_and_build_are_relayed_and_can_be_missing() {
+    fn choices_of_the_rider_are_relayed_and_can_be_missing() {
         assert_eq!(join_with("plate", "".into()).unwrap().profile.helmet, "");
         let mut profile = join_with("helmet", "classic".into()).unwrap().profile;
         profile.build = "tall".into();
+        profile.visor_color = "#c9962e".into();
         let roster = ServerMessage::Roster {
             players: &[RosterEntry { id: 1, profile }],
         }
         .to_json();
         assert!(roster.contains(r#""body":"","helmet":"classic","build":"tall""#));
+        assert!(roster.contains(r##""helmetColor":"","visorColor":"#c9962e""##));
     }
 
     #[test]
