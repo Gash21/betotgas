@@ -57,8 +57,9 @@ export class EngineVoice {
       this.glide(gain.gain, 0);
       source.stop(this.context.currentTime + GLIDE_SECONDS * 8);
     }
-    this.pulling = pulling.map((loop) => this.playLoop(loop));
-    this.coasting = coasting.map((loop) => this.playLoop(loop));
+    const muffler = this.createMuffler();
+    this.pulling = pulling.map((loop) => this.playLoop(loop, muffler));
+    this.coasting = coasting.map((loop) => this.playLoop(loop, muffler));
   }
 
   update(telemetry: Telemetry, isRunning: boolean): void {
@@ -106,11 +107,20 @@ export class EngineVoice {
     return buffer;
   }
 
-  private playLoop({ rpm, buffer }: EngineLoop): Layer {
+  /** The way in to a chain of filters that gives the shared recording this bike's own tone. */
+  private createMuffler(): AudioNode {
+    return this.sound.tone.reduceRight<AudioNode>((next, { hertz, sharpness, decibels }) => {
+      const filter = new BiquadFilterNode(this.context, { type: "peaking", frequency: hertz, Q: sharpness, gain: decibels });
+      filter.connect(next);
+      return filter;
+    }, this.output);
+  }
+
+  private playLoop({ rpm, buffer }: EngineLoop, destination: AudioNode = this.output): Layer {
     const { context } = this;
     const source = new AudioBufferSourceNode(context, { buffer, loop: true });
     const gain = new GainNode(context, { gain: 0 });
-    source.connect(gain).connect(this.output);
+    source.connect(gain).connect(destination);
     source.start();
     return { rpm, source, gain };
   }

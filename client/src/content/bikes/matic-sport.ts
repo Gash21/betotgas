@@ -24,6 +24,13 @@ export default {
       { hertz: 540, decaySeconds: 0.009, gain: 0.7 },
       { hertz: 1120, decaySeconds: 0.005, gain: 0.4 },
     ],
+    tone: [
+      { hertz: 105, sharpness: 1, decibels: -4 },
+      { hertz: 185, sharpness: 1.4, decibels: 4 },
+      { hertz: 340, sharpness: 1, decibels: 2 },
+      { hertz: 720, sharpness: 1, decibels: -6 },
+      { hertz: 1900, sharpness: 1.2, decibels: 4 },
+    ],
     crackle: 0.5,
     intake: 0.2,
     valves: 0.14,
