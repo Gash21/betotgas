@@ -32,6 +32,9 @@ export interface BikePose {
   standing: number;
   isBraking: boolean;
   isFallen: boolean;
+  /** How hard the last bump hit each wheel, from 0 to 1. Only known for the rider's own bike. */
+  frontJolt?: number;
+  rearJolt?: number;
   /** Only known for the rider's own bike. */
   fall?: Fall | null;
   /** Radians a fallen bike has turned from the way it slides. */
@@ -212,9 +215,9 @@ export class BikeView {
       this.frontWheel.rotation.x += roll;
       this.rearWheel.rotation.x += roll;
       this.frontWheel.position.y =
-        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2, pose.d)- pose.frontHeight;
+        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2, pose.d) - pose.frontHeight;
       this.rearWheel.position.y =
-        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2, pose.d)- pose.rearHeight;
+        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2, pose.d) - pose.rearHeight;
     }
     this.brakeLight.emissiveIntensity = pose.isBraking ? 2.5 : 0.4;
   }

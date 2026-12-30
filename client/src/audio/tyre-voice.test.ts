@@ -4,7 +4,8 @@ import { squealSamples, tyreLevels } from "./tyre-voice";
 
 const cruising: Telemetry = {
   speed: 15, engineSpeed: 0.4, engineLoad: 0.3, engineBraking: 0, frontBrake: 0, rearBrake: 0,
-  frontSlip: 0, rearSlip: 0, gripUse: 0.4, pegScrape: 0, surface: "dry",
+  frontSlip: 0, rearSlip: 0, gripUse: 0.4, pegScrape: 0, frontJolt: 0, rearJolt: 0, barrierScrape: 0, isDown: false,
+  surface: "dry",
 };
 const levels = (change: Partial<Telemetry>) => tyreLevels({ ...cruising, ...change });
 
