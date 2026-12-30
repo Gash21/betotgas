@@ -45,7 +45,7 @@ function jacketPrint(): THREE.Mesh {
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#fff6dc";
   context.textAlign = "center";
-  context.font = "italic 900 74px 'Arial Narrow', 'Roboto Condensed', Impact, sans-serif";
+  context.font = "italic 800 78px 'Barlow Condensed', sans-serif";
   context.fillText("BETOT", 128, 60);
   context.fillText("GAS", 128, 122);
   const map = new THREE.CanvasTexture(canvas);
@@ -83,7 +83,7 @@ class TextPanel {
     context.fillStyle = this.ink;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.font = `900 ${height * 0.72}px 'Arial Narrow', 'Roboto Condensed', sans-serif`;
+    context.font = `italic 800 ${height * 0.8}px 'Barlow Condensed', sans-serif`;
     context.fillText(text, width / 2, height * 0.54, width * 0.9);
     this.mesh.material.map!.needsUpdate = true;
   }
@@ -103,7 +103,7 @@ function nameTag(name: string): THREE.Sprite {
   canvas.width = 256;
   canvas.height = 64;
   const context = canvas.getContext("2d")!;
-  context.font = "700 34px system-ui, sans-serif";
+  context.font = "italic 800 42px 'Barlow Condensed', sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineWidth = 7;

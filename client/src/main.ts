@@ -1,3 +1,7 @@
+import "@fontsource/barlow/latin-500.css";
+import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-800-italic.css";
 import { Vector3 } from "three";
 import { RideFlag, wheelieFlags, wheelieFromFlags, type PlayerState } from "./net/codec";
 import { FriendMotion } from "./net/friend-motion";
@@ -93,6 +97,7 @@ async function start(): Promise<void> {
   const models = await loadModels((share) => {
     element("loading-share").textContent = String(Math.round(share * 100));
   });
+  await document.fonts.load("italic 800 40px 'Barlow Condensed'").catch(() => []);
   const world = new World(road, models, stage.reflectionsOf(createSky()));
   const friends = new Map<number, Friend>();
   const profile = loadProfile();
@@ -265,7 +270,7 @@ async function start(): Promise<void> {
   element("resume").addEventListener("click", () => changeScreen("ride"));
   const toggleCamera = () => {
     isCockpit = !isCockpit;
-    element("camera").textContent = isCockpit ? "Belakang" : "Kokpit";
+    element("camera").setAttribute("aria-pressed", String(isCockpit));
   };
   const toggleStanding = () => {
     controls.isStanding = !controls.isStanding;

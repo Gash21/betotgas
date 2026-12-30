@@ -87,7 +87,7 @@ export class Controls {
 
   read(seconds: number): RideInput {
     const { input } = this;
-    input.throttle = this.lever(input.throttle, "throttle", 4, seconds);
+    input.throttle = this.lever(input.throttle, this.isLiftTouched() ? "lift" : "throttle", 4, seconds);
     input.frontBrake = this.lever(input.frontBrake, "frontBrake", LEVER_PRESS_PER_SECOND, seconds);
     input.rearBrake = this.lever(input.rearBrake, "rearBrake", LEVER_PRESS_PER_SECOND, seconds);
     if (this.steerPointer) {
@@ -108,6 +108,11 @@ export class Controls {
     return this.isHeld(control)
       ? approach(value, 1, pressPerSecond * seconds)
       : approach(value, 0, LEVER_RELEASE_PER_SECOND * seconds);
+  }
+
+  /** One thumb cannot reach both buttons, so the lift button opens the throttle too. */
+  private isLiftTouched(): boolean {
+    return [...this.heldPointers.values()].includes("lift");
   }
 
   private isHeld(control: HeldControl): boolean {
