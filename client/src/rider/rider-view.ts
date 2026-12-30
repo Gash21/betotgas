@@ -4,12 +4,15 @@ import type { Models } from "../content/models";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
 import { Joints, LIMBS } from "./joints";
+import { shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
-const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
-const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
+/** Measured from the neck of the seated body, so shorter riders see the road from lower down. */
+const SEATED_EYE = new THREE.Vector3(0, -0.015, 0.075);
+const STANDING_EYE = new THREE.Vector3(0, 0.205, -0.155);
+const PRINT_PLACE = new THREE.Vector3(0, 0.385, 0.093);
 /** Less than the whole way, so the dashboard stays in view in a bend. */
 const EYE_FOLLOWS_HEAD = 0.5;
 
@@ -51,6 +54,7 @@ let sharedPrint: THREE.Mesh | undefined;
 export class RiderView {
   readonly root = new THREE.Group();
   private readonly eye = new THREE.Object3D();
+  private readonly neck: THREE.Vector3;
   private readonly joints: Joints;
   private readonly torso = new THREE.Group();
   private readonly head = new THREE.Group();
@@ -61,6 +65,7 @@ export class RiderView {
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
     const { rest } = plan;
+    this.neck = rest.head;
     this.joints = new Joints(rest);
     const materials = this.materialsFor(plan, outfit, personalize);
     const addLayers = (parent: THREE.Object3D, layers: readonly Layer[]) => {
@@ -75,7 +80,7 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.set(0, 0.385, 0.084);
+    shapeTorsoPoint(print.position.copy(PRINT_PLACE), outfit.body);
     print.rotation.x = -0.26;
     this.torso.add(print);
 
@@ -103,7 +108,7 @@ export class RiderView {
       bone.position.copy(position[name]);
       bone.quaternion.copy(turn[name]);
     });
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
     this.eye.position.x = position.head.x * EYE_FOLLOWS_HEAD;
   }
 

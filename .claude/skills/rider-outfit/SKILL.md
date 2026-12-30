@@ -97,7 +97,15 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 
 ## Bodies
 
-Pieces are drawn on a broad body, 56 cm across the shoulders of the jacket. `client/src/rider/proportions.ts` slims them to typical Indonesian builds, about 46 cm for `male` and 42 cm for `female`. The rider is about 1.65 m tall without the helmet. Limb lengths are the same for both. Every piece fits both, so never draw a piece twice, and change the build there instead of in a model.
+Pieces are drawn on a broad body, 56 cm across the shoulders of the jacket. `client/src/rider/proportions.ts` fits them to typical Indonesian builds, about 1.65 m tall for `male` and 1.54 m for `female`. It scales the back, head, limb lengths and girth. If a rider looks too big, compare these with a tape measure before touching the bike, because the bikes are drawn at their real size:
+
+| Seated, `male` | Size |
+|---|---|
+| Seat to the top of the helmet | about 87 cm |
+| Helmet, wide and long | 26 and 33 cm |
+| Around the sleeve of the upper arm | about 37 cm |
+
+Elbows that stick out make any build look like a bodybuilder. `SEATED_ELBOW` in `joints.ts` sets them. Every piece fits both, so never draw a piece twice, and change the build there instead of in a model.
 
 ## Brands
 
