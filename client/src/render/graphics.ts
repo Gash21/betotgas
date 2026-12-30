@@ -10,16 +10,19 @@ export interface Quality {
   shadowReach: number;
   /** Metres. */
   drawDistance: number;
+  /** Frames from one drawing of the mirrors to the next, or 0 for a still picture. */
+  mirrorInterval: number;
 }
 
 /** From the best picture to the fastest. Each step gives up one thing. */
 export const QUALITY_STEPS: readonly Quality[] = [
-  { pixelRatio: 2, shadowSize: 2048, shadowReach: 16, drawDistance: 340 },
-  { pixelRatio: 1.6, shadowSize: 2048, shadowReach: 16, drawDistance: 340 },
-  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340 },
-  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230 },
-  { pixelRatio: 1.25, shadowSize: 1024, shadowReach: 7, drawDistance: 230 },
-  { pixelRatio: 1.25, shadowSize: 0, shadowReach: 0, drawDistance: 230 },
+  { pixelRatio: 2, shadowSize: 2048, shadowReach: 16, drawDistance: 340, mirrorInterval: 2 },
+  { pixelRatio: 1.6, shadowSize: 2048, shadowReach: 16, drawDistance: 340, mirrorInterval: 2 },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340, mirrorInterval: 2 },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 2 },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0 },
+  { pixelRatio: 1.25, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0 },
+  { pixelRatio: 1.25, shadowSize: 0, shadowReach: 0, drawDistance: 230, mirrorInterval: 0 },
 ];
 const FASTEST = QUALITY_STEPS.length - 1;
 const AUTO_START = 2;
