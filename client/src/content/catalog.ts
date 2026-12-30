@@ -17,6 +17,13 @@ export interface EngineSound {
   beltWhine: number;
 }
 
+export interface HornSound {
+  /** Notes that sound together. One is a small scooter horn, two that nearly agree sound larger. */
+  hertz: readonly number[];
+  /** Tones above this many hertz are dulled. */
+  brightness: number;
+}
+
 type Point = readonly [x: number, y: number, z: number];
 
 /** Where the rider and the panels meet the model, in metres. Forward is -Z and the left side mirrors the right. */
@@ -39,6 +46,7 @@ export interface BikeSpec {
   fit: BikeFit;
   tuning: BikeTuning;
   sound: EngineSound;
+  horn: HornSound;
 }
 
 export interface OutfitSpec {

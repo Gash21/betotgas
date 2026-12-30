@@ -1,4 +1,5 @@
 import type { EngineSound } from "../content/catalog";
+import { oncePerContext } from "./once-per-context";
 import singleCylinderUrl from "./recordings/single-cylinder.mp3?url";
 
 /** Where one loop sits in the file. Times are whole hundredths, so they fall on whole samples at 44100 and 48000. */
@@ -45,7 +46,10 @@ export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, 
 
 /** Nothing when there is no recording of this kind of engine. */
 export async function loadRecording(context: BaseAudioContext, sound: EngineSound): Promise<EngineLoops | null> {
-  if (sound.cylinders !== 1) return null;
+  return sound.cylinders === 1 ? loadSingleCylinder(context) : null;
+}
+
+const loadSingleCylinder = oncePerContext(async (context): Promise<EngineLoops> => {
   const response = await fetch(SINGLE_CYLINDER.url);
   if (!response.ok) throw new Error(`Engine recording answered ${response.status}`);
   const recording = await context.decodeAudioData(await response.arrayBuffer());
@@ -57,4 +61,4 @@ export async function loadRecording(context: BaseAudioContext, sound: EngineSoun
     return { rpm: span.rpm, buffer };
   };
   return { pulling: SINGLE_CYLINDER.pulling.map(cut), coasting: SINGLE_CYLINDER.coasting.map(cut) };
-}
+});

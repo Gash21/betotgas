@@ -1,4 +1,5 @@
 import { cutLoop } from "./engine-recording";
+import { oncePerContext } from "./once-per-context";
 import crashUrl from "./recordings/crash.mp3?url";
 
 const IMPACTS = [0, 1.2, 2.4].map((start) => ({ start, seconds: 1.1 }));
@@ -11,7 +12,7 @@ export interface CrashRecording {
   slide: AudioBuffer;
 }
 
-export async function loadCrashRecording(context: BaseAudioContext): Promise<CrashRecording> {
+export const loadCrashRecording = oncePerContext(async (context): Promise<CrashRecording> => {
   const response = await fetch(crashUrl);
   if (!response.ok) throw new Error(`Crash recording answered ${response.status}`);
   const recording = await context.decodeAudioData(await response.arrayBuffer());
@@ -22,4 +23,4 @@ export async function loadCrashRecording(context: BaseAudioContext): Promise<Cra
     return buffer;
   };
   return { impacts: IMPACTS.map(cut), slide: cut(SLIDE) };
-}
+});
