@@ -12,6 +12,8 @@ export interface RiderProfile {
   body: string;
   helmet: string;
   build: string;
+  /** `plain` for one colour. Anything else keeps the stripes. */
+  helmetStyle: string;
   /** #rrggbb. Empty keeps the colour of the helmet's model. */
   helmetColor: string;
   visorColor: string;

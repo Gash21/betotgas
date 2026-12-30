@@ -21,6 +21,7 @@ export function profileFrom(saved: Partial<Record<keyof RiderProfile, unknown>>)
     body: idOrEmpty(saved.body),
     helmet: idOrEmpty(saved.helmet),
     build: idOrEmpty(saved.build),
+    helmetStyle: idOrEmpty(saved.helmetStyle),
     helmetColor: colorOrEmpty(saved.helmetColor),
     visorColor: colorOrEmpty(saved.visorColor),
   };
