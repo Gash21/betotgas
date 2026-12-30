@@ -1,4 +1,4 @@
-import type { Bank, RouteSpec } from "./route";
+import type { Bank, RouteSpec, Stretch } from "./route";
 
 export const LANE_CENTER = -1.6;
 export const TARMAC_HALF_WIDTH = 3.2;
@@ -8,6 +8,8 @@ export const FINISH_MARGIN = 25;
 const CURVE_BLEND = 14;
 const SLOPE_BLEND = 30;
 const BANK_BLEND = 20;
+const TEA_BLEND = 12;
+const MIST_BLEND = 300;
 const SPEED_BUMP_HALF_LENGTH = 0.6;
 const SPEED_BUMP_HEIGHT = 0.06;
 const WET_GRIP = 0.68;
@@ -37,6 +39,10 @@ export interface Road {
   bumpHeight(s: number, d: number): number;
   /** 1 where a cliff rises on that side, 0 where a valley falls away. A side of 1 is right. */
   cliffShareAt(s: number, side: number): number;
+  /** From 0 to 1. */
+  teaShareAt(s: number): number;
+  /** From 0 in clear air to 1. */
+  mistAt(s: number): number;
   surfaceAt(s: number, d: number): Surface;
   gripAt(s: number, d: number): number;
 }
@@ -69,11 +75,21 @@ function gradesOf(slope: RouteSpec["slope"], length: number): Float64Array {
   return smooth(steps, SLOPE_BLEND);
 }
 
+/** Rises from 0 at the ends of a stretch to 1 once `blend` metres inside it. */
+function shareInside(stretches: readonly Stretch[], s: number, blend: number): number {
+  let share = 0;
+  for (const { start, end } of stretches) {
+    const inside = Math.min(Math.max(Math.min(s - start, end - s) / blend, 0), 1);
+    share = Math.max(share, inside * inside * (3 - 2 * inside));
+  }
+  return share;
+}
+
 const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
 const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
 
 export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, potholes = [], wetZone, banks = DEFAULT_BANKS } = route;
+  const { segments, slope, speedBumps, potholes = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -151,6 +167,8 @@ export function createRoad(route: RouteSpec): Road {
       }
       return share;
     },
+    teaShareAt: (s) => shareInside(tea, s, TEA_BLEND),
+    mistAt: (s) => shareInside(mist, s, MIST_BLEND),
     surfaceAt,
     gripAt: (s, d) => GRIP[surfaceAt(s, d)],
   };

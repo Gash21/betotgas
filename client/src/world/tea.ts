@@ -1,0 +1,139 @@
+import * as THREE from "three";
+import { FINISH_MARGIN, type Road } from "../sim/road/road";
+import { bankHeight, type Terrain } from "./terrain";
+
+const CHUNK_LENGTH = 70;
+const HEDGE_LENGTH = 2.3;
+const LEAF_TILE = 1.6;
+const ROW_SPACING = 1.5;
+const NEAREST_ROW = 6.9;
+/** Beyond this the painted hills take over. */
+const FARTHEST_ROW = 30;
+const PATH_SPACING = 34;
+const PATH_WIDTH = 1.6;
+const PAD_CLEARANCE = 7;
+const BANK_REACH = 24;
+
+const LEAF_GREENS = [0x6f9142, 0x7c9b4b, 0x65853d, 0x86a354].map((hex) => new THREE.Color(hex));
+
+function seededRandom(seed: number): () => number {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+/** Young leaves on top of older dark ones. */
+function hedgeTexture(random: () => number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#4a4a44";
+  context.fillRect(0, 0, 256, 256);
+  for (let leaf = 0; leaf < 2400; leaf++) {
+    const shade = 80 + (leaf / 2400) * 130 + random() * 45;
+    context.fillStyle = `rgb(${shade} ${shade} ${shade * 0.82})`;
+    context.beginPath();
+    context.ellipse(random() * 256, random() * 256, 4 + random() * 5, 1.8 + random() * 1.6, random() * Math.PI, 0, Math.PI * 2);
+    context.fill();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+/** One clipped bush. It runs along x and reaches below the ground, so it also fits a steep slope. */
+function hedgeGeometry(): THREE.BufferGeometry {
+  const outline = [[-0.6, -0.7], [-0.62, 0.3], [-0.34, 0.6], [0.34, 0.6], [0.62, 0.3], [0.6, -0.7]] as const;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const add = (x: number, y: number, z: number, u: number, v: number) => {
+    const light = y < 0 ? 0.3 : y < 0.5 ? 0.72 : 1.1;
+    positions.push(x, y, z);
+    uvs.push(u / LEAF_TILE, v / LEAF_TILE);
+    colors.push(light, light, light);
+  };
+  for (const x of [-HEDGE_LENGTH / 2, HEDGE_LENGTH / 2]) {
+    let around = 0;
+    outline.forEach(([z, y], index) => {
+      const previous = outline[index - 1];
+      if (previous) around += Math.hypot(z - previous[0], y - previous[1]);
+      add(x, y, z, x, around);
+    });
+  }
+  for (let corner = 0; corner + 1 < outline.length; corner++) {
+    const across = corner + outline.length;
+    indices.push(corner, corner + 1, across, corner + 1, across + 1, across);
+  }
+  for (const end of [-1, 1]) {
+    const first = positions.length / 3;
+    for (const [z, y] of outline) add((end * HEDGE_LENGTH) / 2 + (y < 0 ? end * 0.16 : 0), y, z, z, y);
+    for (let index = 1; index + 1 < outline.length; index++) {
+      indices.push(first, ...(end > 0 ? [first + index, first + index + 1] : [first + index + 1, first + index]));
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Rows of tea that follow the road over the slopes, with footpaths for the pickers. */
+export function plantTea(road: Road, terrain: Terrain): THREE.Group {
+  const tea = new THREE.Group();
+  if (!road.route.tea?.length) return tea;
+  const random = seededRandom(19);
+  const geometry = hedgeGeometry();
+  const material = new THREE.MeshLambertMaterial({ map: hedgeTexture(random), vertexColors: true });
+  const { stops } = road.route;
+  const placement = new THREE.Object3D();
+  const color = new THREE.Color();
+
+  const plantRow = (start: number, side: number, distance: number, chunk: { matrix: THREE.Matrix4; color: THREE.Color }[]) => {
+    for (let s = start; s < Math.min(start + CHUNK_LENGTH, road.length); ) {
+      const { curvature, heading } = road.at(s);
+      const stretch = 1 - side * distance * curvature;
+      const step = HEDGE_LENGTH / Math.max(stretch, 0.25);
+      const at = s + step / 2;
+      s += step;
+      if (stretch < 0.25 || random() > road.teaShareAt(at)) continue;
+      const toPath = Math.abs((((at + distance * 0.4) % PATH_SPACING) + PATH_SPACING) % PATH_SPACING - PATH_SPACING / 2);
+      if (toPath < PATH_WIDTH / 2 + HEDGE_LENGTH / 2) continue;
+      if (Math.min(Math.abs(at - 28), Math.abs(at - road.length + FINISH_MARGIN)) < 2 && distance < 8) continue;
+      if (distance < 15 && stops.some((stop) => stop.side === side && Math.abs(stop.s - at) < PAD_CLEARANCE)) continue;
+      const { x, y, z } = road.toWorld(at, side * distance);
+      if (distance > 14 && terrain.distanceToRoad(x, z) < distance - 2) continue;
+      const bank = distance < BANK_REACH
+        ? y + bankHeight(stops, at, side * distance, road.cliffShareAt(at, side))
+        : -Infinity;
+      placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)), z);
+      placement.rotation.set(0, Math.PI / 2 - heading + (random() - 0.5) * 0.08, 0);
+      placement.scale.set(1.04, 0.85 + random() * 0.3, 0.95 + random() * 0.2);
+      placement.updateMatrix();
+      color.copy(LEAF_GREENS[Math.floor(random() * LEAF_GREENS.length)]!).multiplyScalar(1.5 + random() * 0.3);
+      chunk.push({ matrix: placement.matrix.clone(), color: color.clone() });
+    }
+  };
+
+  for (let start = 0; start < road.length; start += CHUNK_LENGTH) {
+    for (const side of [-1, 1]) {
+      const hedges: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
+      for (let distance = NEAREST_ROW; distance < FARTHEST_ROW; distance += ROW_SPACING) plantRow(start, side, distance, hedges);
+      if (hedges.length === 0) continue;
+      const mesh = new THREE.InstancedMesh(geometry, material, hedges.length);
+      hedges.forEach(({ matrix, color }, index) => {
+        mesh.setMatrixAt(index, matrix);
+        mesh.setColorAt(index, color);
+      });
+      tea.add(mesh);
+    }
+  }
+  return tea;
+}

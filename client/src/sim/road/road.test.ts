@@ -72,6 +72,14 @@ test.each(ROUTES.all)("$id has a way past every pothole, and none on a speed bum
   }
 });
 
+test("tea and mist grow from the ends of their stretch", () => {
+  expect([road.teaShareAt(500), road.mistAt(500)]).toEqual([0, 0]);
+  const { teaShareAt, mistAt } = createRoad({ ...road.route, tea: [{ start: 100, end: 400 }], mist: [{ start: 100, end: 900 }] });
+  expect([teaShareAt(99), teaShareAt(250), teaShareAt(401)]).toEqual([0, 1, 0]);
+  expect([mistAt(99), mistAt(500), mistAt(901)]).toEqual([0, 1, 0]);
+  expect(mistAt(250)).toBeCloseTo(0.5);
+});
+
 test("bumps, rain and the verge change the surface", () => {
   expect(road.bumpHeight(road.route.speedBumps[0]!, 0)).toBeCloseTo(0.06);
   expect(road.bumpHeight(100, 0)).toBe(0);

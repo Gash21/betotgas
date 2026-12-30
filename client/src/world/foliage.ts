@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export type PlantKind = "grass" | "fern" | "bush" | "tree" | "banana" | "palm";
+export type PlantKind = "grass" | "fern" | "bush" | "tree" | "banana" | "palm" | "pine";
 
 export interface Plant {
   geometry: THREE.BufferGeometry;
@@ -128,6 +128,29 @@ const drawPalmFrond: Draw = (context, size) => {
   context.fillRect(middle - 3, 0, 6, size);
 };
 
+/** Tufts of long needles along drooping twigs. */
+const drawNeedles: Draw = (context, size) => {
+  context.fillStyle = "#b9b2a6";
+  context.fillRect(size * 0.43, size * 0.88, size * 0.14, size * 0.12);
+  context.lineCap = "round";
+  for (let tuft = 0; tuft < 26; tuft++) {
+    const turn = Math.random() * Math.PI * 2;
+    const radius = Math.sqrt(Math.random()) * size * 0.34;
+    const x = size / 2 + Math.cos(turn) * radius;
+    const y = size / 2 + Math.sin(turn) * radius * 0.8;
+    for (let needle = 0; needle < 34; needle++) {
+      const angle = Math.random() * Math.PI * 2;
+      const length = between(0.09, 0.17) * size;
+      context.strokeStyle = `hsl(${between(88, 118)} 30% ${between(17, 25) + (tuft / 26) * 15}%)`;
+      context.lineWidth = between(2, 4);
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length + length * 0.25);
+      context.stroke();
+    }
+  }
+};
+
 function lightFromAbove(geometry: THREE.BufferGeometry, centerY: number): THREE.BufferGeometry {
   const position = geometry.getAttribute("position");
   const normals = new Float32Array(position.count * 3);
@@ -236,6 +259,20 @@ export function createPlants(): Record<PlantKind, Plant> {
     palm: plant(
       drawPalmFrond,
       lightFromAbove(mergeGeometries([trunk(0.2, 7, 0xa59a84, 0.5), ...fronds(13, 3.1, 1.3, 1.3, 0.85, 6.9)]), 5.6),
+    ),
+    pine: plant(
+      drawNeedles,
+      lightFromAbove(
+        mergeGeometries([
+          trunk(0.17, 11, 0x9a7f68, 0.05),
+          ...leafBall(7, 1.5, 2.2, 5.2, 0.5),
+          ...leafBall(7, 1.2, 2.1, 6.9, 0.6),
+          ...leafBall(6, 0.9, 1.9, 8.4, 0.7),
+          ...leafBall(4, 0.5, 1.7, 9.8, 0.9),
+          ...leafBall(2, 0.1, 1.3, 11, 1),
+        ]),
+        6.5,
+      ),
     ),
   };
 }
