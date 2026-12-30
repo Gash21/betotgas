@@ -202,11 +202,11 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const frontSpring = springStep(
     state.frontHeight, state.frontHeightRate,
-    road.bumpHeight(s + tuning.wheelbase / 2) - loadShift * tuning.suspensionTravel, tuning,
+    road.bumpHeight(s + tuning.wheelbase / 2, d)- loadShift * tuning.suspensionTravel, tuning,
   );
   const rearSpring = springStep(
     state.rearHeight, state.rearHeightRate,
-    road.bumpHeight(s - tuning.wheelbase / 2) + loadShift * tuning.suspensionTravel, tuning,
+    road.bumpHeight(s - tuning.wheelbase / 2, d)+ loadShift * tuning.suspensionTravel, tuning,
   );
 
   const landingRate = frontIsUp && wheelie === 0 ? state.wheelieRate * 0.4 : 0;
