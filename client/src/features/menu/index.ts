@@ -1,4 +1,5 @@
 import "./style.css";
+import { chooseRoute } from "../../game/chosen-route";
 import type { Feature } from "../../game/feature";
 import { saveProfile } from "../../game/profile";
 import { build, find, icon, slots } from "../../game/shell";
@@ -28,7 +29,14 @@ export default {
     const name = find<HTMLInputElement>(form, "#rider-name");
     const code = find<HTMLInputElement>(form, "#room-code");
     const message = find(form, "#menu-message");
-    find(form, "#ride-room").before(createGarage(game));
+    const openRoute = (id: string) => {
+      // The page loads again, so what is typed has to be kept first.
+      saveProfile({ ...game.profile, name: name.value.trim() });
+      const roomCode = normalizeRoomCode(code.value);
+      if (roomCode) history.replaceState(null, "", `#${roomCode}`);
+      chooseRoute(id);
+    };
+    find(form, "#ride-room").before(createGarage(game, openRoute));
     name.value = game.profile.name;
     code.value = normalizeRoomCode(location.hash) ?? "";
 
