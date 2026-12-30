@@ -31,49 +31,55 @@
 #controls > #stand { --size: 64px; left: calc(var(--left) + 88px); }
 
 #steer-pad { position: absolute; left: 0; bottom: 0; width: 48%; height: 62%; touch-action: none; }
-#steer-pad span {
+#steer-pad span, #steer-pad.held::before {
   position: absolute;
+  width: 192px;
+  height: 60px;
+  border: 1.5px solid var(--rim);
+  border-radius: 30px;
+  background: var(--glass);
+}
+#steer-pad span {
   left: var(--left);
   bottom: calc(var(--bottom) + 92px);
-  padding: 0 30px;
-  white-space: nowrap;
-  font: 600 1rem/34px var(--display);
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
+  text-align: center;
+  font: 600 1rem/57px var(--display);
 }
 #steer-pad span::before, #steer-pad span::after {
   content: "";
   position: absolute;
-  top: 12px;
-  width: 9px;
-  height: 9px;
+  top: 21px;
+  left: 24px;
+  width: 14px;
+  height: 14px;
   border: solid var(--marking);
-  border-width: 2.5px 0 0 2.5px;
-  left: 6px;
+  border-width: 3.5px 0 0 3.5px;
   transform: rotate(-45deg);
 }
-#steer-pad span::after { left: auto; right: 6px; transform: rotate(135deg); }
+#steer-pad span::after { left: auto; right: 24px; transform: rotate(135deg); }
 #steer-pad.held span { visibility: hidden; }
-#steer-pad.held::before, #steer-pad.held::after { content: ""; position: absolute; border-radius: 30px; }
-#steer-pad.held::before {
-  top: calc(50% - 26px);
-  left: calc(var(--origin) - 96px);
-  width: 192px;
-  height: 52px;
-  border: 1.5px solid var(--rim);
-  background: var(--glass);
-}
+#steer-pad.held::before { content: ""; top: calc(var(--height) - 30px); left: calc(var(--origin) - 96px); }
 #steer-pad.held::after {
-  top: calc(50% - 20px);
-  left: calc(var(--origin) + var(--steer) - 20px);
-  width: 40px;
-  height: 40px;
+  content: "";
+  position: absolute;
+  top: calc(var(--height) - 24px);
+  left: calc(var(--origin) + var(--steer) * 68px - 24px);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   background: var(--marking);
 }
-
 
 @media (max-width: 480px) {
   #controls > #stand { left: calc(var(--left) + 6px); margin-bottom: 88px; }
   #steer-pad span { bottom: calc(var(--bottom) + 166px); }
+}
+/* A short screen, such as a phone on its side with the browser's bar: everything stands in one row. */
+@media (max-height: 460px) and (min-width: 560px) {
+  #steer-pad { height: 100%; }
+  #steer-pad span { bottom: calc(var(--bottom) + 8px); }
+  #controls > #rear-brake { left: calc(var(--left) + 204px); }
+  #controls > #stand { left: calc(var(--left) + 290px); }
 }
 @media (hover: hover) and (pointer: fine) {
   #steer-pad span { display: none; }
