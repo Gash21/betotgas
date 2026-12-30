@@ -4,7 +4,7 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
-import { forkAngle, holdGrips, restingRider } from "./contacts";
+import { forkAngle, holdGrips, placeDashboard, restingRider } from "./contacts";
 import { createMirrorGlass } from "./mirror-glass";
 import { TextPanel } from "./text-panel";
 
@@ -144,12 +144,10 @@ export class BikeView {
     };
     this.rider = new RiderView(models, OUTFITS.get(look.outfit), personalize);
 
-    const { plate, dashboard, wheelRadius } = this.fit;
+    const { plate, wheelRadius } = this.fit;
     this.plate.mesh.position.set(...plate.position);
     this.plate.mesh.rotation.x = plate.tilt;
     this.plate.show(look.plate || name || "BETOT");
-    this.dashboard.mesh.position.set(...dashboard.position);
-    this.dashboard.mesh.rotation.x = dashboard.tilt;
     this.dashboard.show("0");
 
     const bike = new THREE.Group();
@@ -189,6 +187,7 @@ export class BikeView {
 
     this.pitching.rotation.x = pose.wheelie;
     this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
+    placeDashboard(this.dashboard.mesh, this.fit, this.fork.rotation.y);
     holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
     this.riderPose.standing = pose.standing;
     this.rider.update(this.riderPose);

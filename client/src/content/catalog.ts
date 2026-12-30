@@ -1,13 +1,15 @@
 import type { BikeTuning } from "../sim/ride/tuning";
 import type { RouteSpec } from "../sim/road/route";
 
-/** What makes one engine sound unlike another. Every sound is made from these numbers, not from a recording. */
+/** What makes one engine sound unlike another. Single cylinder engines share a recording, which `tone` reshapes. */
 export interface EngineSound {
   cylinders: number;
   idleRpm: number;
   limiterRpm: number;
   /** Tones the exhaust rings with at every firing. Phone speakers play nothing below about 250 hertz. */
   exhaust: readonly { hertz: number; decaySeconds: number; gain: number }[];
+  /** What the muffler adds to the recording or takes from it, around each frequency. Empty plays it as recorded. */
+  tone: readonly { hertz: number; sharpness: number; decibels: number }[];
   /** 0 to 1 each. */
   crackle: number;
   intake: number;
@@ -22,7 +24,8 @@ export interface BikeFit {
   wheelRadius: number;
   rightGrip: Point;
   rightFootrest: Point;
-  dashboard: { position: Point; tilt: number };
+  /** Set `turnsWithBars` when the model's instruments sit on the handlebar instead of the body. */
+  dashboard: { position: Point; tilt: number; turnsWithBars?: boolean };
   plate: { position: Point; tilt: number };
 }
 

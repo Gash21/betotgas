@@ -17,6 +17,7 @@ export default {
       { hertz: 470, decaySeconds: 0.008, gain: 0.55 },
       { hertz: 930, decaySeconds: 0.004, gain: 0.3 },
     ],
+    tone: [],
     crackle: 0.35,
     intake: 0.12,
     valves: 0.16,
