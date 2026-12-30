@@ -5,6 +5,9 @@ const STEP_DOWN_PER_SECOND = 0.9;
 /** Engine speed falls faster when the clutch is pulled for the next gear. */
 const SHIFT_DROP_PER_SECOND = 1.3;
 const SHIFT_IS_DONE_WITHIN = 0.03;
+const SHIFT_SECONDS = 0.34;
+const CLUTCH_IN_SECONDS = 0.07;
+const CLUTCH_OUT_SECONDS = 0.16;
 const CRUISE_ENGINE_SPEED = 0.2;
 const FULL_THROTTLE_ENGINE_SPEED = 0.85;
 const CLUTCH_SLIP_ENGINE_SPEED = 0.4;
@@ -37,6 +40,25 @@ export function nextGear(gear: number, throttle: number, speed: number, tuning: 
   if (!isLast && engineSpeedIn(gear) > SHIFT_UP.cruising + throttle * (SHIFT_UP.fullThrottle - SHIFT_UP.cruising)) return gear + 1;
   if (gear > 0 && engineSpeedIn(gear - 1) < SHIFT_DOWN.cruising + throttle * (SHIFT_DOWN.fullThrottle - SHIFT_DOWN.cruising)) return gear - 1;
   return gear;
+}
+
+/** Seconds left of the last gear change, above zero for a higher gear and below it for a lower one. */
+export function nextShift(shift: number, gearChange: number, seconds: number): number {
+  if (gearChange !== 0) return Math.sign(gearChange) * SHIFT_SECONDS;
+  return Math.sign(shift) * Math.max(Math.abs(shift) - seconds, 0);
+}
+
+/** How far the foot moves the gear pedal, from -1 at the bottom to 1 at the top. */
+export function gearPedal(shift: number): number {
+  return Math.sign(shift) * Math.sin(Math.PI * Math.min(Math.abs(shift) / SHIFT_SECONDS, 1));
+}
+
+/** How far the clutch lever is pulled. It is held in at a standstill, let out to pull away and pulled for every gear. */
+export function nextClutch(clutch: number, shift: number, throttle: number, speed: number, tuning: BikeTuning, seconds: number): number {
+  if (tuning.hasSteplessGearbox) return 0;
+  const pullingAway = clutchIsOpen(speed, tuning) ? 1 - throttle * (speed / tuning.clutchSpeed) : 0;
+  const wanted = Math.abs(shift) > CLUTCH_OUT_SECONDS ? 1 : pullingAway;
+  return clamp(wanted, clutch - seconds / CLUTCH_OUT_SECONDS, clutch + seconds / CLUTCH_IN_SECONDS);
 }
 
 function steplessEngineSpeed(throttle: number, speed: number, grade: number, { gearSpeeds }: BikeTuning): number {
