@@ -35,7 +35,7 @@ export function fallDown(state: RideState, fall: Fall): RideState {
   const side = state.lean < 0 ? -1 : 1;
   return {
     ...state,
-    acceleration: 0, engineSpeed: 0, gear: 0, frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
+    acceleration: 0, engineSpeed: 0, gear: 0, shift: 0, clutch: 0, frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
     leanRate: fall === "highside" ? -side * HIGHSIDE_LEAN_RATE : state.leanRate,
     fall, spin: 0, spinRate: side * SPIN_RATE[fall], scraping: false,
     crashSecondsLeft: LONGEST_CRASH_SECONDS, crashes: state.crashes + 1,

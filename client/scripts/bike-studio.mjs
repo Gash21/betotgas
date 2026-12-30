@@ -14,8 +14,20 @@ const SHOTS = {
   seat: [0.75, 1.35, 0.75, 0, 0.75, -0.3],
   chase: [0, 1.6, 3.4, 0, 0.8, 0],
   oncoming: [0, 1.3, -3.6, 0, 0.8, 0],
+  "right-hand": [0.75, 1.45, -0.75, 0.3, 1.06, -0.24],
+  "left-hand": [-0.75, 1.45, -0.75, -0.3, 1.06, -0.24],
+  "right-foot": [1, 0.6, -0.45, 0.17, 0.4, 0.05],
+  "left-foot": [-1, 0.6, -0.45, -0.17, 0.4, 0.05],
 };
-const EXTRAS = ["rider", "bend-left", "bend-right", "standing"];
+const CONTROLS = {
+  touching: { frontBrake: 0.05, rearBrake: 0.05, clutch: 0.05 },
+  braking: { frontBrake: 1, rearBrake: 1 },
+  clutch: { clutch: 1 },
+  throttle: { engineLoad: 1 },
+  "gear-up": { gearPedal: 1 },
+  "gear-down": { gearPedal: -1 },
+};
+const EXTRAS = ["rider", "bend-left", "bend-right", "standing", ...Object.keys(CONTROLS)];
 const [bikeId = "matic", outDir = "screenshots/bike", ...requested] = process.argv.slice(2);
 const shots = requested.length > 0 ? requested : ["front", "rear", "right", "seat"];
 
@@ -36,7 +48,7 @@ await page.route("**/studio", (route) =>
   }),
 );
 await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/studio`);
-await page.evaluate(async ([bikeId, shotPositions]) => {
+await page.evaluate(async ([bikeId, shotPositions, heldControls]) => {
   const load = (path) => import(path);
   const THREE = await load("/@id/three");
   const { Stage } = await load("/src/render/stage.ts");
@@ -68,17 +80,20 @@ await page.evaluate(async ([bikeId, shotPositions]) => {
     const bend = extras.includes("bend-right") ? 1 : extras.includes("bend-left") ? -1 : 0;
     const road = { at: (s) => ({ grade: 0, heading: (bend * s) / 48 }), toWorld: () => ({ x: 0, y: 0, z: 0 }), bumpHeight: () => 0 };
     const pose = { ...parked, standing: extras.includes("standing") ? 1 : 0, ...(bend && { lean: bend * 0.65, steer: bend * 0.9, speed: 16 }) };
+    pose.controls = Object.assign(
+      { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 }, ...extras.map((extra) => heldControls[extra]),
+    );
     const [x, y, z, ...target] = shotPositions[name];
     stage.camera.fov = 38;
     stage.camera.position.set(x, y, z);
     stage.camera.updateProjectionMatrix();
     stage.camera.lookAt(...target);
-    bike.update(pose, road, 0.016, stage.camera.position);
+    bike.update(pose, road, 1, stage.camera.position);
     bike.rider.root.visible = extras.includes("rider");
     atmosphere.update(stage.camera.position, bike.root.position, 0);
     stage.render(0.016);
   };
-}, [bikeId, SHOTS]);
+}, [bikeId, SHOTS, CONTROLS]);
 
 for (const request of shots) {
   const [name, ...extras] = request.split("+");

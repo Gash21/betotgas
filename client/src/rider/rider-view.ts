@@ -5,7 +5,7 @@ import type { WornOutfit } from "../content/rider-look";
 import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
-import { BONES, Joints } from "./joints";
+import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
 
@@ -31,6 +31,20 @@ export interface RiderPose {
   lean: number;
   /** Radians the head turns towards the bend ahead, positive to the right. */
   look: number;
+  /** Left out, the hands and feet rest. */
+  hold?: ControlHold;
+}
+
+/** What the hands and feet do with the controls. */
+export interface ControlHold {
+  /** 0 is around the grip, 1 is out on the lever. */
+  leftFingers: number;
+  rightFingers: number;
+  /** 0 is shut, 1 is wide open. */
+  throttle: number;
+  /** Radians the toes are up. */
+  leftToe: number;
+  rightToe: number;
 }
 
 function jacketPrint(): THREE.Mesh {
@@ -145,6 +159,8 @@ export class RiderView {
 
   showFromCockpit(isCockpit: boolean): void {
     for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
+    // The sleeves share a mesh with the forearms, so the upper arms shrink into the shoulders instead.
+    for (const side of SIDES) this.bones[BONES.indexOf(`upper_arm_${side}`)]!.scale.setScalar(isCockpit ? 0 : 1);
   }
 
   dispose(): void {

@@ -10,6 +10,7 @@ const REST: RestJoints = {
   upper_arm_left: at(-0.2, 1.355, 0.225), upper_arm_right: at(0.2, 1.355, 0.225),
   lower_arm_left: at(-0.335, 1.13, 0.05), lower_arm_right: at(0.335, 1.13, 0.05),
   hand_left: at(-0.315, 1.095, -0.245), hand_right: at(0.315, 1.095, -0.245),
+  fingers_left: at(-0.295, 1.106, -0.312), fingers_right: at(0.295, 1.106, -0.312),
   thigh_left: at(-0.09, 0.9, 0.3), thigh_right: at(0.09, 0.9, 0.3),
   shin_left: at(-0.185, 0.8, -0.09), shin_right: at(0.185, 0.8, -0.09),
   foot_left: at(-0.165, 0.5, -0.09), foot_right: at(0.165, 0.5, -0.09),

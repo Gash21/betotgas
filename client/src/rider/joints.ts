@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { RiderPose } from "./rider-view";
+import type { ControlHold, RiderPose } from "./rider-view";
 
 export const SIDES = ["left", "right"] as const;
 export type Side = (typeof SIDES)[number];
@@ -7,9 +7,12 @@ export const LIMB_PARTS = ["upper_arm", "lower_arm", "hand", "thigh", "shin", "f
 export type LimbPart = (typeof LIMB_PARTS)[number];
 export type LimbName = `${LimbPart}_${Side}`;
 /** The torso turns at the hips, and the chest bends away from it at the waist. */
-export type JointName = "torso" | "chest" | "head" | LimbName;
+export type JointName = "torso" | "chest" | "head" | LimbName | FingersName;
+/** The four fingers that pull a lever, without the thumb. */
+export type FingersName = `fingers_${Side}`;
 export const LIMBS = SIDES.flatMap((side) => LIMB_PARTS.map((part) => `${part}_${side}` as const));
-export const BONES: readonly JointName[] = [...LIMBS, "torso", "chest"];
+export const FINGERS: readonly FingersName[] = SIDES.map((side) => `fingers_${side}` as const);
+export const BONES: readonly JointName[] = [...LIMBS, "torso", "chest", ...FINGERS];
 
 /** Where each part turns, as the model was drawn, in the bike's own frame. */
 export type RestJoints = Record<JointName, THREE.Vector3>;
@@ -38,6 +41,16 @@ const INNER_KNEE_OPENS = 0.17;
 const HEAD_STAYS_LEVEL = 0.55;
 /** On the pegs the bike leans under a rider who stays upright. */
 const STANDING_HANGS_OUT = -0.8;
+
+/** Radians the wrist drops from a shut to a wide open throttle. */
+const THROTTLE_TWIST = 0.5;
+/** The elbow sinks along with the wrist instead of sticking out. */
+const THROTTLE_ELBOW = new THREE.Vector3(-0.055, -0.06, 0);
+/** Stretched fingers are longer than curled ones, so they slide out of the palm as they open. */
+const FINGERS_STRETCH = 0.032;
+const FINGERS_OPEN = 0.4;
+const ACROSS = new THREE.Vector3(1, 0, 0);
+const RESTING_HOLD: ControlHold = { leftFingers: 0, rightFingers: 0, throttle: 0, leftToe: 0, rightToe: 0 };
 
 const outward = (side: Side) => (side === "left" ? -1 : 1);
 
@@ -72,6 +85,7 @@ export class Joints {
   private readonly legLength: { upper: number; lower: number };
   private readonly rest: RestJoints;
   private readonly restDirection = {} as Record<LimbName, THREE.Vector3>;
+  private readonly fingerReach: Record<Side, number> = { left: 0, right: 0 };
   private readonly pole = new THREE.Vector3();
   private readonly direction = new THREE.Vector3();
   private readonly angles = new THREE.Euler(0, 0, 0, "YXZ");
@@ -98,7 +112,7 @@ export class Joints {
 
   solve(pose: RiderPose): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand, lean: bikeLean, look } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD } = pose;
     const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
     const bend = THREE.MathUtils.clamp(bikeLean / FULL_LEAN, -1, 1);
     const toRight = bend * THREE.MathUtils.lerp(1, STANDING_HANGS_OUT, standing);
@@ -110,9 +124,12 @@ export class Joints {
       const hand = position[`hand_${side}`];
       hand.copy(WRIST_FROM_GRIP);
       hand.x *= -outward(side);
-      hand.applyEuler(this.angles.set(0, barAngle, 0)).add(pose[`${side}Hand`]);
+      const twist = side === "right" ? hold.throttle * THROTTLE_TWIST : 0;
+      hand.applyEuler(this.angles.set(twist, barAngle, 0)).add(pose[`${side}Hand`]);
       turn[`hand_${side}`].setFromEuler(this.angles);
+      this.placeFingers(side, hold[`${side}Fingers`]);
       position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
+      turn[`foot_${side}`].setFromEuler(this.angles.set(hold[`${side}Toe`], 0, 0));
     }
     this.lowerHipsToReachFeet();
 
@@ -138,6 +155,7 @@ export class Joints {
 
     for (const side of SIDES) {
       this.pole.lerpVectors(SEATED_ELBOW, STANDING_ELBOW, standing);
+      if (side === "right") this.pole.addScaledVector(THROTTLE_ELBOW, hold.throttle * (1 - standing));
       this.pole.x *= outward(side);
       this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
       this.pole.copy(KNEE);
@@ -145,6 +163,17 @@ export class Joints {
       this.pole.x *= outward(side);
       this.reach(side, "thigh", "shin", "foot", this.legLength);
     }
+  }
+
+  /** Puts the fingers on their hand, from 0 around the grip to 1 out on the lever. Without a reach they stay as they were. */
+  placeFingers(side: Side, reach = this.fingerReach[side]): void {
+    const { position, rest, turn } = this;
+    this.fingerReach[side] = reach;
+    const hand = turn[`hand_${side}`];
+    const fingers = position[`fingers_${side}`].subVectors(rest[`fingers_${side}`], rest[`hand_${side}`]);
+    fingers.z -= reach * FINGERS_STRETCH;
+    fingers.applyQuaternion(hand).add(position[`hand_${side}`]);
+    turn[`fingers_${side}`].setFromAxisAngle(ACROSS, reach * FINGERS_OPEN).premultiply(hand);
   }
 
   private lowerHipsToReachFeet(): void {

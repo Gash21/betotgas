@@ -86,7 +86,7 @@ function torsoScaleAt(rows: Proportions["torso"], height: number): { width: numb
 }
 
 /** Moves the joints of the drawn body to where this body has them. */
-export function shapeJoints(drawn: RestJoints, { shoulderShift, hipShift, torsoLength, length }: Proportions): RestJoints {
+export function shapeJoints(drawn: RestJoints, { shoulderShift, hipShift, torsoLength, length, girth }: Proportions): RestJoints {
   const shaped = Object.fromEntries(Object.entries(drawn).map(([name, joint]) => [name, joint.clone()])) as RestJoints;
   const alongTorso = (name: JointName) => shaped[name].sub(drawn.torso).multiplyScalar(torsoLength).add(drawn.torso);
   alongTorso("chest");
@@ -99,6 +99,8 @@ export function shapeJoints(drawn: RestJoints, { shoulderShift, hipShift, torsoL
       const [start, end] = [`${part}_${side}`, `${NEXT_PART[part]!}_${side}`] as const;
       shaped[end].subVectors(drawn[end], drawn[start]).multiplyScalar(length[part]).add(shaped[start]);
     }
+    const [fingers, hand] = [`fingers_${side}`, `hand_${side}`] as const;
+    shaped[fingers].sub(drawn[hand]).multiplyScalar(girth.hand).add(shaped[hand]);
   }
   return shaped;
 }

@@ -12,6 +12,7 @@ const REST: RestJoints = {
   upper_arm_left: at(-0.2, 1.355, 0.225), upper_arm_right: at(0.2, 1.355, 0.225),
   lower_arm_left: at(-0.335, 1.13, 0.05), lower_arm_right: at(0.335, 1.13, 0.05),
   hand_left: at(-0.315, 1.095, -0.245), hand_right: at(0.315, 1.095, -0.245),
+  fingers_left: at(-0.295, 1.106, -0.312), fingers_right: at(0.295, 1.106, -0.312),
   thigh_left: at(-0.09, 0.9, 0.3), thigh_right: at(0.09, 0.9, 0.3),
   shin_left: at(-0.185, 0.8, -0.09), shin_right: at(0.185, 0.8, -0.09),
   foot_left: at(-0.165, 0.5, -0.09), foot_right: at(0.165, 0.5, -0.09),
@@ -24,7 +25,38 @@ function poseAt(standing: number, barAngle = 0, lean = 0, look = 0): RiderPose {
   return { leftHand: grip(-0.32), rightHand: grip(0.32), leftFoot, rightFoot, standing, lean, look };
 }
 
-const everyPose = [0, 0.25, 0.5, 0.75, 1].flatMap((standing) =>
+const resting = { leftFingers: 0, rightFingers: 0, throttle: 0, leftToe: 0, rightToe: 0 };
+
+/** A point of the drawn body, where the solved joints put it. */
+function carried({ position, turn }: Joints, name: keyof RestJoints, drawn: THREE.Vector3): THREE.Vector3 {
+  return drawn.clone().sub(REST[name]).applyQuaternion(turn[name]).add(position[name]);
+}
+
+test("opening the throttle drops the right wrist and keeps the hand around the grip", () => {
+  const joints = new Joints(REST);
+  const pose = poseAt(0);
+  const gripAsDrawn = at(0.32, 1.072, -0.285);
+  joints.solve({ ...pose, hold: resting });
+  const shut = joints.position.hand_right.clone();
+  const left = joints.position.hand_left.clone();
+  joints.solve({ ...pose, hold: { ...resting, throttle: 1 } });
+  expect(joints.position.hand_right.y).toBeLessThan(shut.y - 0.02);
+  expect(joints.position.hand_left).toEqual(left);
+  expect(carried(joints, "hand_right", gripAsDrawn).distanceTo(pose.rightHand)).toBeLessThan(0.005);
+});
+
+test("the fingers reach forward for the lever, and toes go up and down with the pedals", () => {
+  const joints = new Joints(REST);
+  const fingertip = at(0.295, 1.054, -0.318);
+  const toe = at(0.168, 0.392, -0.28);
+  joints.solve({ ...poseAt(0), hold: resting });
+  const [tip, restingToe] = [carried(joints, "fingers_right", fingertip), carried(joints, "foot_right", toe)];
+  joints.solve({ ...poseAt(0), hold: { ...resting, rightFingers: 1, rightToe: -0.1 } });
+  expect(carried(joints, "fingers_right", fingertip).z).toBeLessThan(tip.z - 0.03);
+  expect(carried(joints, "foot_right", toe).y).toBeLessThan(restingToe.y - 0.01);
+});
+
+const everyPose =[0, 0.25, 0.5, 0.75, 1].flatMap((standing) =>
   [-0.35, -0.2, 0, 0.2, 0.35].flatMap((barAngle) => [-0.8, -0.4, 0, 0.4, 0.8].map((lean) => ({ standing, barAngle, lean }))),
 );
 
