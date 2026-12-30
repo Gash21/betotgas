@@ -91,7 +91,27 @@ test("tapping the throttle holds a wheelie, and holding it open flips the bike",
   }
   expect(state.crashes).toBe(0);
   expect(secondsUp).toBeGreaterThan(6);
-  expect(rideFor(3, { ...startingState(), speed: kmh(30) }, { throttle: 1, isLifting: true }).crashes).toBe(1);
+  expect(rideFor(3, { ...startingState(), speed: kmh(10) }, { throttle: 1, isLifting: true }).crashes).toBe(1);
+});
+
+test("a scooter lifts its front only while its engine has power to spare", () => {
+  const pull = (speed: number, tuning = matic) => {
+    let state: RideState = { ...startingState(), speed: kmh(speed) };
+    for (let time = 0; time < 1; time += STEP_SECONDS) state = step(state, { ...coast, throttle: 1, isLifting: true }, flatRoad, tuning);
+    return state.wheelie;
+  };
+  expect(pull(50)).toBeGreaterThan(0);
+  expect(pull(50)).toBeLessThan(pull(25) * 0.6);
+  expect(pull(70)).toBe(0);
+  expect(pull(70, { ...matic, power: matic.power * 2 })).toBeGreaterThan(0.3);
+  expect(pull(40, { ...matic, power: matic.power * 0.6 })).toBe(0);
+});
+
+test("a raised front sinks again when the speed has used up the power", () => {
+  const up = { ...startingState(), speed: kmh(85), wheelie: 0.5 };
+  const state = rideFor(1.5, up, { throttle: 1, isLifting: true });
+  expect(state.wheelie).toBeLessThan(0.3);
+  expect(state.crashes).toBe(0);
 });
 
 test("the rear brake drops a wheelie within half a second", () => {

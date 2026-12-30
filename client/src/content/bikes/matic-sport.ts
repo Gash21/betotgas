@@ -13,6 +13,17 @@ export default {
     rightFootrest: [0.18, 0.282, -0.12],
     dashboard: { position: [0, 1.052, -0.198], tilt: -0.8, turnsWithBars: true },
     plate: { position: [0, 0.632, 0.852], tilt: -0.28 },
+    suspension: {
+      rake: 0.485,
+      armPivot: [0.32, -0.21],
+      armParts: [
+        "engine", "gear_case", "gear_cover", "gear_inlay", "bolts", "air_box", "air_box_rib", "header",
+        "muffler", "muffler_tip", "muffler_shield", "muffler_bolts", "exhaust_bracket", "hugger", "stand",
+      ],
+      shockTop: [0.68, -0.625],
+      shockFoot: [0.42, -0.665],
+      shockParts: ["shock_bodies", "shock_springs", "shock_cans"],
+    },
   },
   sound: {
     cylinders: 1,

@@ -36,6 +36,14 @@ export default {
     rightFootrest: [0.18, 0.384, 0.215],
     dashboard: { position: [0, 1.107, -0.398], tilt: -0.56 },
     plate: { position: [0, 0.705, 0.938], tilt: 0.49 },
+    suspension: {
+      rake: 0.396,
+      armPivot: [0.42, -0.16],
+      armParts: ["swing_arm", "hugger", "chain"],
+      shockTop: [0.66, -0.275],
+      shockFoot: [0.4, -0.225],
+      shockParts: ["shock"],
+    },
   },
   tuning: {
     maxDrive: 3.9,

@@ -30,6 +30,17 @@ export default {
     rightFootrest: [0.19, 0.385, -0.05],
     dashboard: { position: [0, 1.127, -0.396], tilt: -0.56 },
     plate: { position: [0, 0.565, 1.002], tilt: 0.28 },
+    suspension: {
+      rake: 0.389,
+      armPivot: [0.32, -0.21],
+      armParts: [
+        "engine", "gear_case", "gear_cover", "gear_inlay", "bolts", "air_box", "header",
+        "muffler", "muffler_shield", "muffler_cap", "muffler_slots", "hugger", "stand",
+      ],
+      shockTop: [0.67, -0.64],
+      shockFoot: [0.35, -0.72],
+      shockParts: ["rear_dampers", "rear_reservoirs"],
+    },
   },
   tuning: {
     maxDrive: 3.6,
