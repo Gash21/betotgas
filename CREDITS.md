@@ -6,6 +6,9 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 |---|---|---|---|---|
 | Barlow and Barlow Condensed fonts | The Barlow Project Authors | <https://github.com/jpt/barlow> | SIL OFL 1.1 | None |
 | Exhaust loops, `client/src/audio/recordings/single-cylinder.mp3` | richwise | [Single Cylinder Motorcycle](https://freesound.org/s/361407/), from the preview file | CC0 1.0 | Single firings cut out, filtered and rebuilt into ten loops at five engine speeds |
+| Crash hits and clatter, `client/src/audio/recordings/crash.mp3` | bouncyballblue | [Bike Crash MEDLEY](https://freesound.org/s/533914/), from the preview file | CC0 1.0 | Single hits cut out, filtered and mixed with the two below and a synthesized thump |
+| Crash debris, in the same file | SamsterBirdies | [Scrap metal dropping / crashing](https://freesound.org/s/587443/), from the preview file | CC0 1.0 | Three drops cut out, filtered and mixed |
+| Slide over the road, in the same file | dslrguide | [Scraping Stone](https://freesound.org/s/321488/), from the preview file | CC0 1.0 | Filtered and built into a loop |
 | Road shapes, `client/src/content/routes/shapes` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0, which also covers the files in that folder | One section cut out, smoothed and turned into bends |
 | Road heights, `client/src/content/routes/shapes` | NASA SRTM | <https://www.earthdata.nasa.gov/data/instruments/srtm> | Public domain | Sampled along the road and smoothed |
 

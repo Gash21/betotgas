@@ -43,16 +43,27 @@ export function slideLevel({ speed, isDown, barrierScrape, surface }: Telemetry)
 
 /** Bodywork dragged over the road or along the barrier. */
 export class SlideVoice {
-  private readonly source: AudioBufferSourceNode;
+  private source: AudioBufferSourceNode;
   private readonly gain: GainNode;
 
   constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
     const buffer = context.createBuffer(1, SAMPLE_RATE * LOOP_SECONDS, SAMPLE_RATE);
     buffer.copyToChannel(slideSamples(SAMPLE_RATE), 0);
-    this.source = new AudioBufferSourceNode(context, { buffer, loop: true });
     this.gain = new GainNode(context, { gain: 0 });
-    this.source.connect(this.gain).connect(destination);
-    this.source.start();
+    this.gain.connect(destination);
+    this.source = this.play(buffer);
+  }
+
+  replaceLoop(loop: AudioBuffer): void {
+    this.source.stop();
+    this.source = this.play(loop);
+  }
+
+  private play(buffer: AudioBuffer): AudioBufferSourceNode {
+    const source = new AudioBufferSourceNode(this.context, { buffer, loop: true });
+    source.connect(this.gain);
+    source.start();
+    return source;
   }
 
   update(telemetry: Telemetry, isRiding: boolean): void {

@@ -1,5 +1,6 @@
 import type { EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
+import { loadCrashRecording } from "./crash-recording";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
 import { KnockVoice } from "./knock-voice";
@@ -27,7 +28,7 @@ interface Voices extends Output {
   hornGain: GainNode;
 }
 
-/** Every sound is synthesized, except the exhaust of a single cylinder engine once its recording has loaded. */
+/** Every sound is synthesized, except a single cylinder exhaust and a crash once their recordings have loaded. */
 export class Sound {
   private voices: Voices | null = null;
   private engine: EngineVoice | null = null;
@@ -40,6 +41,7 @@ export class Sound {
       ignoreSilentSwitch();
       this.voices = output = createVoices();
       this.setMuted(this.isMuted);
+      void this.addCrashRecording(this.voices);
     }
     if (engineSound !== this.engineSound) {
       this.engine?.stop();
@@ -48,6 +50,16 @@ export class Sound {
       void this.addRecording(this.engine, this.voices.context, engineSound);
     }
     this.resume();
+  }
+
+  private async addCrashRecording({ context, knocks, slide }: Voices): Promise<void> {
+    try {
+      const recording = await loadCrashRecording(context);
+      knocks.replaceCrashes(recording.impacts);
+      slide.replaceLoop(recording.slide);
+    } catch (error) {
+      console.warn("Falling on with the synthesized crash", error);
+    }
   }
 
   private async addRecording(engine: EngineVoice, context: AudioContext, engineSound: EngineSound): Promise<void> {

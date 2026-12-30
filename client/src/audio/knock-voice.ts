@@ -73,7 +73,8 @@ export function brakeRub({ speed, frontBrake, rearBrake, isDown }: Telemetry): n
 /** Gears, levers, bumps and falls, and the brake pads. */
 export class KnockVoice {
   private readonly knocks = new Knocks();
-  private readonly buffers: Record<KnockKind, AudioBuffer>;
+  /** One of the takes plays each time. */
+  private readonly takes: Record<KnockKind, AudioBuffer[]>;
   private readonly padGain: GainNode;
 
   constructor(private readonly context: BaseAudioContext, private readonly destination: AudioNode, noise: AudioNode) {
@@ -81,12 +82,16 @@ export class KnockVoice {
       const samples = knockSamples(kind, SAMPLE_RATE);
       const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
       buffer.copyToChannel(samples, 0);
-      return buffer;
+      return [buffer];
     };
-    this.buffers = { gear: bufferOf("gear"), lever: bufferOf("lever"), bump: bufferOf("bump"), crash: bufferOf("crash") };
+    this.takes = { gear: bufferOf("gear"), lever: bufferOf("lever"), bump: bufferOf("bump"), crash: bufferOf("crash") };
     this.padGain = new GainNode(context, { gain: 0 });
     this.padGain.connect(destination);
     noise.connect(new BiquadFilterNode(context, { type: "bandpass", frequency: 640, Q: 1.6 })).connect(this.padGain);
+  }
+
+  replaceCrashes(takes: AudioBuffer[]): void {
+    this.takes.crash = takes;
   }
 
   update(telemetry: Telemetry, isRiding: boolean): void {
@@ -94,7 +99,9 @@ export class KnockVoice {
     const knocks = this.knocks.read(telemetry);
     if (!isRiding) return;
     for (const { kind, strength } of knocks) {
-      const source = new AudioBufferSourceNode(this.context, { buffer: this.buffers[kind], playbackRate: 0.94 + Math.random() * 0.12 });
+      const takes = this.takes[kind];
+      const buffer = takes[Math.floor(Math.random() * takes.length)]!;
+      const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: 0.94 + Math.random() * 0.12 });
       source.connect(new GainNode(this.context, { gain: strength * SHAPES[kind].volume })).connect(this.destination);
       source.start();
     }
