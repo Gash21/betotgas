@@ -1,6 +1,6 @@
 import type { Road, Surface } from "../road/road";
 import { pegScrape, type RideInput, type RideState } from "./bike";
-import { engineBrakingShare, isShiftingUp } from "./engine";
+import { engineBrakingShare, gearPedal, isShiftingUp } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 /** What the bike is doing, for sound, effects and displays. Shares run from 0 to 1. */
@@ -13,6 +13,10 @@ export interface Telemetry {
   engineLoad: number;
   /** How hard the closed throttle holds the bike back. */
   engineBraking: number;
+  /** How far the clutch lever is pulled. Always 0 on a scooter, which has none. */
+  clutch: number;
+  /** From -1 while the foot presses for a lower gear to 1 while it lifts for a higher one. */
+  gearPedal: number;
   frontBrake: number;
   rearBrake: number;
   /** 0 is full grip and 1 is a lost tyre. */
@@ -46,6 +50,8 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
     engineSpeed: state.engineSpeed,
     engineLoad: isShifting ? 0 : throttle,
     engineBraking: isRiding && !isShifting ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
+    clutch: state.clutch,
+    gearPedal: gearPedal(state.shift),
     frontBrake: share(input.frontBrake),
     rearBrake: share(input.rearBrake),
     frontSlip: state.frontSlide,
