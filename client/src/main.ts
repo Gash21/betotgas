@@ -1,4 +1,5 @@
-import { RideFlag, type PlayerState } from "./net/codec";
+import { Vector3 } from "three";
+import { RideFlag, wheelieFlags, wheelieFromFlags, type PlayerState } from "./net/codec";
 import { FriendMotion } from "./net/friend-motion";
 import { createRoomCode, normalizeRoomCode, Room, type Profile, type RejectReason, type RosterEntry } from "./net/room";
 import { autopilotInput } from "./ride/autopilot";
@@ -8,6 +9,7 @@ import { createRoad, LANE_CENTER } from "./road/road";
 import { BikeView, type BikePose } from "./scene/bike-view";
 import { loadModels } from "./scene/models";
 import { Stage } from "./scene/stage";
+import { createSky } from "./scene/sky";
 import { World } from "./scene/world";
 import { Controls } from "./ui/controls";
 import { Sound } from "./ui/sound";
@@ -17,6 +19,8 @@ const BIKE_COLORS = ["#d8342b", "#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6", "#33
 const SEND_INTERVAL_MS = 100;
 const MAX_CATCH_UP_SECONDS = 0.1;
 const NOTICE_MS = 3500;
+const SHORTEST_PRAISED_WHEELIE_SECONDS = 1;
+const FRIEND_POSE_BLEND_PER_SECOND = 7;
 const PROFILE_STORAGE_KEY = "betotgas-profile";
 const REJECTIONS: Record<RejectReason, string> = {
   full: "Room ini udah penuh, maksimal 8 motor.",
@@ -36,6 +40,7 @@ const controls = new Controls(element("steer-pad"), {
   frontBrake: element("front-brake"),
   rearBrake: element("rear-brake"),
   horn: element("horn"),
+  lift: element("lift"),
 });
 
 function loadProfile(): Profile {
@@ -79,6 +84,8 @@ interface Friend {
   profile: RosterEntry;
   view: BikeView;
   motion: FriendMotion | null;
+  wheelie: number;
+  standing: number;
 }
 
 async function start(): Promise<void> {
@@ -86,14 +93,18 @@ async function start(): Promise<void> {
   const models = await loadModels((share) => {
     element("loading-share").textContent = String(Math.round(share * 100));
   });
-  const world = new World(road, models);
+  const world = new World(road, models, stage.reflectionsOf(createSky()));
   const friends = new Map<number, Friend>();
   const profile = loadProfile();
 
   let screen: Screen = "menu";
   let ride = startingState(60);
-  let input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0 };
-  let ownBike = new BikeView(models, profile.color);
+  let input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
+  let ownBike = new BikeView(models, profile.color, profile.name, false);
+  let isCockpit = false;
+  let wheelieSeconds = 0;
+  const eye = new Vector3();
+  const rearWheel = new Vector3();
   let room: Room | null = null;
   let rideSeconds = 0;
   let leftoverSeconds = 0;
@@ -108,7 +119,7 @@ async function start(): Promise<void> {
 
   const repaintBike = () => {
     ownBike.dispose();
-    ownBike = new BikeView(models, profile.color);
+    ownBike = new BikeView(models, profile.color, profile.name, false);
     world.scene.add(ownBike.root);
   };
 
@@ -137,10 +148,10 @@ async function start(): Promise<void> {
       const known = friends.get(id)?.profile;
       if (known?.name === player.name && known.color === player.color) continue;
       removeFriend(id);
-      const view = new BikeView(models, player.color, player.name);
+      const view = new BikeView(models, player.color, player.name, true);
       view.root.visible = false;
       world.scene.add(view.root);
-      friends.set(id, { profile: player, view, motion: null });
+      friends.set(id, { profile: player, view, motion: null, wheelie: 0, standing: 0 });
     }
   };
 
@@ -207,6 +218,7 @@ async function start(): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
     element("menu-message").textContent = "";
     sound.start();
+    repaintBike();
     if (code) joinRoom(code);
     restart();
   };
@@ -251,7 +263,22 @@ async function start(): Promise<void> {
   element("restart").addEventListener("click", restart);
   element("pause").addEventListener("click", () => changeScreen("pause"));
   element("resume").addEventListener("click", () => changeScreen("ride"));
+  const toggleCamera = () => {
+    isCockpit = !isCockpit;
+    element("camera").textContent = isCockpit ? "Belakang" : "Kokpit";
+  };
+  const toggleStanding = () => {
+    controls.isStanding = !controls.isStanding;
+    element("stand").setAttribute("aria-pressed", String(controls.isStanding));
+  };
+  element("camera").addEventListener("click", toggleCamera);
+  element("stand").addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    toggleStanding();
+  });
   window.addEventListener("keydown", ({ code }) => {
+    if (code === "KeyC" && isPlaying()) toggleCamera();
+    if (code === "KeyF" && isPlaying()) toggleStanding();
     if (code !== "Escape") return;
     if (screen === "ride") changeScreen("pause");
     else if (screen === "pause") changeScreen("ride");
@@ -291,6 +318,8 @@ async function start(): Promise<void> {
     if (ride.crashSecondsLeft > 0) flags |= RideFlag.crashed;
     const isPaused = document.hidden || screen === "pause";
     if (isPaused) flags |= RideFlag.paused;
+    if (ride.standing > 0.5) flags |= RideFlag.standing;
+    flags |= wheelieFlags(ride.wheelie);
     const { s, d, heading, lean } = ride;
     room.send({ flags, s, d, heading, lean, speed: isPaused ? 0 : ride.speed });
   }, SEND_INTERVAL_MS);
@@ -310,7 +339,15 @@ async function start(): Promise<void> {
       if (screen === "ride") rideSeconds += STEP_SECONDS;
       leftoverSeconds -= STEP_SECONDS;
     }
+    if (ride.wheelie > 0.1) wheelieSeconds += seconds;
+    else {
+      if (wheelieSeconds > SHORTEST_PRAISED_WHEELIE_SECONDS && ride.crashSecondsLeft === 0) {
+        showNotice(`Wheelie ${wheelieSeconds.toFixed(1).replace(".", ",")} detik!`);
+      }
+      wheelieSeconds = 0;
+    }
     if (screen === "ride" && ride.crashes > crashesBefore) {
+      wheelieSeconds = 0;
       showNotice("Jatuh! Bentar, bangun dulu.");
       navigator.vibrate?.(200);
     }
@@ -325,13 +362,19 @@ async function start(): Promise<void> {
 
   const updateFriends = (now: number, seconds: number): boolean => {
     let isHonking = false;
-    for (const { view, motion } of friends.values()) {
+    const blend = Math.min(seconds * FRIEND_POSE_BLEND_PER_SECOND, 1);
+    for (const friend of friends.values()) {
+      const { view, motion } = friend;
       view.root.visible = motion !== null;
       if (!motion) continue;
       const pose = motion.poseAt(now);
       isHonking ||= Boolean(pose.flags & RideFlag.horn) && Math.abs(pose.s - ride.s) < 80;
+      friend.wheelie += (wheelieFromFlags(pose.flags) - friend.wheelie) * blend;
+      friend.standing += ((pose.flags & RideFlag.standing ? 1 : 0) - friend.standing) * blend;
       view.update({
         ...pose,
+        wheelie: friend.wheelie,
+        standing: friend.standing,
         steer: 0,
         frontHeight: road.bumpHeight(pose.s + 0.66),
         rearHeight: road.bumpHeight(pose.s - 0.66),
@@ -343,7 +386,7 @@ async function start(): Promise<void> {
   };
 
   if (import.meta.env.DEV) {
-    Object.assign(window, { jumpTo: (s: number, speed = 12) => (ride = { ...startingState(s), speed }) });
+    Object.assign(window, { jumpTo: (s: number, speed = 12) => (ride = { ...startingState(s), speed }), readRide: () => ride });
   }
 
   stage.snapTo(poseOf(ride, input));
@@ -358,9 +401,14 @@ async function start(): Promise<void> {
     if (screen !== "pause") advanceRide(seconds);
     const pose = poseOf(ride, input);
     ownBike.update(pose, road, seconds, stage.camera.position);
-    stage.follow(pose, road, seconds);
+    ownBike.root.updateWorldMatrix(true, true);
+    const seesCockpit = isCockpit && screen !== "menu" && !pose.isFallen;
+    ownBike.showFromCockpit(seesCockpit);
+    if (seesCockpit) stage.rideAlong(pose, ownBike.eyePosition(eye), road);
+    else stage.follow(pose, road, seconds);
+    world.splash(ownBike.rearWheelPosition(rearWheel), ride.s, screen === "pause" ? 0 : ride.speed, seconds);
     const friendIsHonking = updateFriends(now, seconds);
-    world.update(stage.camera.position, ride.s, seconds);
+    world.update(stage.camera.position, ownBike.root.position, ride.s, seconds);
     sound.update({
       speed: ride.speed,
       throttle: input.throttle,

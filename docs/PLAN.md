@@ -12,14 +12,14 @@ A relaxed tour with friends that starts within seconds of opening a link on a mi
 
 ## In the first version
 
-One 1.2 km road, one scooter, rooms by code, rain, crashes, touch and tilt steering.
+One 1.2 km road, one scooter, rooms by code, rain, crashes, touch and tilt steering, wheelies, standing up and a cockpit camera.
 
 ## Next
 
 - Tune frame rate and ride feel on real phones.
-- Cockpit camera.
-- A more detailed scooter and a rider whose arms follow the bars.
-- Puddles, spray and drops on the lens in the rain zone.
+- A rider whose arms follow the bars.
+- Puddles and drops on the lens in the rain zone.
+- A second bike, so a group looks mixed.
 - A second road.
 
 ## Not planned yet

@@ -206,7 +206,11 @@ function asphaltTexture(): THREE.CanvasTexture {
 
 export function createRoadSurface(road: Road, pads: readonly RoadsidePad[]): THREE.Group {
   const group = new THREE.Group();
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => group.add(new THREE.Mesh(geometry, material));
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
   const strip = (center: number, width: number, y: number): RibbonPoint[] => [
     { d: center - width / 2, y },
     { d: center + width / 2, y },

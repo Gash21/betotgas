@@ -12,6 +12,9 @@ Play it at <https://betotgas.arisjirat.com>.
 | Front brake | Rem depan | Down or S (both brakes) |
 | Rear brake | Rem belakang | Space |
 | Steer | Drag on the left half, or tilt the phone (set it under Jeda) | Left and right, or A and D |
+| Wheelie | Hold Angkat with the throttle open, ease off to come down | Left Shift |
+| Stand on the pegs | Berdiri | F |
+| Cockpit camera | Kokpit | C |
 | Horn | Tin | H |
 
 The front brake stops you fastest, but a full squeeze while leaning in the rain puts you on the ground.

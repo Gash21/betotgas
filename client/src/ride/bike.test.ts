@@ -13,7 +13,7 @@ const flatRoad = {
   gripAt: () => 1,
 };
 const wetRoad = { ...flatRoad, gripAt: () => road.gripAt(WET_ZONE.start + 1, 0) };
-const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0 };
+const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 const kmh = (value: number) => value / 3.6;
 
 function rideFor(seconds: number, state: RideState, input: Partial<RideInput>, on = flatRoad): RideState {
@@ -73,6 +73,40 @@ test("full front brake in a straight line slides in the wet without crashing", (
   expect(peakSlide).toBeGreaterThan(0.15);
 });
 
+test("only pulling up with the throttle open lifts the front", () => {
+  const rolling = { ...startingState(), speed: kmh(30) };
+  expect(rideFor(1, rolling, { throttle: 1 }).wheelie).toBe(0);
+  expect(rideFor(1, rolling, { isLifting: true }).wheelie).toBe(0);
+  expect(rideFor(1, rolling, { throttle: 1, isLifting: true }).wheelie).toBeGreaterThan(0.35);
+});
+
+test("tapping the throttle holds a wheelie, and holding it open flips the bike", () => {
+  let state: RideState = { ...startingState(), speed: kmh(30) };
+  let secondsUp = 0;
+  for (let time = 0; time < 8; time += STEP_SECONDS) {
+    const throttle = state.wheelie < 0.6 ? 1 : 0;
+    state = step(state, { ...coast, throttle, isLifting: true }, flatRoad, MATIC);
+    if (state.wheelie > 0.2) secondsUp += STEP_SECONDS;
+  }
+  expect(state.crashes).toBe(0);
+  expect(secondsUp).toBeGreaterThan(6);
+  expect(rideFor(3, { ...startingState(), speed: kmh(30) }, { throttle: 1, isLifting: true }).crashes).toBe(1);
+});
+
+test("the rear brake drops a wheelie within half a second", () => {
+  const up = { ...startingState(), speed: kmh(40), wheelie: 0.9 };
+  const state = rideFor(0.5, up, { rearBrake: 1, isLifting: true });
+  expect(state).toMatchObject({ wheelie: 0, crashes: 0 });
+});
+
+test("standing helps on the verge and costs top speed", () => {
+  const onVerge = { ...flatRoad };
+  const verge = { ...startingState(10, 4), speed: kmh(40) };
+  expect(rideFor(1, verge, { isStanding: true }, onVerge).speed).toBeGreaterThan(rideFor(1, verge, {}, onVerge).speed);
+  const topSpeed = (isStanding: boolean) => rideFor(60, startingState(), { throttle: 1, isStanding }).speed;
+  expect(topSpeed(true)).toBeLessThan(topSpeed(false));
+});
+
 test("a crash ends with the bike back in its lane", () => {
   const crashed = { ...startingState(300), speed: 10, crashSecondsLeft: 1, crashes: 1 };
   const state = rideFor(1.1, crashed, {});
@@ -98,6 +132,7 @@ test("wild input never breaks the state", () => {
     const wave = Math.sin(tick * 0.37);
     state = step(state, {
       throttle: tick % 7 ? 1 : -4, frontBrake: tick % 113 ? 0 : 9, rearBrake: tick % 31 ? 0 : 5, steer: wave * 3,
+      isLifting: tick % 900 < 300, isStanding: tick % 500 < 200,
     }, road, MATIC);
     const isFinite = Object.values(state).every((value) => typeof value === "boolean" || Number.isFinite(value));
     if (!isFinite || state.speed < 0) throw new Error(`broken at tick ${tick}: ${JSON.stringify(state)}`);

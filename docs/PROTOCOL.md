@@ -17,12 +17,12 @@ A room code is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. A room holds
 
 ## Ride state, client to server, 16 bytes
 
-Sent 10 times per second while riding, once per second while stopped.
+Sent 10 times per second.
 
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u8 | Message type, `1` |
-| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused |
+| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing. The top three bits are the wheelie angle, 0 to 7, where 7 is 1.2 rad |
 | 2 | u16 | Sequence, wraps |
 | 4 | u32 | `s` in centimetres |
 | 8 | i16 | `d` in centimetres |

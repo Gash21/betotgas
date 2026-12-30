@@ -19,5 +19,8 @@ export function autopilotInput(state: RideState, road: Road, tuning: BikeTuning,
     wantedSpeed = Math.min(wantedSpeed, Math.sqrt(bendSpeed ** 2 + 2 * 2.5 * ahead));
   }
   const brake = Math.min(Math.max((state.speed - wantedSpeed - 0.5) / 4, 0), 0.6);
-  return { throttle: state.speed < wantedSpeed ? 1 : 0, frontBrake: brake, rearBrake: brake * 0.5, steer };
+  return {
+    throttle: state.speed < wantedSpeed ? 1 : 0, frontBrake: brake, rearBrake: brake * 0.5, steer,
+    isLifting: false, isStanding: false,
+  };
 }

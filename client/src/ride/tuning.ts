@@ -20,6 +20,11 @@ export interface BikeTuning {
   suspensionDamping: number;
   /** Metres of travel per m/s² of load shift. */
   suspensionTravel: number;
+  /** Radians per second the front rises at full throttle, and drops with the throttle shut. */
+  wheelieRise: number;
+  wheelieFall: number;
+  /** Radians past which the bike falls over backwards. */
+  wheelieLimit: number;
   /** Share of the road's bend that is steered for the rider. */
   bendAssist: number;
 }
@@ -40,5 +45,8 @@ export const MATIC: BikeTuning = {
   suspensionStiffness: 190,
   suspensionDamping: 15,
   suspensionTravel: 0.006,
+  wheelieRise: 0.6,
+  wheelieFall: 0.5,
+  wheelieLimit: 1.15,
   bendAssist: 0.35,
 };

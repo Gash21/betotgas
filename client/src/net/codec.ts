@@ -4,7 +4,20 @@ const RIDE_STATE_BYTES = 16;
 const SNAPSHOT_HEADER_BYTES = 6;
 export const MAX_PLAYERS = 8;
 
-export const RideFlag = { brake: 1, horn: 2, crashed: 4, paused: 8 } as const;
+export const RideFlag = { brake: 1, horn: 2, crashed: 4, paused: 8, standing: 16 } as const;
+
+const WHEELIE_SHIFT = 5;
+const WHEELIE_LEVELS = 7;
+const WHEELIE_FULL_RADIANS = 1.2;
+
+export function wheelieFlags(radians: number): number {
+  const level = Math.ceil((Math.min(Math.max(radians, 0), WHEELIE_FULL_RADIANS) / WHEELIE_FULL_RADIANS) * WHEELIE_LEVELS);
+  return level << WHEELIE_SHIFT;
+}
+
+export function wheelieFromFlags(flags: number): number {
+  return ((flags >> WHEELIE_SHIFT) / WHEELIE_LEVELS) * WHEELIE_FULL_RADIANS;
+}
 
 export interface NetworkRideState {
   flags: number;

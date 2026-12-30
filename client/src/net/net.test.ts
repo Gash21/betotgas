@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import fixtures from "../../../docs/protocol-fixtures.json";
-import { decodeSnapshot, encodeRideState, type NetworkRideState } from "./codec";
+import { decodeSnapshot, encodeRideState, RideFlag, wheelieFlags, wheelieFromFlags, type NetworkRideState } from "./codec";
 import { FriendMotion, isNewerSequence } from "./friend-motion";
 import { createRoomCode, normalizeRoomCode } from "./room";
 
@@ -13,6 +13,15 @@ test("the codec matches the shared fixtures", () => {
   const { hex, ...state } = fixtures.rideState;
   expect(toHex(encodeRideState(state))).toBe(hex);
   expect(decodeSnapshot(fromHex(fixtures.snapshot.hex))).toEqual([{ id: fixtures.snapshot.playerId, ...state }]);
+});
+
+test("a wheelie fits beside the other flags", () => {
+  for (const radians of [0, 0.3, 0.7, 1.15]) {
+    const flags = wheelieFlags(radians) | RideFlag.horn | RideFlag.standing;
+    expect(flags).toBeLessThan(256);
+    expect(Math.abs(wheelieFromFlags(flags) - radians)).toBeLessThan(0.18);
+  }
+  expect(wheelieFromFlags(RideFlag.brake | RideFlag.standing)).toBe(0);
 });
 
 test("damaged snapshots are ignored", () => {

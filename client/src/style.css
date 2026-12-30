@@ -118,7 +118,7 @@ h1, h2 {
   font-size: 0.85rem;
   touch-action: none;
 }
-#controls > .held { background: var(--marking); color: var(--asphalt); }
+#controls > .held, #stand[aria-pressed="true"] { background: var(--marking); color: var(--asphalt); }
 #throttle {
   right: max(16px, env(safe-area-inset-right));
   width: 96px;
@@ -127,6 +127,8 @@ h1, h2 {
 }
 #front-brake { right: calc(max(16px, env(safe-area-inset-right)) + 106px); width: 82px; height: 96px; color: #ffb4ae; }
 #rear-brake { left: max(16px, env(safe-area-inset-left)); width: 82px; height: 74px; color: #ffb4ae; }
+#lift { right: calc(max(16px, env(safe-area-inset-right)) + 106px); margin-bottom: 106px; width: 82px; height: 50px; }
+#stand { left: calc(max(16px, env(safe-area-inset-left)) + 90px); width: 72px; height: 54px; }
 #horn { right: max(16px, env(safe-area-inset-right)); margin-bottom: 150px; width: 60px; height: 48px; }
 #steer-pad {
   position: absolute;

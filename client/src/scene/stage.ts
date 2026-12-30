@@ -9,7 +9,7 @@ const QUALITY_CHECK_FRAMES = 60;
 
 /** Owns the renderer and the chase camera, and lowers resolution when the phone is slow. */
 export class Stage {
-  readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 340);
+  readonly camera = new THREE.PerspectiveCamera(62, 1, 0.06, 340);
   readonly renderer: THREE.WebGLRenderer;
   private pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
   private measuredFrames = 0;
@@ -20,10 +20,35 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.resize();
     window.addEventListener("resize", () => this.resize());
+  }
+
+  /** Lets glossy paint and wet tarmac mirror the sky. */
+  reflectionsOf(sky: THREE.Object3D): THREE.Texture {
+    const generator = new THREE.PMREMGenerator(this.renderer);
+    const skyOnly = new THREE.Scene();
+    skyOnly.add(sky);
+    const { texture } = generator.fromScene(skyOnly, 0, 1, 400);
+    generator.dispose();
+    return texture;
+  }
+
+  rideAlong(pose: BikePose, eye: THREE.Vector3, road: Road): void {
+    this.camera.position.copy(eye);
+    const speedShare = Math.min(pose.speed / 28, 1);
+    this.shake = pose.isFallen ? 0.04 : speedShare ** 2 * 0.006;
+    this.camera.position.y += this.jitter();
+    const { heading, grade } = road.at(pose.s);
+    const { heading: bendHeading } = road.at(pose.s + 6 + pose.speed * 0.6);
+    const lookHeading = heading + pose.heading * 0.6 + (bendHeading - heading) * 0.45;
+    const lookPitch = Math.atan(grade) - 0.17 + pose.wheelie * 0.45;
+    this.camera.rotation.set(lookPitch, -lookHeading, -pose.lean * 0.6, "YXZ");
+    this.zoomTo((this.camera.aspect < 1 ? 88 : 74) + speedShare * 8);
   }
 
   snapTo(pose: BikePose): void {
@@ -52,11 +77,13 @@ export class Stage {
       THREE.MathUtils.lerp(bike.x, ahead.x, 0.5), (bike.y + ahead.y) / 2 + 1, THREE.MathUtils.lerp(bike.z, ahead.z, 0.5),
     );
     this.camera.rotateZ(-pose.lean * 0.12);
-    const wantedFov = (this.camera.aspect < 1 ? 74 : 58) + speedShare * 12;
-    if (Math.abs(this.camera.fov - wantedFov) > 0.1) {
-      this.camera.fov = wantedFov;
-      this.camera.updateProjectionMatrix();
-    }
+    this.zoomTo((this.camera.aspect < 1 ? 74 : 58) + speedShare * 12);
+  }
+
+  private zoomTo(fov: number): void {
+    if (Math.abs(this.camera.fov - fov) < 0.1) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   render(scene: THREE.Scene, frameSeconds: number): void {

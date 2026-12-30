@@ -6,7 +6,7 @@ const LEVER_PRESS_PER_SECOND = 2;
 const LEVER_RELEASE_PER_SECOND = 6;
 const KEY_STEER_PER_SECOND = 3.5;
 
-type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn";
+type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift";
 
 const KEY_CONTROLS: Record<string, HeldControl[]> = {
   ArrowUp: ["throttle"],
@@ -15,6 +15,7 @@ const KEY_CONTROLS: Record<string, HeldControl[]> = {
   KeyS: ["frontBrake", "rearBrake"],
   Space: ["rearBrake"],
   KeyH: ["horn"],
+  ShiftLeft: ["lift"],
 };
 const KEY_STEER: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 
@@ -25,9 +26,10 @@ export class Controls {
   private readonly heldKeys = new Set<string>();
   private readonly heldPointers = new Map<number, HeldControl>();
   isTiltSteering = false;
+  isStanding = false;
   private tiltSteer = 0;
   private steerPointer: { id: number; startX: number; steer: number } | null = null;
-  private readonly input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0 };
+  private readonly input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 
   constructor(private readonly steerPad: HTMLElement, buttons: Record<HeldControl, HTMLElement>) {
     window.addEventListener("keydown", (event) => {
@@ -97,6 +99,8 @@ export class Controls {
       const target = [...this.heldKeys].reduce((sum, code) => sum + (KEY_STEER[code] ?? 0), 0);
       input.steer = approach(input.steer, Math.min(Math.max(target, -1), 1) * 0.8, KEY_STEER_PER_SECOND * seconds);
     }
+    input.isLifting = this.isHeld("lift");
+    input.isStanding = this.isStanding;
     return { ...input };
   }
 

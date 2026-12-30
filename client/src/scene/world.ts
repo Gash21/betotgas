@@ -4,6 +4,7 @@ import { FINISH_MARGIN, WET_ZONE, type Road } from "../road/road";
 import { createPlants, type PlantKind } from "./foliage";
 import type { Models } from "./models";
 import { createSky, HAZE, SUN_DIRECTION } from "./sky";
+import { Spray } from "./spray";
 import { bankHeight, createRoadSurface, createTerrain, type RoadsidePad, type Terrain } from "./terrain";
 
 const RAIN_DROPS = 420;
@@ -11,6 +12,7 @@ const RAIN_BOX = 16;
 const CHUNK_LENGTH = 70;
 const SIGN_OFFSET = 5.6;
 const SHARP_BEND = 0.011;
+const SHADOW_REACH = 7;
 const POLE_SPACING = 38;
 const POLE_OFFSET = 7.2;
 const WIRE_HEIGHT = 6.6;
@@ -63,16 +65,25 @@ function chevronMaterial(): THREE.MeshLambertMaterial {
 
 export class World {
   readonly scene = new THREE.Scene();
+  private readonly sun = new THREE.DirectionalLight(0xffdca4, 3.2);
+  private readonly spray = new Spray();
   private readonly sky = createSky();
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
 
-  constructor(private readonly road: Road, models: Models) {
+  constructor(private readonly road: Road, models: Models, reflections: THREE.Texture) {
     const { scene } = this;
+    scene.environment = reflections;
+    scene.environmentIntensity = 0.55;
     scene.fog = new THREE.Fog(HAZE, 14, 210);
     scene.add(new THREE.HemisphereLight(0xe9dfcf, 0x5d5a3c, 2.3));
-    const sun = new THREE.DirectionalLight(0xffdca4, 3.2);
-    sun.position.copy(SUN_DIRECTION).multiplyScalar(100);
-    scene.add(sun);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(1024);
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.intensity = 0.8;
+    Object.assign(this.sun.shadow.camera, {
+      left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 60,
+    });
+    scene.add(this.sun, this.sun.target, this.spray.points);
 
     const terrain = createTerrain(road);
     scene.add(this.sky, terrain.mesh, createRoadSurface(road, PADS));
@@ -84,8 +95,15 @@ export class World {
     scene.add(this.rain);
   }
 
-  update(camera: THREE.Vector3, s: number, seconds: number): void {
+  splash(rearWheel: THREE.Vector3, s: number, speed: number, seconds: number): void {
+    const isWet = s > WET_ZONE.start && s < WET_ZONE.end;
+    this.spray.update(rearWheel, this.road.at(s).heading, speed, isWet, seconds);
+  }
+
+  update(camera: THREE.Vector3, bike: THREE.Vector3, s: number, seconds: number): void {
     this.sky.position.copy(camera);
+    this.sun.target.position.copy(bike);
+    this.sun.position.copy(SUN_DIRECTION).multiplyScalar(30).add(bike);
     const { smoothstep } = THREE.MathUtils;
     const wetness = smoothstep(s, WET_ZONE.start - 40, WET_ZONE.start) * (1 - smoothstep(s, WET_ZONE.end, WET_ZONE.end + 40));
     this.rain.visible = wetness > 0.01;
