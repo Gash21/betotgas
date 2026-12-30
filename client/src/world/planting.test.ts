@@ -57,7 +57,8 @@ test("a distant version has the same size and less than half the triangles", () 
 test("no leaf hangs over the rail", () => {
   const point = new THREE.Vector3();
   let nearest = Infinity;
-  for (const { geometry, matrix } of plantsOn(straight)) {
+  const alongRoute = plantsOn(straight).filter(({ matrix }) => Math.abs(matrix.elements[14]! + 100) < 150);
+  for (const { geometry, matrix } of alongRoute) {
     const position = geometry.getAttribute("position");
     for (let index = 0; index < position.count; index++) {
       nearest = Math.min(nearest, Math.abs(point.fromBufferAttribute(position, index).applyMatrix4(matrix).x));
@@ -90,7 +91,7 @@ test("the ends of the route are not crowded", () => {
 });
 
 test("rows of tea leave little room for other plants", () => {
-  const amongTea = createRoad({ ...straight.route, tea: [{ start: 0, end: 200 }] });
+  const amongTea = createRoad({ ...straight.route, tea: [{ start: straight.start, end: straight.end }] });
   expect(plantsOn(amongTea).length).toBeLessThan(plantsOn(straight).length * 0.35);
 });
 

@@ -5,8 +5,11 @@ import { createServer } from "vite";
 const [outDir = "screenshots", ...onlyNames] = process.argv.slice(2);
 const FRAME_MS = 100;
 const SETTLE_FRAMES = 6;
+/** SHARD=2/3 takes the second of three equal parts of the scenes. */
+const [part, parts] = (process.env.SHARD ?? "1/1").split("/").map(Number);
 const scenes = JSON.parse(readFileSync(new URL("./scenes.json", import.meta.url), "utf8"))
-  .filter(({ name }) => onlyNames.length === 0 || onlyNames.includes(name));
+  .filter(({ name }) => onlyNames.length === 0 || onlyNames.includes(name))
+  .filter((_, index) => index % parts === part - 1);
 
 mkdirSync(outDir, { recursive: true });
 const vite = await createServer({ server: { host: "127.0.0.1", port: 0, watch: null, hmr: false }, logLevel: "error" });

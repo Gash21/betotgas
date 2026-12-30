@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
+import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
 
 const GRID_SPACING = 9;
@@ -111,7 +112,7 @@ export function bankHeight(pads: readonly RoadsidePad[], s: number, d: number, c
 
 /** Metres of the ground above the road beside it, with the pads and the land of large buildings. */
 export function bankAt(road: Road, s: number, d: number): number {
-  const bank = bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d));
+  const bank = bankHeight(road.pads, s, d, road.cliffShareAt(s, d));
   if (!road.route.buildings) return bank;
   const { x, y, z } = road.toWorld(s, d);
   const garden = THREE.MathUtils.lerp(bank, gardenHeight(Math.abs(d)), gardenShareAt(road, s, d));
@@ -145,7 +146,7 @@ const PACKED_NUMBERS = 7;
 
 export function createTerrain(road: Road): Terrain {
   const samples: (RoadPoint & { leftCliff: number; rightCliff: number; tea: number })[] = [];
-  for (let s = 0; s <= road.length; s += ROAD_SAMPLE_SPACING) {
+  for (let s = road.start; s <= road.end; s += ROAD_SAMPLE_SPACING) {
     samples.push({
       ...road.at(s), leftCliff: road.cliffShareAt(s, -1), rightCliff: road.cliffShareAt(s, 1), tea: road.teaShareAt(s),
     });
@@ -202,7 +203,7 @@ export function createTerrain(road: Road): Terrain {
       // Beside a bend the samples fan out, so each one covers more ground on the outside.
       const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
       if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
-      const s = index * ROAD_SAMPLE_SPACING + along;
+      const s = road.start + index * ROAD_SAMPLE_SPACING + along;
       const bank = bankAt(road, s, d);
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
     });
@@ -551,7 +552,7 @@ function tarmacShade(s: number, d: number): number[] {
 function damageGeometry(road: Road): THREE.BufferGeometry {
   const random = seededRandom(11);
   const pieces: THREE.BufferGeometry[] = [];
-  for (let s = 6; s < road.length - 8; s += 3 + random() * 9) {
+  for (let s = road.start + 6; s < road.end - 8; s += 3 + random() * 9) {
     const kind = Math.floor(random() * 4);
     const width = 1 + random() * 0.9;
     const length = width * (1.6 + random() * 1.2);
@@ -625,7 +626,7 @@ function bankGeometry(road: Road, side: -1 | 1): THREE.BufferGeometry {
   const rockShares: number[] = [];
   const fromLeft = side > 0 ? BANK_OFFSETS : BANK_OFFSETS.map((offset) => -offset).reverse();
   const heightAt = (s: number, d: number) => bankAt(road, s, d);
-  const geometry = ribbon(road, fromLeft.map((d) => ({ d, y: 0 })), 0, road.length, 2, {
+  const geometry = ribbon(road, fromLeft.map((d) => ({ d, y: 0 })), road.start, road.end, 2, {
     height: heightAt,
     color: (s, d) => {
       const steepness = Math.abs(heightAt(s, d + 0.4) - heightAt(s, d - 0.4)) / 0.8;
@@ -664,9 +665,9 @@ export function createRoadSurface(road: Road): THREE.Group {
   });
   const lanes = [-3.2, -2.75, -2.35, -1.6, -0.85, 0, 0.85, 1.6, 2.35, 2.75, 3.2].map((d) => ({ d, y: 0 }));
   const surface = { color: tarmacShade };
-  add(ribbon(road, lanes, 0, wetZone.start, 2, surface), dry);
+  add(ribbon(road, lanes, road.start, wetZone.start, 2, surface), dry);
   add(ribbon(road, lanes, wetZone.start, wetZone.end, 2, surface), wet);
-  add(ribbon(road, lanes, wetZone.end, road.length, 2, surface), dry);
+  add(ribbon(road, lanes, wetZone.end, road.end, 2, surface), dry);
 
   const verge = vergeMaterial();
   for (const side of [1, -1] as const) add(bankGeometry(road, side), verge);
@@ -680,9 +681,9 @@ export function createRoadSurface(road: Road): THREE.Group {
   const worn = { color: (s: number, d: number) => [1, 1, 1, 0.55 + 0.45 * smoothstep(noise(s / 6, d + 100), 0.2, 0.6)] };
   const lines: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
-    lines.push(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), 0, road.length, 2, worn));
+    lines.push(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), road.start, road.end, 2, worn));
   }
-  for (let s = 0; s + 3 < road.length; s += 8) lines.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5, worn));
+  for (let s = Math.ceil(road.start / 8) * 8; s + 3 < road.end; s += 8) lines.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5, worn));
   add(mergeGeometries(lines), paint).renderOrder = -1;
 
   const zinc = { color: 0xd3d6d6, metalness: 0.35, roughness: 0.55 };
@@ -693,7 +694,7 @@ export function createRoadSurface(road: Road): THREE.Group {
       d: side * (RAIL_OFFSET - bulge),
       y: THREE.MathUtils.lerp(RAIL_BOTTOM, RAIL_TOP, share),
     }));
-    add(ribbon(road, profile, 0, road.length, 2), rail);
+    for (const { start, end } of railStretches(road, side)) add(ribbon(road, profile, start, end, 2), rail);
   }
   group.add(createRailPosts(road, new THREE.MeshStandardMaterial({ ...zinc, color: 0x8f908d })));
 
@@ -714,19 +715,29 @@ export function createRoadSurface(road: Road): THREE.Group {
   return group;
 }
 
+/** The barrier, with an opening in front of each plaza. It starts and ends at a post. */
+function railStretches(road: Road, side: number): Stretch[] {
+  const atPost = (s: number) => Math.round(s / RAIL_PANEL) * RAIL_PANEL;
+  const openings = Object.values(road.plazas).filter((plaza) => plaza.side === side);
+  const edges = [road.start, ...openings.flatMap(({ start, end }) => [atPost(start), atPost(end)]), road.end];
+  return Array.from({ length: edges.length / 2 }, (_, index) => ({ start: edges[index * 2]!, end: edges[index * 2 + 1]! }));
+}
+
 const POSTS_PER_MESH = 60;
 
 /** Posts in short stretches of road, so the ones out of view are skipped. */
 function createRailPosts(road: Road, material: THREE.Material): THREE.Group {
   const group = new THREE.Group();
   const post = new THREE.BoxGeometry(0.1, 0.9, 0.1);
-  const count = Math.floor(road.length / RAIL_PANEL) * 2;
+  const places = [-1, 1].flatMap((side) => railStretches(road, side).flatMap(({ start, end }) => {
+    const first = Math.ceil(start / RAIL_PANEL);
+    return Array.from({ length: Math.floor(end / RAIL_PANEL) - first + 1 }, (_, index) => ({ side, s: (first + index) * RAIL_PANEL }));
+  }));
   const matrix = new THREE.Matrix4();
-  for (let first = 0; first < count; first += POSTS_PER_MESH) {
-    const posts = new THREE.InstancedMesh(post, material, Math.min(POSTS_PER_MESH, count - first));
+  for (let first = 0; first < places.length; first += POSTS_PER_MESH) {
+    const posts = new THREE.InstancedMesh(post, material, Math.min(POSTS_PER_MESH, places.length - first));
     for (let index = 0; index < posts.count; index++) {
-      const side = (first + index) % 2 ? 1 : -1;
-      const s = Math.floor((first + index) / 2) * RAIL_PANEL;
+      const { side, s } = places[first + index]!;
       const world = road.toWorld(s, side * (RAIL_OFFSET + 0.08));
       posts.setMatrixAt(index, matrix.makeRotationY(-road.at(s).heading).setPosition(world.x, world.y + 0.27, world.z));
     }

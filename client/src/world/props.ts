@@ -35,7 +35,7 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
     return copy;
   };
   place(models.gate, 28, 0, 0);
-  place(models.gate, road.length - FINISH_MARGIN, 0, 0);
+  place(models.arrivalGate, road.length - FINISH_MARGIN, 0, 0);
   const lonelyStops = stopRuns(road).filter((run) => !isPlace(run)).flat();
   for (const { s, side } of lonelyStops) place(models.warung, s, side * 8.4, facingRoad(side));
   for (let s = 60; s < road.length - 60; s++) {
@@ -50,7 +50,7 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
 function createChevrons(road: Road): THREE.Mesh[] {
   const boards: THREE.BufferGeometry[] = [];
   const posts: THREE.BufferGeometry[] = [];
-  for (let s = 40; s < road.length - 40; s += 11) {
+  for (let s = 40 - Math.floor((40 - road.start) / 11) * 11; s < road.end; s += 11) {
     const { curvature, heading } = road.at(s);
     if (Math.abs(curvature) < SHARP_BEND) continue;
     const bendSide = Math.sign(curvature);
@@ -182,7 +182,7 @@ function leafMaterial(): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ map, vertexColors: true });
 }
 
-interface Item {
+export interface Item {
   model: THREE.Object3D;
   s: number;
   d: number;
@@ -190,12 +190,15 @@ interface Item {
   turn: number;
   /** Replaces the colour of the material `wall`. */
   wall?: number;
+  /** Replaces the colour of the material `paint`. */
+  paint?: number;
 }
 
 /** Many models in one mesh, so a whole place costs one draw call. */
-function mergeModels(road: Road, items: Item[]): THREE.Mesh {
+export function mergeModels(road: Road, items: Item[]): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = [];
-  for (const { model, s, d, y, turn, wall } of items) {
+  for (const { model, s, d, y, turn, wall, paint } of items) {
+    const replaced: Record<string, number | undefined> = { wall, paint };
     const world = road.toWorld(s, d);
     const placement = new THREE.Matrix4()
       .makeRotationY(turn - road.at(s).heading)
@@ -204,7 +207,7 @@ function mergeModels(road: Road, items: Item[]): THREE.Mesh {
     model.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
       const { name, color } = node.material as THREE.MeshStandardMaterial;
-      const tint = name === "wall" && wall !== undefined ? new THREE.Color(wall) : color;
+      const tint = replaced[name] === undefined ? color : new THREE.Color(replaced[name]);
       const source: THREE.BufferGeometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry;
       const part = new THREE.BufferGeometry();
       part.setAttribute("position", source.getAttribute("position").clone());
@@ -217,7 +220,7 @@ function mergeModels(road: Road, items: Item[]): THREE.Mesh {
   return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
 }
 
-const facingRoad = (side: number) => (side < 0 ? Math.PI / 2 : -Math.PI / 2);
+export const facingRoad = (side: number) => (side < 0 ? Math.PI / 2 : -Math.PI / 2);
 
 /** A painted board on two posts, outside the bend before the place, where a rider already looks. */
 function createBoard(road: Road, run: RoadsidePad[], title: string, line: string): THREE.Group {

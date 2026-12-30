@@ -4,6 +4,7 @@ import type { RouteSpec } from "../sim/road/route";
 import { BUILDINGS } from "./buildings";
 import { BIKES } from "./catalog";
 import gapuraUrl from "./models/gapura.glb?url";
+import arrivalGateUrl from "./models/gapura_tiba.glb?url";
 import clotheslineUrl from "./models/jemuran.glb?url";
 import riderUrl from "./models/pengendara.glb?url";
 import guardPostUrl from "./models/pos_ronda.glb?url";
@@ -13,7 +14,7 @@ import hutUrl from "./models/saung.glb?url";
 import warungUrl from "./models/warung.glb?url";
 import { WARDROBE, type PieceSlot } from "./wardrobe";
 
-const SHARED_MODEL_COUNT = 8;
+const SHARED_MODEL_COUNT = 9;
 
 export interface Models {
   /** By bike id. */
@@ -24,6 +25,7 @@ export interface Models {
   wardrobe: Record<PieceSlot, ReadonlyMap<string, Object3D>>;
   warung: Object3D;
   gate: Object3D;
+  arrivalGate: Object3D;
   curveSign: Object3D;
   house: Object3D;
   guardPost: Object3D;
@@ -47,15 +49,15 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
   const loadPieces = async (pieces: ReadonlyMap<string, string>) =>
     new Map(await Promise.all([...pieces].map(async ([name, url]) => [name, await load(url)] as const)));
   const [
-    bikes, jacket, helmet, gloves, hair, rider, warung, gate, curveSign, house, guardPost, hut, clothesline, buildings,
+    bikes, jacket, helmet, gloves, hair, rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings,
   ] = await Promise.all([
     Promise.all(BIKES.all.map(async ({ id, near, far }) => [id, { near: await load(near), far: await load(far) }] as const)),
     loadPieces(WARDROBE.jacket), loadPieces(WARDROBE.helmet), loadPieces(WARDROBE.gloves), loadPieces(WARDROBE.hair),
-    load(riderUrl), load(warungUrl), load(gapuraUrl), load(signUrl),
+    load(riderUrl), load(warungUrl), load(gapuraUrl), load(arrivalGateUrl), load(signUrl),
     load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadPieces(buildingUrls),
   ]);
   return {
     bikes: new Map(bikes), rider, wardrobe: { jacket, helmet, gloves, hair },
-    warung, gate, curveSign, house, guardPost, hut, clothesline, buildings,
+    warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings,
   };
 }

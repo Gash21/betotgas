@@ -81,7 +81,7 @@ export function slideDown(state: RideState, road: Road, seconds: number): RideSt
     ...state,
     ...topple(state, seconds),
     speed,
-    s: Math.min(Math.max(state.s + progress * seconds, 0), road.length - 1),
+    s: Math.min(Math.max(state.s + progress * seconds, 0), road.end - 1),
     d: state.d + speed * Math.sin(state.heading) * seconds,
     heading: state.heading - curvature * progress * seconds,
     spin: isStill ? state.spin : state.spin + state.spinRate * seconds,

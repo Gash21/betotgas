@@ -76,6 +76,7 @@ export default {
       let wasConnected = false;
       room = new Room(code, { ...game.profile }, game.road.route.id, {
         onRoster(players, ownId) {
+          game.parkingSpot = ownId;
           riders.replaceChildren(...players.map((player) => riderRow(player, ownId)));
           friends.setRoster(players.filter(({ id }) => id !== ownId));
         },
@@ -107,6 +108,7 @@ export default {
 
     game.events.on("leave", () => {
       room?.leave();
+      game.parkingSpot = 0;
       game.roomMessages.connect(null);
       room = null;
       friends.clear();

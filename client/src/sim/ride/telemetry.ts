@@ -43,7 +43,7 @@ const share =(value: number) => Math.min(Math.max(value, 0), 1);
 export function telemetryOf(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): Telemetry {
   const { speed } = state;
   const isRiding = state.crashSecondsLeft === 0;
-  const throttle = isRiding && !state.finished ? share(input.throttle) : 0;
+  const throttle = isRiding ? share(input.throttle) : 0;
   const isShifting = isShiftingUp(state.engineSpeed, state.gear, speed, tuning);
   return {
     speed,

@@ -87,3 +87,23 @@ test("bumps, rain and the verge change the surface", () => {
   expect(road.gripAt(road.route.wetZone.start + 10, 0)).toBeLessThan(1);
   expect(road.gripAt(100, 4)).toBeLessThan(1);
 });
+
+test.each(ROUTES.all)("$id comes from somewhere and goes on after the finish, away from the rest of the road", (route) => {
+  const { at, start, end, length } = createRoad(route);
+  for (let s = start; s < end - 1; s++) {
+    expect(Math.hypot(at(s + 1).x - at(s).x, at(s + 1).z - at(s).z)).toBeCloseTo(1, 1);
+    expect(Math.abs(at(s + 1).y - at(s).y)).toBeLessThan(0.2);
+  }
+  const closest = (outside: number[], inside: number[]) => Math.min(...outside.flatMap((a) => inside.map((b) =>
+    Math.hypot(at(a).x - at(b).x, at(a).z - at(b).z))));
+  const every = (from: number, to: number) => Array.from({ length: Math.floor((to - from) / 5) }, (_, index) => from + index * 5);
+  expect(closest(every(start, -5), every(120, length))).toBeGreaterThan(40);
+  expect(closest(every(length + 5, end), every(0, length - 120))).toBeGreaterThan(40);
+});
+
+test.each(ROUTES.all)("neither end of $id can be seen along the road", (route) => {
+  const { at, start, end, length } = createRoad(route);
+  const turnBetween = (from: number, to: number) => Math.abs(at(to).heading - at(from).heading);
+  expect(turnBetween(start, 0)).toBeGreaterThan(1.3);
+  expect(turnBetween(length, end)).toBeGreaterThan(1.3);
+});
