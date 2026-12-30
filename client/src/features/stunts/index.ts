@@ -10,7 +10,6 @@ export default {
     game.events.on("crash", () => {
       wheelieSeconds = 0;
       showNotice("Jatuh! Bentar, bangun dulu.");
-      navigator.vibrate?.(200);
     });
     game.events.on("leave", () => (wheelieSeconds = 0));
     game.onFrame((seconds) => {
