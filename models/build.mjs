@@ -20,6 +20,7 @@ const MAX_TRIANGLES = {
   pengendara: 1400,
   warung: 4000,
   gapura: 4000,
+  gapura_tiba: 4000,
   rambu: 800,
   rumah: 4000,
   pos_ronda: 4000,
