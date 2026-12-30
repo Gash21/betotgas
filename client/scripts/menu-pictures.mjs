@@ -98,7 +98,7 @@ const pictures = await page.evaluate(async () => {
     const bike = new BikeView(models, { ...profile, bike: id }, false);
     bike.update(parked, flatRoad, 0.016, new THREE.Vector3(1, 1, 1));
     bike.rider.root.visible = false;
-    draw(`bike-${id}`, bike.root, { from: [4.4, 1.35, -3.1], at: [0, 0.62, 0], fov: 21 });
+    draw(`bike-${id}`, bike.root, { from: [4.4, 1.35, -3.1], at: [0, 0.6, 0], fov: 17.5 });
   }
   for (const { id } of HELMETS) {
     const { figure, neck } = standing({ helmet: id });
@@ -107,7 +107,7 @@ const pictures = await page.evaluate(async () => {
   }
   for (const { id } of OUTFITS.all) {
     const { figure, neck } = standing({ outfit: id, body: "male", helmet: "racing" });
-    draw(`outfit-${id}`, figure, { from: [-1.7, neck + 0.1, -3], at: [0, neck - 0.5, 0.2], fov: 21 });
+    draw(`outfit-${id}`, figure, { from: [-1.7, neck + 0.1, -3], at: [0, neck - 0.36, 0.2], fov: 17 });
   }
   for (const { id } of BODIES) {
     const { figure, neck } = standing({ body: id, helmet: "classic" });
@@ -115,7 +115,7 @@ const pictures = await page.evaluate(async () => {
   }
   for (const { id } of BUILDS) {
     const { figure } = standing({ build: id, body: "male" });
-    draw(`build-${id}`, figure, { from: [-1, 1.1, -5.3], at: [0, 0.87, 0.2], fov: 19, width: 100, height: 180 });
+    draw(`build-${id}`, figure, { from: [-1, 1.1, -5.3], at: [0, 1.13, 0.2], fov: 13, width: 130, height: 150 });
   }
   return drawn;
 });
