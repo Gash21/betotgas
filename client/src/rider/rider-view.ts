@@ -7,6 +7,16 @@ const HIDDEN_IN_COCKPIT = ["waist", "chest", "back_stripe", "neck", "helmet", "h
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.13);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
 
+/** Where the bike wants the rider, in the bike's own frame. Hands are on the grips and feet are soles on the board. */
+export interface RiderPose {
+  leftHand: THREE.Vector3;
+  rightHand: THREE.Vector3;
+  leftFoot: THREE.Vector3;
+  rightFoot: THREE.Vector3;
+  /** 0 is seated, 1 is up on the pegs. */
+  standing: number;
+}
+
 function jacketPrint(): THREE.Mesh {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -55,13 +65,12 @@ export class RiderView {
     this.root.add(this.seated, this.standing, this.eye);
   }
 
-  /** 0 is seated, 1 is up on the pegs. */
-  stand(share: number): void {
-    this.seated.visible = share < 0.5;
+  update({ standing }: RiderPose): void {
+    this.seated.visible = standing < 0.5;
     this.standing.visible = !this.seated.visible;
-    this.seated.position.y = share * STANDING_RISE;
-    this.standing.position.y = (share - 1) * STANDING_RISE;
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, share);
+    this.seated.position.y = standing * STANDING_RISE;
+    this.standing.position.y = (standing - 1) * STANDING_RISE;
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, standing);
   }
 
   showFromCockpit(isCockpit: boolean): void {
