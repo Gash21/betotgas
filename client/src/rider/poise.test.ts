@@ -53,3 +53,13 @@ test("a new place on the road, a pause and a slow frame do not throw the rider a
     expect(tuck).toBeLessThanOrEqual(1);
   }
 });
+
+test("the rider waves at a standstill with the brakes held, as at the start and at the parking spot", () => {
+  const poise = new Poise();
+  let highest = 0;
+  ride(poise, 3, () => {
+    highest = Math.max(highest, poise.posture.gesture!.wave);
+    return { brake: 1 };
+  });
+  expect(highest).toBe(1);
+});

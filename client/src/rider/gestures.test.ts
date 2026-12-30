@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Gestures, type Halt } from "./gestures";
 
-const STILL: Halt = { speed: 0, throttle: 0, brake: 0 };
+const STILL: Halt = { speed: 0, throttle: 0 };
 
 function wait(gestures: Gestures, seconds: number, halt: Partial<Halt> = {}, frame = 1 / 60) {
   const seen = [];
@@ -47,9 +47,9 @@ test("a rider who waits waves for a few seconds, and again much later", () => {
   expect(Math.min(...swings)).toBeLessThan(-0.9);
 });
 
-test("the hand stays on the bars while riding or braking, and is back at once for the throttle", () => {
+test("the hand stays on the bars while the bike moves, and is back at once for the throttle", () => {
   const gestures = new Gestures();
-  for (const halt of [{ speed: 10 }, { brake: 0.7 }]) {
+  for (const halt of [{ speed: 10 }, { speed: 0.3 }]) {
     expect(Math.max(...wait(gestures, 5, halt).map(({ wave }) => wave))).toBe(0);
   }
   wait(gestures, 2.5);

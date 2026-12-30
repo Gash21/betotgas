@@ -71,7 +71,7 @@ export class Poise {
     const acceleration = isNew ? 0 : (speed - this.lastSpeed!) / seconds;
     this.lastSpeed = speed;
     const isMoved = isNew || Math.abs(acceleration) > MOVED_ACCELERATION;
-    this.gestures.update({ speed, throttle, brake }, seconds, isMoved);
+    this.gestures.update({ speed, throttle }, seconds, isMoved);
     if (isMoved) this.posture.tuck = wanted;
     const settling = wanted > this.posture.tuck ? TUCK_SECONDS : SIT_UP_SECONDS;
     this.posture.tuck += (wanted - this.posture.tuck) * (1 - Math.exp(-seconds / settling));
