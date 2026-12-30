@@ -88,4 +88,4 @@ A change to ride feel or frame rate needs a test on a real phone. A desktop or h
 
 ## Skills
 
-`sculta-model` for 3D models, `bike-model` for motorbikes, `ride-feel` for physics and handling, `netcode` for multiplayer.
+`sculta-model` for 3D models, `bike-model` for motorbikes, `rider-outfit` for clothes, helmets and the rider's body, `ride-feel` for physics and handling, `netcode` for multiplayer.

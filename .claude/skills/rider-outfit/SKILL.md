@@ -1,0 +1,104 @@
+---
+name: rider-outfit
+description: Add or change what the rider in Betot Gas wears or how the rider looks. Use for a new helmet, jacket, gloves, hair or rain suit, for mixing pieces into a new outfit, for the male or female body, for the riding posture, and for "the rider looks like a toy", "a mannequin" or "compare it with a real rider". Read the sculta-model skill first for the language and budgets.
+---
+
+# Rider outfits
+
+A rider is put together from pieces. An outfit is one small file that names the pieces.
+
+## Make an outfit from pieces that exist
+
+Create `client/src/content/outfits/<id>.ts`. It is found by itself.
+
+```ts
+export default {
+  id: "adventure-f", name: "Petualang", body: "female",
+  jacket: "touring", helmet: "adventure", gloves: "touring", hair: "kuncir", colors: {},
+} satisfies OutfitSpec;
+```
+
+`colors` replaces the colour of a material by its name, such as `{ jacket: "#2b2f33" }`. `hair` is optional.
+
+## Add a piece
+
+The file name decides where it belongs. Add `models/src/<name>.sculta`, build it, and commit the GLB with it. No list needs an edit.
+
+| Slot | File | Groups it must have | Most triangles |
+|---|---|---|---|
+| Jacket | `jaket_<id>` | `torso`, `upper_arm_*`, `lower_arm_*` | 2,850 |
+| Helmet | `helm_<id>` | `head`, with its own neck | 1,800 |
+| Gloves | `sarung_<id>` | `hand_*` | 700 |
+| Hair | `rambut_<id>` | `head` | 250 |
+| Legs and boots | `pengendara` | `thigh_*`, `shin_*`, `foot_*` | 1,400 |
+
+`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 7,000.
+
+- A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
+- Hair is added to the helmet and does not replace it.
+- Keep the pivots of the existing pieces, or the arms and legs come apart:
+
+| Group | Pivot |
+|---|---|
+| `torso` | (0, 0.32, 0.87) |
+| `head` | (0, 0.135, 1.575) |
+| `upper_arm_left` | (0.200, 0.225, 1.355) |
+| `lower_arm_left` | (0.335, 0.05, 1.13) |
+| `hand_left` | (0.315, -0.245, 1.095) |
+| `thigh_left` | (0.09, 0.30, 0.90) |
+| `shin_left` | (0.185, -0.09, 0.80) |
+| `foot_left` | (0.165, -0.09, 0.50) |
+
+## Materials
+
+| Name | Use |
+|---|---|
+| `fabric` | Cloth in the rider's colour |
+| `paint` | Glossy parts in the rider's colour, such as a helmet stripe |
+| `jacket`, `denim` | Cloth in its own colour |
+| `reflective` | Light strips |
+| `helmet`, `visor`, `dark`, `leather`, `skin`, `hair` | As named |
+
+Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `client/src/rider/cloth.ts`. Do not model them. A new cloth material must be added to `CLOTH` in `rider-view.ts`. Keep the rider's colour visible on the back, because that is how friends tell each other apart.
+
+## Steps
+
+1. **Find photos of real gear** from the side, from behind and up close. Keep them in a temporary folder, never in the repository.
+2. **Write down what differs** between the photo and our rider before changing anything.
+3. **Build:** `cd models && npm run build -- helm_racing`. A piece over its budget is not copied to the client, so the next photo still shows the old one.
+4. **Take photos in the game's own light:**
+
+   ```sh
+   cd client
+   npm run outfit-studio -- shots matic:male:touring:racing:touring adventure:female:touring:classic:touring:kuncir
+   ```
+
+   Each look is `<bike>:<body>:<jacket>:<helmet>:<gloves>[:<hair>]` and gives a side, back, front, standing, head and hands photo.
+5. **Compare with the photos**, fix, and repeat. Show the photos to the person who asked before opening a pull request.
+6. **Check the cockpit** with `npm run screenshots -- shots cockpit adventure-cockpit`, then run the client checks.
+
+## What makes a rider read as real
+
+- Limbs taper. A sleeve is about 8 cm in radius at the shoulder and 4.5 cm at the wrist. A straight tube with a ball at each joint looks like a mannequin.
+- Shoulders slope into the arms, and the chest is wide enough to swallow the top of the sleeve.
+- The helmet almost touches the collar. A visible neck looks like a doll.
+- A helmet is longer than it is wide, and the chin sticks out past the brow. It is not a ball.
+- The jacket has a collar, a hem over the hips and a zip.
+- The back is bent forward. The lean when seated is `SEATED_LEAN` in `joints.ts`.
+- Cloth is matt. Glossy bike paint on a jacket looks like plastic.
+- Fingers wrap around the grip.
+
+## Things that went wrong before
+
+- The head moves forward when the rider leans, so hair that hangs right in the rest pose sinks into the back. Look at the seated and the standing photo.
+- The print on the back is a separate curved plane in `rider-view.ts`. Move it when the back of the jacket changes shape.
+- Give every `sweep`, `ellipse2d` and `sphere` its `segs`. Round caps on small rings and an unseen face cost hundreds of triangles.
+- A part that lies almost level with the helmet surface comes out jagged. Sink its edge into the shell.
+
+## Bodies
+
+`client/src/rider/proportions.ts` turns the drawn male body into the female one: narrower shoulders and waist, slimmer arms, same limb lengths. Every piece fits both, so never draw a piece twice.
+
+## Brands
+
+Real shapes are fine. Logos, model names and the graphics of a real helmet or jacket are not. Draw your own.
