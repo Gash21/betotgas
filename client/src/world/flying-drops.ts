@@ -43,8 +43,10 @@ export class FlyingDrops {
 
   fall(seconds: number): void {
     const { positions } = this;
+    this.points.visible = false;
     for (let drop = 0; drop < this.count; drop++) {
       if (this.secondsLeft[drop]! <= 0) continue;
+      this.points.visible = true;
       this.secondsLeft[drop]! -= seconds;
       if (this.secondsLeft[drop]! <= 0) {
         positions.setY(drop, BELOW_THE_WORLD);
@@ -57,7 +59,7 @@ export class FlyingDrops {
         positions.getY(drop) + velocity.y * seconds, positions.getZ(drop) + velocity.z * seconds,
       );
     }
-    positions.needsUpdate = true;
+    if (this.points.visible) positions.needsUpdate = true;
   }
 
   private get positions(): THREE.BufferAttribute {

@@ -19,7 +19,7 @@ export class Puffs {
   constructor(private readonly count: number) {
     this.velocities = new Float32Array(count * 3);
     this.thickness = new Float32Array(count);
-    this.age = new Float32Array(count).fill(PUFF_SECONDS);
+    this.age = new Float32Array(count).fill(Infinity);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3).fill(BELOW_THE_WORLD), 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -55,8 +55,10 @@ export class Puffs {
     const [position, size, fade] = [this.attribute("position"), this.attribute("puffSize"), this.attribute("fade")];
     const { velocities, age } = this;
     const slowed = Math.exp(-AIR_DRAG * seconds);
+    this.points.visible = false;
     for (let puff = 0; puff < this.count; puff++) {
       if (age[puff]! >= PUFF_SECONDS) continue;
+      this.points.visible = true;
       age[puff]! += seconds;
       const share = Math.min(age[puff]! / PUFF_SECONDS, 1);
       if (share === 1) {
@@ -72,7 +74,7 @@ export class Puffs {
       size.setX(puff, START_SIZE + (GROWS_TO - START_SIZE) * Math.sqrt(share));
       fade.setX(puff, this.thickness[puff]! * (1 - share) ** 1.5);
     }
-    position.needsUpdate = size.needsUpdate = fade.needsUpdate = true;
+    if (this.points.visible) position.needsUpdate = size.needsUpdate = fade.needsUpdate = true;
   }
 
   private attribute(name: string): THREE.BufferAttribute {
