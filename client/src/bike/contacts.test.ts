@@ -83,6 +83,8 @@ const DRAWN_JOINTS: RestJoints = {
 
 const EVERY_BODY = BODIES.flatMap(({ id: body }) => BUILDS.map(({ id: build }) => ({ body, build })));
 
+const POSTURES = [undefined, { tuck: 0, sway: -0.12, lift: 0.04 }, { tuck: 0.5, sway: 0, lift: 0 }, { tuck: 1, sway: 0.12, lift: 0 }];
+
 test.each(EVERY_BODY)("a $build $body rider reaches the grips and footrests of every bike", (look) => {
   const rest = shapeJoints(DRAWN_JOINTS, proportionsOf(look));
   const joints = new Joints(rest);
@@ -90,8 +92,8 @@ test.each(EVERY_BODY)("a $build $body rider reaches the grips and footrests of e
   const [arm, leg] = ([["upper_arm", "lower_arm", "hand"], ["thigh", "shin", "foot"]] as const).map(([start, middle, end]) =>
     rest[`${start}_left`].distanceTo(rest[`${middle}_left`]) + rest[`${middle}_left`].distanceTo(rest[`${end}_left`]));
   for (const { id, fit } of BIKES.all) {
-    for (const standing of [0, 0.5, 1]) for (const [steer, speed, lean] of [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [-1, 10, -0.8], [1, 10, 0.8]] as const) {
-      const pose = { ...restingRider(fit), standing, lean };
+    for (const posture of POSTURES) for (const standing of [0, 0.5, 1]) for (const [steer, speed, lean] of [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [-1, 10, -0.8], [1, 10, 0.8]] as const) {
+      const pose = { ...restingRider(fit), standing, lean, posture };
       holdGrips(pose, fit, forkAngle(steer, speed));
       joints.solve(pose);
       for (const side of SIDES) {
@@ -100,6 +102,25 @@ test.each(EVERY_BODY)("a $build $body rider reaches the grips and footrests of e
         expect(position[`thigh_${side}`].distanceTo(position[`foot_${side}`]), `leg on ${where}`).toBeLessThan(leg! * 0.99);
       }
     }
+  }
+});
+
+test.each(EVERY_BODY)("a $build $body rider has loose arms on every bike, and bows down only at speed", (look) => {
+  const rest = shapeJoints(DRAWN_JOINTS, proportionsOf(look));
+  const joints = new Joints(rest);
+  const arm = rest.upper_arm_left.distanceTo(rest.lower_arm_left) + rest.lower_arm_left.distanceTo(rest.hand_left);
+  const sit = (fit: (typeof BIKES.all)[number]["fit"], tuck: number) => {
+    joints.solve({ ...restingRider(fit), posture: { tuck, sway: 0, lift: 0 } });
+    const { chest, head, upper_arm_left: shoulder, hand_left: hand } = joints.position;
+    return { reach: shoulder.distanceTo(hand) / arm, bow: Math.atan2(chest.z - head.z, head.y - chest.y), headHeight: head.y };
+  };
+  for (const { id, fit } of BIKES.all) {
+    const [relaxed, tucked] = [sit(fit, 0), sit(fit, 1)];
+    expect(relaxed.reach, id).toBeLessThan(0.92);
+    expect(tucked.reach, id).toBeLessThan(0.9);
+    expect(relaxed.bow, id).toBeLessThan(0.35);
+    expect(tucked.bow, id).toBeGreaterThan(relaxed.bow + 0.2);
+    expect(tucked.headHeight, id).toBeLessThan(relaxed.headHeight - 0.05);
   }
 });
 
