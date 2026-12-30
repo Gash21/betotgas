@@ -28,11 +28,11 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 |---|---|---|---|
 | Jacket | `jaket_<id>` | `torso`, `upper_arm_*`, `lower_arm_*` | 2,850 |
 | Helmet | `helm_<id>` | `head`, with its own neck | 1,800 |
-| Gloves | `sarung_<id>` | `hand_*` | 700 |
+| Gloves | `sarung_<id>` | `hand_*` | 2,600 |
 | Hair | `rambut_<id>` | `head` | 250 |
 | Legs and boots | `pengendara` | `thigh_*`, `shin_*`, `foot_*` | 1,400 |
 
-`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 7,000.
+`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 8,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
@@ -88,7 +88,7 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 - The jacket has a collar, a hem over the hips and a zip.
 - The back is bent forward. The lean when seated is `SEATED_LEAN` in `joints.ts`.
 - Cloth is matt. Glossy bike paint on a jacket looks like plastic.
-- Fingers wrap around the grip.
+- Fingers wrap around the grip, bend at two knuckles and differ in length. Next to the middle finger, the ring finger is about 0.93, the index 0.90 and the little finger 0.75.
 
 ## Things that went wrong before
 
