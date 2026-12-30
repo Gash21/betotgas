@@ -139,7 +139,7 @@ export class BikeView {
       return copy;
     };
 
-    const bikeModels = models.bikes.get(look.bike) ?? [...models.bikes.values()][0]!;
+    const bikeModels = models.bikes.get(BIKES.get(look.bike).id) ?? [...models.bikes.values()][0]!;
     this.near = personalize(bikeModels.near);
     this.far = personalize(bikeModels.far);
     const part = (partName: string) => {
