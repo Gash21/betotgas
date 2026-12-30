@@ -34,6 +34,7 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 - Add a camera with `game.cameraViews`, and a pause menu entry with `slots.settings`.
 - Set `isOffByDefault: true` while it is unfinished, and open the game with `?with=<name>` to try it.
 - Keep a choice on the phone with `defineSetting` from `game/settings.ts`.
+- Keep what the rider earned or built with `game.progress`, under the feature's own name. It follows the rider to a new phone.
 - Talk to the same feature on the other phones with `game.roomMessages`.
 - If a feature needs something `Game` does not offer, change `Game` in its own pull request first.
 
