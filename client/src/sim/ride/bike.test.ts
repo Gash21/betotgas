@@ -29,6 +29,14 @@ function stoppingDistance(input: Partial<RideInput>, on = flatRoad): number {
   return state.s - 10;
 }
 
+test("waiting on the brakes does not load the tyres, so the bike pulls away straight", () => {
+  const bend = { ...flatRoad, at: () => ({ ...flatRoad.at(), curvature: -0.005 }) };
+  const waited = rideFor(3, startingState(), { frontBrake: 1, rearBrake: 1 }, bend);
+  expect(waited).toMatchObject({ speed: 0, frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0 });
+  const away = (state: RideState) => rideFor(1, state, { throttle: 1 }, bend).d;
+  expect(away(waited)).toBeCloseTo(away(startingState()), 3);
+});
+
 test("reaches 60 km/h in 5 to 8 seconds and tops out near 110 km/h", () => {
   expect(rideFor(5, startingState(), { throttle: 1 }).speed).toBeLessThan(kmh(60));
   expect(rideFor(8, startingState(), { throttle: 1 }).speed).toBeGreaterThan(kmh(60));
