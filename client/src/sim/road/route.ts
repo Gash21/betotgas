@@ -16,6 +16,22 @@ export interface Stretch {
   end: number;
 }
 
+/** A large building on level land of its own, with a lawn down to the road. */
+export interface Building {
+  /** The name of its model file. */
+  model: string;
+  s: number;
+  d: number;
+  /** Radians to the left, from facing the road. */
+  turn: number;
+  /** Metres of its floor above the road at `s`. */
+  height: number;
+  /** Metres of level land around it. */
+  radius: number;
+  /** Two lines on a wall beside the road, before the building. */
+  sign?: readonly [string, string];
+}
+
 /** Everything that makes one road different from another. */
 export interface RouteSpec {
   /** Lowercase letters, digits and dashes, at most 24. Sent to the server. */
@@ -41,6 +57,7 @@ export interface RouteSpec {
   mist?: readonly Stretch[];
   /** Known places and bends in the order they are passed. The map names them. */
   landmarks?: readonly { s: number; name: string }[];
+  buildings?: readonly Building[];
   speedBumps: readonly number[];
   potholes?: readonly Pothole[];
   wetZone: Stretch;
