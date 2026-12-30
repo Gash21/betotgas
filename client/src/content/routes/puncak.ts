@@ -11,9 +11,13 @@ export default {
   tea: [{ start: 60, end: 2260 }, { start: 3380, end: 3980 }],
   mist: [{ start: 2200, end: 3500 }],
   landmarks: [
-    { s: 225, name: "Letter S" }, { s: 760, name: "Masjid Atta'awun" }, { s: 1105, name: "Huruf Puncak" },
+    { s: 225, name: "Letter S" }, { s: 783, name: "Masjid Atta'awun" }, { s: 1105, name: "Huruf Puncak" },
     { s: 1764, name: "Letter U" }, { s: 3115, name: "Telaga Warna" }, { s: 3250, name: "Puncak Pass" },
   ],
+  buildings: [{
+    model: "masjid_attaawun", s: 783, d: 45, turn: -0.35, height: 4.5, radius: 28,
+    sign: ["MASJID ATTA'AWUN", "Cisarua, Puncak"],
+  }],
   speedBumps: [],
   wetZone: { start: 2640, end: 3060 },
   stops: [

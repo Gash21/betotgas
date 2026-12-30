@@ -1,5 +1,7 @@
 import type { Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { RouteSpec } from "../sim/road/route";
+import { BUILDINGS } from "./buildings";
 import { BIKES } from "./catalog";
 import gapuraUrl from "./models/gapura.glb?url";
 import clotheslineUrl from "./models/jemuran.glb?url";
@@ -27,12 +29,15 @@ export interface Models {
   guardPost: Object3D;
   hut: Object3D;
   clothesline: Object3D;
+  /** The large buildings of this route, by the names it uses. */
+  buildings: ReadonlyMap<string, Object3D>;
 }
 
-export async function loadModels(onProgress: (share: number) => void): Promise<Models> {
+export async function loadModels(onProgress: (share: number) => void, route?: RouteSpec): Promise<Models> {
   const loader = new GLTFLoader();
   const pieceCount = Object.values(WARDROBE).reduce((sum, pieces) => sum + pieces.size, 0);
-  const modelCount = SHARED_MODEL_COUNT + BIKES.all.length * 2 + pieceCount;
+  const buildingUrls = new Map((route?.buildings ?? []).map(({ model }) => [model, BUILDINGS.get(model)!]));
+  const modelCount = SHARED_MODEL_COUNT + BIKES.all.length * 2 + pieceCount + buildingUrls.size;
   let loaded = 0;
   const load = async (url: string): Promise<Object3D> => {
     const { scene } = await loader.loadAsync(url);
@@ -42,15 +47,15 @@ export async function loadModels(onProgress: (share: number) => void): Promise<M
   const loadPieces = async (pieces: ReadonlyMap<string, string>) =>
     new Map(await Promise.all([...pieces].map(async ([name, url]) => [name, await load(url)] as const)));
   const [
-    bikes, jacket, helmet, gloves, hair, rider, warung, gate, curveSign, house, guardPost, hut, clothesline,
+    bikes, jacket, helmet, gloves, hair, rider, warung, gate, curveSign, house, guardPost, hut, clothesline, buildings,
   ] = await Promise.all([
     Promise.all(BIKES.all.map(async ({ id, near, far }) => [id, { near: await load(near), far: await load(far) }] as const)),
     loadPieces(WARDROBE.jacket), loadPieces(WARDROBE.helmet), loadPieces(WARDROBE.gloves), loadPieces(WARDROBE.hair),
     load(riderUrl), load(warungUrl), load(gapuraUrl), load(signUrl),
-    load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl),
+    load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadPieces(buildingUrls),
   ]);
   return {
     bikes: new Map(bikes), rider, wardrobe: { jacket, helmet, gloves, hair },
-    warung, gate, curveSign, house, guardPost, hut, clothesline,
+    warung, gate, curveSign, house, guardPost, hut, clothesline, buildings,
   };
 }
