@@ -26,6 +26,16 @@ const WRIST_FROM_GRIP = new THREE.Vector3(0.005, 0.023, 0.04);
 const SEATED_ELBOW = new THREE.Vector3(0.077, -0.095, 0.06);
 const STANDING_ELBOW = new THREE.Vector3(0.127, 0, 0.04);
 const KNEE = new THREE.Vector3(0.06, 0.06, -0.16);
+/** Radians the bike leans when the rider hangs in as far as they go. */
+const FULL_LEAN = 0.75;
+const HIP_TO_INSIDE = 0.045;
+const TORSO_ROLL_TO_INSIDE = 0.17;
+const TORSO_TURN_TO_INSIDE = 0.12;
+const INNER_KNEE_OPENS = 0.17;
+/** Riders keep their eyes near the horizon while the bike drops away. */
+const HEAD_STAYS_LEVEL = 0.55;
+/** On the pegs the bike leans under a rider who stays upright. */
+const STANDING_HANGS_OUT = -0.8;
 
 const outward = (side: Side) => (side === "left" ? -1 : 1);
 
@@ -86,10 +96,14 @@ export class Joints {
 
   solve(pose: RiderPose): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look } = pose;
     const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
+    const bend = THREE.MathUtils.clamp(bikeLean / FULL_LEAN, -1, 1);
+    const toRight = bend * THREE.MathUtils.lerp(1, STANDING_HANGS_OUT, standing);
+    const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE;
 
     position.torso.copy(rest.torso).addScaledVector(STANDING_HIP_SHIFT, standing);
+    position.torso.x += toRight * HIP_TO_INSIDE;
     for (const side of SIDES) {
       const hand = position[`hand_${side}`];
       hand.copy(WRIST_FROM_GRIP);
@@ -105,7 +119,7 @@ export class Joints {
     const lean = THREE.MathUtils.lerp(SEATED_LEAN, STANDING_LEAN, standing);
     let extraLean = 0;
     for (let step = 0; step < REACH_STEPS; step++) {
-      turn.torso.setFromEuler(this.angles.set(-lean - extraLean, barAngle * TORSO_TURN_SHARE, 0));
+      turn.torso.setFromEuler(this.angles.set(-lean - extraLean, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
       let missing = 0;
       for (const side of SIDES) {
         this.carry(`upper_arm_${side}`, turn.torso);
@@ -116,13 +130,14 @@ export class Joints {
     }
     this.carry("head", turn.torso);
     position.head.addScaledVector(STANDING_HEAD_SHIFT, standing);
-    turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, 0, 0));
+    turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, -look, bikeLean * HEAD_STAYS_LEVEL));
 
     for (const side of SIDES) {
       this.pole.lerpVectors(SEATED_ELBOW, STANDING_ELBOW, standing);
       this.pole.x *= outward(side);
       this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
       this.pole.copy(KNEE);
+      this.pole.x += Math.max(outward(side) * bend, 0) * (1 - standing) * INNER_KNEE_OPENS;
       this.pole.x *= outward(side);
       this.reach(side, "thigh", "shin", "foot", this.legLength);
     }

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { expect, test } from "vitest";
-import { BIKES } from "../content/catalog";
-import { forkAngle, holdGrips, placeDashboard, restingRider } from "./contacts";
+import { BIKES, ROUTES } from "../content/catalog";
+import { createRoad } from "../sim/road/road";
+import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 
 const { fit } = BIKES.get("matic");
 
@@ -18,6 +19,14 @@ test("steering right pulls the right hand back and pushes the left hand forward"
   holdGrips(rider, fit, forkAngle(1, 0));
   expect(rider.rightHand.z).toBeGreaterThan(straight + 0.08);
   expect(rider.leftHand.z).toBeLessThan(straight - 0.08);
+});
+
+test("the rider looks towards the bend before it starts, and ahead when parked", () => {
+  const road = createRoad(ROUTES.get("bukit-kopi"));
+  const straightBeforeRightBend = 76;
+  expect(road.at(straightBeforeRightBend).curvature).toBeLessThan(0.005);
+  expect(lookIntoBend(road, straightBeforeRightBend, 0, 14)).toBeGreaterThan(0.1);
+  expect(lookIntoBend(road, straightBeforeRightBend, 0, 0)).toBe(0);
 });
 
 test("the bars turn less at speed", () => {

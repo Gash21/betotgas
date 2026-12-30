@@ -18,7 +18,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 
-for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "", steer, width = 844, height = 390 } of scenes) {
+for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "", steer, thumbSteer, frames = SETTLE_FRAMES, width = 844, height = 390 } of scenes) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", ({ message }) => errors.push(`${name}: ${message}`));
   // A fixed clock and fixed random numbers make two runs of the same code look the same.
@@ -37,8 +37,15 @@ for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "
   await page.click("#ride-alone");
   for (const key of keys) await page.keyboard.press(key);
   if (steer) await page.keyboard.down(steer);
+  if (thumbSteer) {
+    const pad = await page.locator("#steer-pad").boundingBox();
+    const [x, y] = [pad.x + pad.width / 2, pad.y + pad.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + thumbSteer, y);
+  }
   await page.evaluate(([s, speed]) => window.jumpTo(s, speed), [s, speed]);
-  for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
+  for (let frame = 0; frame < frames; frame++) {
     await page.evaluate((milliseconds) => new Promise((done) => {
       window.advanceClock(milliseconds);
       requestAnimationFrame(() => requestAnimationFrame(done));
