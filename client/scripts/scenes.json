@@ -9,6 +9,7 @@
   { "name": "matic-sport-cockpit", "s": 82, "speed": 12, "bike": "matic-sport", "keys": ["KeyC"] },
   { "name": "footrest-sparks", "s": 205, "speed": 15, "thumbSteer": -200, "frames": 10 },
   { "name": "bend-cockpit", "s": 205, "speed": 14, "thumbSteer": -200, "keys": ["KeyC"] },
+  { "name": "photographer", "s": 198, "speed": 13, "frames": 8 },
   { "name": "drone-follow", "s": 205, "speed": 11, "keys": ["KeyV"] },
   { "name": "drone-orbit", "s": 460, "speed": 11, "keys": ["KeyV", "KeyB"], "frames": 10 },
   { "name": "drone-free", "s": 82, "speed": 11, "keys": ["KeyV", "KeyB", "KeyB"] },
