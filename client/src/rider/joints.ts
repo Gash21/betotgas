@@ -1,0 +1,148 @@
+import * as THREE from "three";
+import type { RiderPose } from "./rider-view";
+
+export const SIDES = ["left", "right"] as const;
+export type Side = (typeof SIDES)[number];
+export const LIMB_PARTS = ["upper_arm", "lower_arm", "hand", "thigh", "shin", "foot"] as const;
+export type LimbPart = (typeof LIMB_PARTS)[number];
+export type LimbName = `${LimbPart}_${Side}`;
+export type JointName = "torso" | "head" | LimbName;
+export const LIMBS = SIDES.flatMap((side) => LIMB_PARTS.map((part) => `${part}_${side}` as const));
+
+/** Where each part turns, as the model was drawn, in the bike's own frame. */
+export type RestJoints = Record<JointName, THREE.Vector3>;
+
+const STANDING_HIP_SHIFT = new THREE.Vector3(0, 0.2, -0.02);
+const STANDING_LEAN = THREE.MathUtils.degToRad(20);
+const STANDING_HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
+const STANDING_NOD = THREE.MathUtils.degToRad(8);
+const TORSO_TURN_SHARE = 0.6;
+const LONGEST_REACH = 0.97;
+const MOST_EXTRA_LEAN = 0.5;
+const REACH_STEPS = 4;
+const ANKLE_HEIGHT = 0.12;
+const WRIST_FROM_GRIP = new THREE.Vector3(0.005, 0.023, 0.04);
+const SEATED_ELBOW = new THREE.Vector3(0.077, -0.095, 0.06);
+const STANDING_ELBOW = new THREE.Vector3(0.127, 0, 0.04);
+const KNEE = new THREE.Vector3(0.06, 0.06, -0.16);
+
+const outward = (side: Side) => (side === "left" ? -1 : 1);
+
+/** Finds the elbow or knee between two ends, bent towards `pole`. */
+export function bendLimb(
+  start: THREE.Vector3, end: THREE.Vector3, upper: number, lower: number, pole: THREE.Vector3, middle: THREE.Vector3,
+): void {
+  const alongX = end.x - start.x;
+  const alongY = end.y - start.y;
+  const alongZ = end.z - start.z;
+  const span = Math.hypot(alongX, alongY, alongZ);
+  const reach = THREE.MathUtils.clamp(span, Math.abs(upper - lower) + 1e-4, upper + lower);
+  const toMiddle = (upper ** 2 - lower ** 2 + reach ** 2) / (2 * reach);
+  const bend = Math.sqrt(Math.max(upper ** 2 - toMiddle ** 2, 0));
+  middle.set(alongX / span, alongY / span, alongZ / span);
+  const poleAlong = pole.dot(middle);
+  const sideX = pole.x - middle.x * poleAlong;
+  const sideY = pole.y - middle.y * poleAlong;
+  const sideZ = pole.z - middle.z * poleAlong;
+  const sideScale = bend / Math.hypot(sideX, sideY, sideZ);
+  middle.multiplyScalar(toMiddle).add(start);
+  middle.x += sideX * sideScale;
+  middle.y += sideY * sideScale;
+  middle.z += sideZ * sideScale;
+}
+
+/** Turns a `RiderPose` into the place and turn of every part of the body. */
+export class Joints {
+  readonly position: RestJoints;
+  readonly turn: Record<JointName, THREE.Quaternion>;
+  private readonly armLength: { upper: number; lower: number };
+  private readonly legLength: { upper: number; lower: number };
+  private readonly rest: RestJoints;
+  private readonly restDirection = {} as Record<LimbName, THREE.Vector3>;
+  private readonly pole = new THREE.Vector3();
+  private readonly direction = new THREE.Vector3();
+  private readonly angles = new THREE.Euler(0, 0, 0, "YXZ");
+
+  constructor(rest: RestJoints) {
+    this.rest = rest;
+    const names = Object.keys(rest) as JointName[];
+    this.position = Object.fromEntries(names.map((name) => [name, rest[name].clone()])) as RestJoints;
+    this.turn = Object.fromEntries(names.map((name) => [name, new THREE.Quaternion()])) as Record<JointName, THREE.Quaternion>;
+    this.armLength = {
+      upper: rest.upper_arm_left.distanceTo(rest.lower_arm_left),
+      lower: rest.lower_arm_left.distanceTo(rest.hand_left),
+    };
+    this.legLength = {
+      upper: rest.thigh_left.distanceTo(rest.shin_left),
+      lower: rest.shin_left.distanceTo(rest.foot_left),
+    };
+    for (const side of SIDES) {
+      for (const [from, to] of [["upper_arm", "lower_arm"], ["lower_arm", "hand"], ["thigh", "shin"], ["shin", "foot"]] as const) {
+        this.restDirection[`${from}_${side}`] = rest[`${to}_${side}`].clone().sub(rest[`${from}_${side}`]).normalize();
+      }
+    }
+  }
+
+  solve(pose: RiderPose): void {
+    const { rest, position, turn } = this;
+    const { standing, leftHand, rightHand } = pose;
+    const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
+
+    position.torso.copy(rest.torso).addScaledVector(STANDING_HIP_SHIFT, standing);
+    for (const side of SIDES) {
+      const hand = position[`hand_${side}`];
+      hand.copy(WRIST_FROM_GRIP);
+      hand.x *= -outward(side);
+      hand.applyEuler(this.angles.set(0, barAngle, 0)).add(pose[`${side}Hand`]);
+      turn[`hand_${side}`].setFromEuler(this.angles);
+      position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
+      this.carry(`thigh_${side}`);
+    }
+
+    const longestArm = (this.armLength.upper + this.armLength.lower) * LONGEST_REACH;
+    const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
+    let extraLean = 0;
+    for (let step = 0; step < REACH_STEPS; step++) {
+      turn.torso.setFromEuler(this.angles.set(-STANDING_LEAN * standing - extraLean, barAngle * TORSO_TURN_SHARE, 0));
+      let missing = 0;
+      for (const side of SIDES) {
+        this.carry(`upper_arm_${side}`, turn.torso);
+        missing = Math.max(missing, position[`upper_arm_${side}`].distanceTo(position[`hand_${side}`]) - longestArm);
+      }
+      if (missing === 0) break;
+      extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
+    }
+    this.carry("head", turn.torso);
+    position.head.addScaledVector(STANDING_HEAD_SHIFT, standing);
+    turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, 0, 0));
+
+    for (const side of SIDES) {
+      this.pole.lerpVectors(SEATED_ELBOW, STANDING_ELBOW, standing);
+      this.pole.x *= outward(side);
+      this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
+      this.pole.copy(KNEE);
+      this.pole.x *= outward(side);
+      this.reach(side, "thigh", "shin", "foot", this.legLength);
+    }
+  }
+
+  /** Moves a joint along with the torso. */
+  private carry(name: JointName, torsoTurn?: THREE.Quaternion): void {
+    const moved = this.position[name].copy(this.rest[name]).sub(this.rest.torso);
+    if (torsoTurn) moved.applyQuaternion(torsoTurn);
+    moved.add(this.position.torso);
+  }
+
+  private reach(side: Side, upper: LimbPart, lower: LimbPart, end: LimbPart, length: { upper: number; lower: number }): void {
+    const start = this.position[`${upper}_${side}`];
+    const middle = this.position[`${lower}_${side}`];
+    const tip = this.position[`${end}_${side}`];
+    bendLimb(start, tip, length.upper, length.lower, this.pole, middle);
+    this.point(`${upper}_${side}`, start, middle);
+    this.point(`${lower}_${side}`, middle, tip);
+  }
+
+  private point(name: LimbName, from: THREE.Vector3, to: THREE.Vector3): void {
+    this.turn[name].setFromUnitVectors(this.restDirection[name], this.direction.subVectors(to, from).normalize());
+  }
+}

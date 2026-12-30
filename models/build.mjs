@@ -14,7 +14,6 @@ const MAX_TRIANGLES = {
   matic: 14000,
   matic_far: 2000,
   pengendara: 7000,
-  pengendara_berdiri: 7000,
   warung: 4000,
   gapura: 4000,
   rambu: 800,
