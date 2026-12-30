@@ -23,7 +23,7 @@ export default {
 
     const heading = () => game.road.at(game.ride.s).heading + game.ride.heading;
     const aim = () => target.copy(game.bike.root.position).setY(game.bike.root.position.y + BIKE_MIDDLE);
-    const canLook = () => game.screen === "menu" || game.screen === "pause";
+    const canLook = () => !game.isPlaying || game.screen === "pause";
 
     const startLooking = () => {
       isSpinning = false;
@@ -82,14 +82,14 @@ export default {
 
     // The cockpit view claims every frame it can, so this one has to come first.
     game.cameraViews.unshift((_, seconds) => {
-      if (game.screen !== "menu" && !(game.screen === "pause" && isLooking)) return false;
+      if (game.isPlaying && !(game.screen === "pause" && isLooking)) return false;
       if (isSpinning) orbit.spin(seconds);
       orbit.place(camera.position, aim(), heading());
       camera.position.y = Math.max(camera.position.y, lowestCamera(game.road, game.ride.s, camera.position.x, camera.position.z));
       camera.fov = camera.aspect < 1 ? 74 : 50;
       camera.updateProjectionMatrix();
       camera.lookAt(target);
-      if (game.screen === "menu") {
+      if (!game.isPlaying) {
         // Moves the bike to the middle of what the menu leaves free, beside it or above it.
         const { offsetWidth, offsetHeight } = find(document.body, "#menu");
         const covered = offsetWidth / window.innerWidth;

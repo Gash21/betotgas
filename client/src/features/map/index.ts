@@ -46,7 +46,7 @@ export default {
     const friends = new Map<number, SVGCircleElement>();
 
     game.onFrame(() => {
-      if (game.screen === "menu") return;
+      if (!game.isPlaying) return;
       const { s } = game.ride;
       move(rider, place(s));
       ridden.style.strokeDashoffset = String(1 - Math.min(s / road.length, 1));

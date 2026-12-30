@@ -148,7 +148,7 @@ test("both sides mirror each other when riding straight", () => {
 });
 
 const gesturing = (footDown: number, wave = 0, waveSwing = 0, standing = 0, lean = 0): RiderPose =>
-  ({ ...poseAt(standing, 0, lean), posture: { tuck: 0, sway: 0, lift: 0, gesture: { footDown, wave, waveSwing } } });
+  ({ ...poseAt(standing, 0, lean), posture: { tuck: 0, sway: 0, lift: 0, hang: 0, nod: 0, gesture: { footDown, wave, waveSwing } } });
 const BALL_OF_LEFT_FOOT = at(-0.165, 0.38, -0.22);
 
 test("the left foot stands on the road at a stop, also on a leaning bike, and the right one stays on its rest", () => {
