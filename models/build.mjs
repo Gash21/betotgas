@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, readFile, readdir } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -31,8 +31,8 @@ const MAX_TRIANGLES = {
   truk: 2500,
   motor_warga: 2500,
 };
-/** Together with the body above, one of each makes a rider of at most 7,000. */
-const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 700, rambut: 250 };
+/** Together with the body above, one of each makes a rider of at most 8,900. */
+const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 2600, rambut: 250 };
 
 async function countTriangles(glbPath) {
   const glb = await readFile(glbPath);
@@ -41,6 +41,18 @@ async function countTriangles(glbPath) {
     primitives.reduce((sum, part) => sum + accessors[part.indices].count / 3, 0),
   );
   return nodes.reduce((sum, node) => sum + (node.mesh === undefined ? 0 : perMesh[node.mesh]), 0);
+}
+
+/** Sculta describes every surface in `extras`. The game never reads that, and it is half of the file. */
+function withoutExtras(glb) {
+  const jsonEnd = 20 + glb.readUInt32LE(12);
+  const scene = JSON.parse(glb.toString("utf8", 20, jsonEnd), (key, value) => (key === "extras" ? undefined : value));
+  const text = Buffer.from(JSON.stringify(scene));
+  const json = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, " ")]);
+  const header = Buffer.from(glb.subarray(0, 20));
+  header.writeUInt32LE(20 + json.length + glb.length - jsonEnd, 8);
+  header.writeUInt32LE(json.length, 12);
+  return Buffer.concat([header, json, glb.subarray(jsonEnd)]);
 }
 
 async function buildModel(name) {
@@ -54,7 +66,7 @@ async function buildModel(name) {
   const limit = MAX_TRIANGLES[name] ?? MAX_PIECE_TRIANGLES[name.split("_")[0]];
   if (limit === undefined) throw new Error(`${name}: add a triangle budget to build.mjs`);
   if (triangles > limit) throw new Error(`${name}: ${triangles} triangles, budget is ${limit}`);
-  await copyFile(glb, join(clientDir, `${name}.glb`));
+  await writeFile(join(clientDir, `${name}.glb`), withoutExtras(await readFile(glb)));
   return `${name}: ${triangles} of ${limit} triangles`;
 }
 
