@@ -10,7 +10,6 @@ import { shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
-const PRINT_FROM_HIPS = new THREE.Vector3(0, 0.385, 0.093);
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 /** Measured from the neck of the seated body, so shorter riders see the road from lower down. */
 const SEATED_EYE = new THREE.Vector3(0, -0.015, 0.075);
@@ -81,7 +80,7 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    shapeTorsoPoint(print.position.copy(PRINT_FROM_HIPS), outfit.body).add(rest.torso).sub(rest.chest);
+    shapeTorsoPoint(print.position.copy(PRINT_PLACE), outfit.body).add(rest.torso).sub(rest.chest);
     print.rotation.x = -0.26;
     this.bones[BONES.indexOf("chest")]!.add(print);
 

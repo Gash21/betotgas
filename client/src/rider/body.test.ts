@@ -111,6 +111,11 @@ test("a female body is narrower, shorter in the back and shorter in every limb",
   }
 });
 
+test.each(["male", "female"] as const)("the waist of a %s body stays at the same share of the back", (body) => {
+  const { torso, chest, head } = bodyPlanOf(models, { ...outfit, body }).rest;
+  expect((chest.y - torso.y) / (head.y - torso.y)).toBeCloseTo(0.24 / 0.75);
+});
+
 test("clothes that do not exist are named in the error", () => {
   expect(() => bodyPlanOf(models, { ...outfit, jacket: "missing" })).toThrow("no jacket called missing");
 });

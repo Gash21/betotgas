@@ -65,6 +65,7 @@ export function shapeJoints(drawn: RestJoints, body: OutfitSpec["body"]): RestJo
   const { shoulderShift, hipShift, torsoLength, length } = PROPORTIONS[body];
   const shaped = Object.fromEntries(Object.entries(drawn).map(([name, joint]) => [name, joint.clone()])) as RestJoints;
   const alongTorso = (name: JointName) => shaped[name].sub(drawn.torso).multiplyScalar(torsoLength).add(drawn.torso);
+  alongTorso("chest");
   alongTorso("head");
   alongTorso("chest");
   for (const side of SIDES) {
