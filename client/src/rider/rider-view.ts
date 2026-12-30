@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
-import { bodyPlanOf } from "./body";
+import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
+import { makeCloth } from "./cloth";
 import { Joints, LIMBS } from "./joints";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
+const BACK_CURVE = 1.1;
+const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
 
@@ -30,11 +33,10 @@ function jacketPrint(): THREE.Mesh {
   context.fillText("GAS", 128, 122);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const print = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.24, 0.12),
-    new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
-  );
-  return print;
+  const geometry = new THREE.PlaneGeometry(0.24, 0.12, 8, 1);
+  const position = geometry.getAttribute("position");
+  for (let vertex = 0; vertex < position.count; vertex++) position.setZ(vertex, -BACK_CURVE * position.getX(vertex) ** 2);
+  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false }));
 }
 
 let sharedPrint: THREE.Mesh | undefined;
@@ -51,26 +53,31 @@ export class RiderView {
   private readonly clothes: THREE.Material[] = [];
 
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
-    const { rest, limbs } = bodyPlanOf(models.rider);
+    const plan = bodyPlanOf(models, outfit);
+    const { rest } = plan;
     this.joints = new Joints(rest);
-    const body = personalize(models.rider);
-    this.dress(body, outfit);
-    body.rotation.y = Math.PI;
+    const materials = this.materialsFor(plan, outfit, personalize);
+    const addLayers = (parent: THREE.Object3D, layers: readonly Layer[]) => {
+      for (const { geometry, material } of layers) {
+        const mesh = new THREE.Mesh(geometry, materials.get(material));
+        mesh.castShadow = true;
+        parent.add(mesh);
+      }
+    };
+    addLayers(this.torso, plan.torso);
+    addLayers(this.head, plan.head);
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.set(0, 1.29, 0.378);
-    print.rotation.x = -0.12;
-    this.torso.position.copy(rest.torso);
-    this.torso.attach(body.getObjectByName("torso")!).attach(print);
-    this.head.position.copy(rest.head);
-    this.head.attach(body.getObjectByName("head")!);
+    print.position.set(0, 0.385, 0.084);
+    print.rotation.x = -0.26;
+    this.torso.add(print);
 
     const inverses = LIMBS.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
     this.root.add(this.torso, this.head, this.eye, ...this.bones);
-    for (const { geometry, wornBy } of limbs) {
-      const mesh = new THREE.SkinnedMesh(geometry, (body.getObjectByName(wornBy) as THREE.Mesh).material);
+    for (const { geometry, material } of plan.limbs) {
+      const mesh = new THREE.SkinnedMesh(geometry, materials.get(material));
       mesh.castShadow = true;
       mesh.boundingSphere = BODY_BOUNDS;
       mesh.bind(this.skeleton, new THREE.Matrix4());
@@ -102,21 +109,22 @@ export class RiderView {
     for (const material of this.clothes) material.dispose();
   }
 
-  private dress(body: THREE.Object3D, { colors }: OutfitSpec): void {
-    const own = new Map<string, THREE.Material>();
-    body.traverse((node) => {
-      if (!(node instanceof THREE.Mesh)) return;
-      const { name } = node.material;
+  private materialsFor(
+    { wornBy }: BodyPlan, { colors }: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D,
+  ): Map<string, THREE.Material> {
+    const materials = new Map<string, THREE.Material>();
+    for (const [name, { piece, mesh }] of wornBy) {
+      const worn = personalize(piece.getObjectByName(mesh)!) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (CLOTH.has(name)) makeCloth(worn.material);
       const color = colors[name as keyof typeof colors];
-      if (!color) return;
-      if (!own.has(name)) {
-        const material = node.material.clone();
+      const material = color ? worn.material.clone() : worn.material;
+      if (color) {
         material.color.set(color);
-        own.set(name, material);
         this.clothes.push(material);
       }
-      node.material = own.get(name);
-    });
+      materials.set(name, material);
+    }
+    return materials;
   }
 
   eyePosition(target: THREE.Vector3): THREE.Vector3 {

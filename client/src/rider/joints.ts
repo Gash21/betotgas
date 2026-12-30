@@ -13,6 +13,7 @@ export const LIMBS = SIDES.flatMap((side) => LIMB_PARTS.map((part) => `${part}_$
 export type RestJoints = Record<JointName, THREE.Vector3>;
 
 const STANDING_HIP_SHIFT = new THREE.Vector3(0, 0.2, -0.02);
+const SEATED_LEAN = THREE.MathUtils.degToRad(8);
 const STANDING_LEAN = THREE.MathUtils.degToRad(20);
 const STANDING_HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
 const STANDING_NOD = THREE.MathUtils.degToRad(8);
@@ -101,9 +102,10 @@ export class Joints {
 
     const longestArm = (this.armLength.upper + this.armLength.lower) * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
+    const lean = THREE.MathUtils.lerp(SEATED_LEAN, STANDING_LEAN, standing);
     let extraLean = 0;
     for (let step = 0; step < REACH_STEPS; step++) {
-      turn.torso.setFromEuler(this.angles.set(-STANDING_LEAN * standing - extraLean, barAngle * TORSO_TURN_SHARE, 0));
+      turn.torso.setFromEuler(this.angles.set(-lean - extraLean, barAngle * TORSO_TURN_SHARE, 0));
       let missing = 0;
       for (const side of SIDES) {
         this.carry(`upper_arm_${side}`, turn.torso);

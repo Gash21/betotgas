@@ -17,11 +17,13 @@ const MAX_TRIANGLES = {
   adventure_far: 2000,
   matic_sport: 20000,
   matic_sport_far: 2000,
-  pengendara: 7000,
+  pengendara: 1400,
   warung: 4000,
   gapura: 4000,
   rambu: 800,
 };
+/** Together with the body above, one of each makes a rider of at most 7,000. */
+const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 700, rambut: 250 };
 
 async function countTriangles(glbPath) {
   const glb = await readFile(glbPath);
@@ -40,7 +42,7 @@ async function buildModel(name) {
     sculta, "eval", "--strict", "--scene", "--out", glb, "--render", preview, "--size", "1000", source,
   ]);
   const triangles = await countTriangles(glb);
-  const limit = MAX_TRIANGLES[name];
+  const limit = MAX_TRIANGLES[name] ?? MAX_PIECE_TRIANGLES[name.split("_")[0]];
   if (limit === undefined) throw new Error(`${name}: add a triangle budget to build.mjs`);
   if (triangles > limit) throw new Error(`${name}: ${triangles} triangles, budget is ${limit}`);
   await copyFile(glb, join(clientDir, `${name}.glb`));

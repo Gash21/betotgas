@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { BIKES, OUTFITS, ROUTES } from "./catalog";
+import { WARDROBE } from "./wardrobe";
 
 test("every id can be sent to the server and is used once", () => {
   for (const { all } of [BIKES, ROUTES, OUTFITS]) {
@@ -12,6 +13,15 @@ test("every id can be sent to the server and is used once", () => {
 test("an unknown id falls back to the first entry", () => {
   expect(BIKES.get("from-the-future").id).toBe("matic");
   expect(ROUTES.get(undefined)).toBe(ROUTES.all[0]);
+});
+
+test("every outfit is made of clothes that exist", () => {
+  for (const { id, jacket, helmet, gloves, hair } of OUTFITS.all) {
+    if (hair) expect([...WARDROBE.hair.keys()], id).toContain(hair);
+    expect([...WARDROBE.jacket.keys()], id).toContain(jacket);
+    expect([...WARDROBE.helmet.keys()], id).toContain(helmet);
+    expect([...WARDROBE.gloves.keys()], id).toContain(gloves);
+  }
 });
 
 test("a route keeps its features on the road", () => {

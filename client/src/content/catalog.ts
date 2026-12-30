@@ -44,6 +44,13 @@ export interface BikeSpec {
 export interface OutfitSpec {
   id: string;
   name: string;
+  body: "male" | "female";
+  /** Names from the wardrobe, such as `touring` for `jaket_touring.glb`. */
+  jacket: string;
+  helmet: string;
+  gloves: string;
+  /** What shows below the helmet. */
+  hair?: string;
   /** Replaces the colour of a rider material, by its name in the model. */
   colors: Partial<Record<"jacket" | "helmet" | "visor" | "denim" | "dark", string>>;
 }
