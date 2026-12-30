@@ -108,6 +108,8 @@ Pieces are drawn on a broad body, 56 cm across the shoulders of the jacket. `cli
 
 Elbows that stick out make any build look like a bodybuilder. `SEATED_ELBOW` in `joints.ts` sets them. Every piece fits both, so never draw a piece twice, and change the build there instead of in a model.
 
+Riders also pick a build, such as thin or tall. Each one is a line in `client/src/content/builds.ts` that scales the typical body. Try one with `npm run outfit-studio -- shots matic:male:touring:racing:touring::fat`.
+
 ## Brands
 
 Real shapes are fine. Logos, model names and the graphics of a real helmet or jacket are not. Draw your own.

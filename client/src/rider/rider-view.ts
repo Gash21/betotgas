@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import type { WornOutfit } from "../content/rider-look";
 import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
 import { BONES, Joints } from "./joints";
 import { LimpBody } from "./limp-body";
-import { shapeTorsoPoint } from "./proportions";
+import { proportionsOf, shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
@@ -67,7 +68,7 @@ export class RiderView {
   private readonly hiddenInCockpit: THREE.Object3D[] = [this.head];
   private limp: LimpBody | null = null;
 
-  constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
+  constructor(models: Models, outfit: WornOutfit, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
     const { rest } = plan;
     this.neck = rest.head;
@@ -81,7 +82,7 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    shapeTorsoPoint(print.position.copy(PRINT_FROM_HIPS), outfit.body).add(rest.torso).sub(rest.chest);
+    shapeTorsoPoint(print.position.copy(PRINT_FROM_HIPS), proportionsOf(outfit)).add(rest.torso).sub(rest.chest);
     print.rotation.x = -0.26;
     this.bones[BONES.indexOf("chest")]!.add(print);
 

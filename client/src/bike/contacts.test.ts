@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { expect, test } from "vitest";
+import { BUILDS } from "../content/builds";
 import { BIKES, ROUTES } from "../content/catalog";
+import { BODIES } from "../content/rider-look";
 import { Joints, SIDES, type RestJoints } from "../rider/joints";
-import { shapeJoints } from "../rider/proportions";
+import { proportionsOf, shapeJoints } from "../rider/proportions";
 import { createRoad } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 
@@ -78,8 +80,10 @@ const DRAWN_JOINTS: RestJoints = {
   foot_left: at(-0.165, 0.5, -0.09), foot_right: at(0.165, 0.5, -0.09),
 };
 
-test.each(["male", "female"] as const)("a %s rider reaches the grips and footrests of every bike", (body) => {
-  const rest = shapeJoints(DRAWN_JOINTS, body);
+const EVERY_BODY = BODIES.flatMap(({ id: body }) => BUILDS.map(({ id: build }) => ({ body, build })));
+
+test.each(EVERY_BODY)("a $build $body rider reaches the grips and footrests of every bike", (look) => {
+  const rest = shapeJoints(DRAWN_JOINTS, proportionsOf(look));
   const joints = new Joints(rest);
   const { position } = joints;
   const [arm, leg] = ([["upper_arm", "lower_arm", "hand"], ["thigh", "shin", "foot"]] as const).map(([start, middle, end]) =>
