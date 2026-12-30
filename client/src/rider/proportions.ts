@@ -89,8 +89,8 @@ function torsoScaleAt(rows: Proportions["torso"], height: number): { width: numb
 export function shapeJoints(drawn: RestJoints, { shoulderShift, hipShift, torsoLength, length }: Proportions): RestJoints {
   const shaped = Object.fromEntries(Object.entries(drawn).map(([name, joint]) => [name, joint.clone()])) as RestJoints;
   const alongTorso = (name: JointName) => shaped[name].sub(drawn.torso).multiplyScalar(torsoLength).add(drawn.torso);
-  alongTorso("head");
   alongTorso("chest");
+  alongTorso("head");
   for (const side of SIDES) {
     const outward = side === "left" ? -1 : 1;
     alongTorso(`upper_arm_${side}`).x = drawn[`upper_arm_${side}`].x + outward * shoulderShift;

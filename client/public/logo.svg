@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -14 542 123">
+  <g transform="skewX(-10)" fill="none" stroke-width="24" stroke-miterlimit="6">
+    <g id="shadow" stroke="#e2362b">
+      <path d="M12 50V12H30a19 19 0 0 1 0 38H12V88H32a19 19 0 0 0 0-38M117 12H79V88H117M79 50H113M123 12H175M149 12V100M193 30a18 18 0 0 1 36 0V70a18 18 0 0 1-36 0zM247 12H299M273 12V100M373 32a20 20 0 0 0-40 0V68a20 20 0 0 0 40 0V53H354M403 100V40L421 11 439 40V100M403 70H439M503 35V29a17 17 0 0 0-34 0C469 54 503 46 503 71a17 17 0 0 1-34 0V65"/>
+    </g>
+    <use href="#shadow" x="0.4" y="0.5"/><use href="#shadow" x="0.8" y="1"/><use href="#shadow" x="1.2" y="1.5"/><use href="#shadow" x="1.6" y="2"/><use href="#shadow" x="2" y="2.5"/><use href="#shadow" x="2.4" y="3"/><use href="#shadow" x="2.8" y="3.5"/><use href="#shadow" x="3.2" y="4"/><use href="#shadow" x="3.6" y="4.5"/><use href="#shadow" x="4" y="5"/><use href="#shadow" x="4.4" y="5.5"/><use href="#shadow" x="4.8" y="6"/><use href="#shadow" x="5.2" y="6.5"/><use href="#shadow" x="5.6" y="7"/><use href="#shadow" x="6" y="7.5"/><use href="#shadow" x="6.4" y="8"/>
+    <path id="betot" stroke="#ffc21a" d="M12 50V12H30a19 19 0 0 1 0 38H12V88H32a19 19 0 0 0 0-38M117 12H79V88H117M79 50H113M123 12H175M149 12V100M193 30a18 18 0 0 1 36 0V70a18 18 0 0 1-36 0zM247 12H299M273 12V100"/>
+    <path id="gas" stroke="#fff6dc" d="M373 32a20 20 0 0 0-40 0V68a20 20 0 0 0 40 0V53H354M403 100V40L421 11 439 40V100M403 70H439M503 35V29a17 17 0 0 0-34 0C469 54 503 46 503 71a17 17 0 0 1-34 0V65"/>
+    <path id="road-lines" stroke="#171c1f" stroke-width="4" stroke-dasharray="8 9" stroke-dashoffset="-8.9" d="M30 12a19 19 0 0 1 0 38M32 50a19 19 0 0 1 0 38M503 29a17 17 0 0 0-34 0C469 54 503 46 503 71a17 17 0 0 1-34 0V66"/>
+  </g>
+</svg>
