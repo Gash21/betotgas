@@ -20,6 +20,7 @@ const LOOK_WEIGHT = 8;
 export interface Models extends Pick<Looks, "bikes" | "wardrobe"> {
   /** Downloads the bikes and clothes that are not here yet. */
   looks: Looks;
+  parkedBikes: readonly Object3D[];
   /** Legs and boots. The clothes add the rest, and may replace parts of it. */
   rider: Object3D;
   warung: Object3D;
@@ -62,12 +63,12 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
     lookShare = 1;
     report();
   };
-  const [rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings] = await Promise.all([
-    load(riderUrl), load(warungUrl), load(gapuraUrl), load(arrivalGateUrl), load(signUrl),
+  const [parkedBikes, rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings] = await Promise.all([
+    looks.loadParkedBikes(), load(riderUrl), load(warungUrl), load(gapuraUrl), load(arrivalGateUrl), load(signUrl),
     load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadBuildings(), loadLook(),
   ]);
   return {
-    looks, bikes: looks.bikes, wardrobe: looks.wardrobe, rider,
+    looks, bikes: looks.bikes, wardrobe: looks.wardrobe, parkedBikes, rider,
     warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings,
   };
 }

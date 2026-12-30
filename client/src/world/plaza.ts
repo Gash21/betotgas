@@ -146,9 +146,9 @@ function createBenches(road: Road, places: readonly number[], d: number): THREE.
 }
 
 function createParking(road: Road, models: Models, from: number, d: number, count: number): THREE.Object3D[] {
-  const far = [...models.bikes.values()].map((bike) => bike.far);
+  const { parkedBikes } = models;
   const bikes: Item[] = Array.from({ length: count }, (_, index) => ({
-    model: far[index % far.length]!, s: from + (index + 0.5) * BAY_WIDTH, d, y: -0.07,
+    model: parkedBikes[index % parkedBikes.length]!, s: from + (index + 0.5) * BAY_WIDTH, d, y: -0.07,
     turn: facingRoad(Math.sign(d)) + Math.sin(index * 5) * 0.09, paint: BIKE_COLORS[index % BIKE_COLORS.length],
   }));
   const lines = Array.from({ length: count + 1 }, (_, index) => ribbon(
