@@ -27,12 +27,12 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | Slot | File | Groups it must have | Most triangles |
 |---|---|---|---|
 | Jacket | `jaket_<id>` | `torso`, `upper_arm_*`, `lower_arm_*` | 2,850 |
-| Helmet | `helm_<id>` | `head`, with its own neck | 1,800 |
+| Helmet | `helm_<id>` | `head`, with its own neck | 4,800 |
 | Gloves | `sarung_<id>` | `hand_*` | 2,600 |
 | Hair | `rambut_<id>` | `head` | 250 |
 | Legs and boots | `pengendara` | `thigh_*`, `shin_*`, `foot_*` | 1,400 |
 
-`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 8,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
+`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 11,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
@@ -89,6 +89,16 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 - The back is bent forward. The lean when seated is `SEATED_LEAN` in `joints.ts`.
 - Cloth is matt. Glossy bike paint on a jacket looks like plastic.
 - Fingers wrap around the grip, bend at two knuckles and differ in length. Next to the middle finger, the ring finger is about 0.93, the index 0.90 and the little finger 0.75.
+
+## A smooth helmet
+
+Start from `helm_racing`, or `helm_classic` for an open face. `SIDE` and `BACK` are the two outlines of the shell. Everything else is placed on it by `on_shell`, as a turn from the front, a percentage of the way to the crown and a height above the shell.
+
+- Lay visors, seals, stripes and vents on the shell with `patch` and `stripe`. Cutting the shell with a polygon gives sharp corners, and a box for a vent looks glued on.
+- Give a visor long, round ends that taper towards the temple, and a thin dark seal around it.
+- Let vents and spoilers grow out of the shell with a low `soft`, and put a slim dark slot in them.
+- Make the nape wide enough to cover the jacket's collar, on the scooter and on the adventure bike.
+- Look from the front. Two dark vents over a curved chin slot read as a smiling face, and one round vent reads as a nose.
 
 ## Things that went wrong before
 
