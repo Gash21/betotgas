@@ -1,5 +1,4 @@
 import type { Telemetry } from "../sim/ride/telemetry";
-import type { Surface } from "../sim/road/road";
 
 const SAMPLE_RATE = 24_000;
 const LOOP_SECONDS = 2;
@@ -8,8 +7,6 @@ const SQUEAL_HERTZ = 880;
 const FIRST_CHIRP = 0.82;
 const MIN_SPEED = 2;
 const GLIDE_SECONDS = 0.05;
-/** How loud a bike on its side scrapes over each surface. */
-const BODYWORK_ON: Record<Surface, number> = { dry: 0.9, wet: 0.7, verge: 0.25 };
 
 export interface TyreLevels {
   squeal: number;
@@ -24,16 +21,15 @@ const share = (value: number) => Math.min(Math.max(value, 0), 1);
 
 /** Warns quietly near the limit, then gets louder and lower as the tyre lets go. */
 export function tyreLevels(telemetry: Telemetry): TyreLevels {
-  const { speed, gripUse, frontSlip, rearSlip, pegScrape, barrierScrape, isDown, surface } = telemetry;
-  const bodywork = isDown ? BODYWORK_ON[surface] : 0;
+  const { speed, gripUse, frontSlip, rearSlip, pegScrape, isDown, surface } = telemetry;
   const slide = Math.max(frontSlip, rearSlip);
-  const rolling = share((speed - MIN_SPEED) / 6);
+  const rolling = isDown ? 0 : share((speed - MIN_SPEED) / 6);
   const warning = share((gripUse - FIRST_CHIRP) / (1 - FIRST_CHIRP));
   const complaint = rolling * share(warning ** 2 * 0.35 + slide * 0.65);
   return {
     squeal: surface === "dry" ? complaint : 0,
     hiss: surface === "dry" ? complaint * 0.25 : complaint,
-    scrape: rolling * Math.max(pegScrape, barrierScrape, bodywork),
+    scrape: rolling * pegScrape,
     pitch: 1.08 - slide * 0.22,
   };
 }
@@ -52,7 +48,7 @@ export function squealSamples(sampleRate: number): Float32Array<ArrayBuffer> {
   return samples;
 }
 
-/** The song of the tyres near their limit, and of metal on the road or the barrier. */
+/** The song of the tyres near their limit, and of a footrest on the road. */
 export class TyreVoice {
   private readonly squeal: AudioBufferSourceNode;
   private readonly squealGain: GainNode;

@@ -3,6 +3,7 @@ import type { Telemetry } from "../sim/ride/telemetry";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
 import { KnockVoice } from "./knock-voice";
+import { SlideVoice } from "./slide-voice";
 import { TyreVoice } from "./tyre-voice";
 
 export interface SoundState {
@@ -22,6 +23,7 @@ export let output: Output | null = null;
 interface Voices extends Output {
   tyres: TyreVoice;
   knocks: KnockVoice;
+  slide: SlideVoice;
   hornGain: GainNode;
 }
 
@@ -66,12 +68,13 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { context, tyres, knocks, hornGain } = this.voices;
+    const { context, tyres, knocks, slide, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
     this.engine?.update(telemetry, isRiding);
     tyres.update(telemetry, isRiding);
     knocks.update(telemetry, isRiding);
+    slide.update(telemetry, isRiding);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
@@ -103,6 +106,7 @@ function createVoices(): Voices {
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
   const tyres = new TyreVoice(context, master, noise);
   const knocks = new KnockVoice(context, master, noise);
+  const slide = new SlideVoice(context, master);
 
   const hornGain = silent();
   const horn = [410, 516].map((frequency) => new OscillatorNode(context, { type: "square", frequency }));
@@ -111,5 +115,5 @@ function createVoices(): Voices {
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
   for (const source of [noise, ...horn]) source.start();
-  return { context, master, tyres, knocks, hornGain };
+  return { context, master, tyres, knocks, slide, hornGain };
 }
