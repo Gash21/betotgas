@@ -5,13 +5,49 @@ import type { BikeTuning } from "./tuning";
 
 const COMFORTABLE_CORNERING = 3.6;
 
-export function autopilotInput(state: RideState, road: Road, tuning: BikeTuning, topSpeed = 16): RideInput {
+/** Where a finished rider parks, on the verge in front of the plaza. */
+const PARKED_D = -3.7;
+const PARKED_SHARE = 0.62;
+/** Metres between two parked riders. */
+const SPOT_SPACING = 3.4;
+/** Until this close to their spot a rider keeps to the lane, past the bikes that are parked already. */
+const PULL_OVER_DISTANCE = 25;
+const ROLLING_SPEED = 6;
+const GENTLE_BRAKING = 1.6;
+const HARDEST_BRAKE = 0.7;
+/** Faster than this the bike brakes upright first and pulls over later. */
+const PULL_OVER_SPEED = 13;
+
+function steerTowards(d: number, state: RideState, road: Road, tuning: BikeTuning): number {
   const lookAhead = 6 + state.speed * 0.7;
-  const wantedHeading = Math.atan2(LANE_CENTER - state.d, lookAhead);
+  const wantedHeading = Math.atan2(d - state.d, lookAhead);
   const wantedYaw =
     road.at(state.s + state.speed * 0.3).curvature * state.speed * (1 - tuning.bendAssist) +
     (wantedHeading - state.heading) * 1.8;
-  const steer = Math.atan((wantedYaw * state.speed) / GRAVITY) / tuning.maxLean;
+  return Math.atan((wantedYaw * state.speed) / GRAVITY) / tuning.maxLean;
+}
+
+/** Where a finished rider stops. Spot 0 is beside the name of the place, and the others lie around it in turn. */
+export function parkingPlace(road: Road, spot: number): number {
+  const { start, end } = road.plazas.finish;
+  const steps = Math.ceil(spot / 2) * (spot % 2 ? -1 : 1);
+  return start + (end - start) * PARKED_SHARE + steps * SPOT_SPACING;
+}
+
+/** Rolls out after the finish and stops beside the plaza. */
+export function arrivalInput(state: RideState, road: Road, tuning: BikeTuning, spot = 0): RideInput {
+  const left = parkingPlace(road, spot) - state.s;
+  const needed = left > 0.3 ? state.speed ** 2 / (2 * left) : Infinity;
+  const brake = needed > GENTLE_BRAKING ? Math.min(needed / (tuning.frontBrake + tuning.rearBrake * 0.5), HARDEST_BRAKE) : 0;
+  const d = state.speed > PULL_OVER_SPEED || left > PULL_OVER_DISTANCE ? LANE_CENTER : PARKED_D;
+  return {
+    throttle: brake === 0 && state.speed < ROLLING_SPEED ? 0.6 : 0, frontBrake: brake, rearBrake: brake * 0.5,
+    steer: steerTowards(d, state, road, tuning), isLifting: false, isStanding: false,
+  };
+}
+
+export function autopilotInput(state: RideState, road: Road, tuning: BikeTuning, topSpeed = 16): RideInput {
+  const steer = steerTowards(LANE_CENTER, state, road, tuning);
 
   let wantedSpeed = topSpeed;
   for (let ahead = 0; ahead < 60; ahead += 5) {

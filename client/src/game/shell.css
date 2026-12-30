@@ -102,6 +102,10 @@ h2 {
   text-align: center;
 }
 #notice:empty { display: none; }
+/* Upright, the map and the riders fill the top. */
+@media (max-width: 480px) {
+  #notice { top: calc(var(--top) + 226px); width: max-content; max-width: calc(100% - 36px); }
+}
 
 .panel { place-content: center; justify-items: center; gap: 12px; text-align: center; background: rgb(23 28 31 / 0.72); }
 .panel button { min-width: 250px; }

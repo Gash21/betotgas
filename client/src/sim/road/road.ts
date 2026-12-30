@@ -1,9 +1,15 @@
+import { extendRoad } from "./beyond";
 import type { Bank, RouteSpec, Stretch } from "./route";
 
 export const LANE_CENTER = -1.6;
 export const TARMAC_HALF_WIDTH = 3.2;
 export const BARRIER_OFFSET = 4.6;
 export const FINISH_MARGIN = 25;
+
+/** The parking areas, on the left. A ride starts beside the first one and comes to rest beside the second. */
+const START_PLAZA = { from: -36, to: 6 };
+const FINISH_PLAZA = { from: 4, to: 56 };
+const PLAZA_PAD_SPACING = 6;
 
 const CURVE_BLEND = 14;
 const SLOPE_BLEND = 30;
@@ -30,9 +36,27 @@ export interface RoadPoint {
   grade: number;
 }
 
+export interface Pad {
+  s: number;
+  side: -1 | 1;
+}
+
+/** A paved parking area beside the road. */
+export interface Plaza extends Stretch {
+  side: -1 | 1;
+}
+
 export interface Road {
   route: RouteSpec;
+  /** Metres from the start of the route to its end. The road itself goes on, from `start` to `end`. */
   length: number;
+  /** Where the road comes from, before the route. Always below 0. */
+  start: number;
+  /** Where the road goes on to, after the route. */
+  end: number;
+  plazas: { start: Plaza; finish: Plaza };
+  /** Flat land beside the road, for the stops and the plazas. */
+  pads: readonly Pad[];
   at(s: number): RoadPoint;
   toWorld(s: number, d: number): { x: number; y: number; z: number };
   /** How far a speed bump rises above the smooth road here, or how far a pothole drops below it. */
@@ -85,6 +109,11 @@ function shareInside(stretches: readonly Stretch[], s: number, blend: number): n
   return share;
 }
 
+function padsOf({ start, end, side }: Plaza): Pad[] {
+  const count = Math.ceil((end - start) / PLAZA_PAD_SPACING);
+  return Array.from({ length: count + 1 }, (_, index) => ({ s: start + ((end - start) * index) / count, side }));
+}
+
 const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
 const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
 
@@ -113,19 +142,27 @@ export function createRoad(route: RouteSpec): Road {
     y[s] = y[s - 1]! + (grade[s]! + grade[s - 1]!) / 2;
   }
 
+  const { tracks, beyond } = extendRoad({ x, y, z, heading, curvature, grade });
+  const start = -beyond;
+  const end = length + beyond;
+  const plazas: Road["plazas"] = {
+    start: { start: START_PLAZA.from, end: START_PLAZA.to, side: -1 },
+    finish: { start: length + FINISH_PLAZA.from, end: length + FINISH_PLAZA.to, side: -1 },
+  };
+
   const interpolate = (values: Float64Array, s: number): number => {
-    const clamped = Math.min(Math.max(s, 0), length - 1e-6);
+    const clamped = Math.min(Math.max(s, start), end - 1e-6) + beyond;
     const index = Math.floor(clamped);
     return values[index]! + (values[index + 1]! - values[index]!) * (clamped - index);
   };
 
   const at = (s: number): RoadPoint => ({
-    x: interpolate(x, s),
-    y: interpolate(y, s),
-    z: interpolate(z, s),
-    heading: interpolate(heading, s),
-    curvature: interpolate(curvature, s),
-    grade: interpolate(grade, s),
+    x: interpolate(tracks.x, s),
+    y: interpolate(tracks.y, s),
+    z: interpolate(tracks.z, s),
+    heading: interpolate(tracks.heading, s),
+    curvature: interpolate(tracks.curvature, s),
+    grade: interpolate(tracks.grade, s),
   });
 
   const surfaceAt = (s: number, d: number): Surface => {
@@ -136,6 +173,10 @@ export function createRoad(route: RouteSpec): Road {
   return {
     route,
     length,
+    start,
+    end,
+    plazas,
+    pads: [...route.stops, ...padsOf(plazas.start), ...padsOf(plazas.finish)],
     at,
     toWorld(s, d) {
       const point = at(s);

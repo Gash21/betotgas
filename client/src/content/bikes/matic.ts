@@ -23,6 +23,7 @@ export default {
     valves: 0.16,
     beltWhine: 1,
   },
+  horn: { hertz: [410, 516], brightness: 1800 },
   fit: {
     wheelRadius: 0.28,
     rightGrip: [0.32, 1.047, -0.21],

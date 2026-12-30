@@ -11,7 +11,7 @@ export default {
     const bar = find(progress, "#progress-bar");
     game.onFrame(() => {
       speed.textContent = String(Math.round(game.ride.speed * 3.6));
-      bar.style.transform = `scaleX(${game.ride.s / game.road.length})`;
+      bar.style.transform = `scaleX(${Math.min(game.ride.s / game.road.length, 1)})`;
     });
   },
 } satisfies Feature;

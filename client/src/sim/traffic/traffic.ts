@@ -39,10 +39,18 @@ export interface RoadUser {
 
 const DIRECTIONS = [1, -1] as const;
 
+/** Vehicles come from beyond one end of the route and leave beyond the other, where the road bends out of sight. */
+export const drivenLength = ({ start, end }: Road) => end - start;
+
+/** Turns metres driven into metres along the road, and back. */
+export const alongRoad = ({ start, end }: Road, direction: 1 | -1, place: number) =>
+  direction > 0 ? start + place : end - place;
+const placeOf = ({ start, end }: Road, direction: 1 | -1, s: number) => (direction > 0 ? s - start : end - s);
+
 /** The highest speed for every metre driven, with the braking before each bend. */
 function speedLimits(road: Road, comfort: number, direction: 1 | -1): Float64Array {
-  const limits = Float64Array.from({ length: road.length + 1 }, (_, place) => {
-    const bend = Math.abs(road.at(direction > 0 ? place : road.length - place).curvature);
+  const limits = Float64Array.from({ length: drivenLength(road) + 1 }, (_, place) => {
+    const bend = Math.abs(road.at(alongRoad(road, direction, place)).curvature);
     return Math.sqrt(comfort / Math.max(bend, 1e-4));
   });
   for (let place = limits.length - 2; place >= 0; place--) {
@@ -69,8 +77,8 @@ export class Traffic {
 
   /** Where a vehicle is drawn and can be hit, in metres along the road. */
   shownAt({ direction, place, speed, drift }: Vehicle): number {
-    const shown = Math.min(Math.max(place + speed * this.leftoverSeconds + drift, 0), this.road.length);
-    return direction > 0 ? shown : this.road.length - shown;
+    const shown = Math.min(Math.max(place + speed * this.leftoverSeconds + drift, 0), drivenLength(this.road));
+    return alongRoad(this.road, direction, shown);
   }
 
   /** Vehicles that reached the end come back in only when `letsIn` is true. */
@@ -95,7 +103,7 @@ export class Traffic {
     const drift = vehicle.place + vehicle.drift - place;
     vehicle.drift = vehicle.isOnRoad && Math.abs(drift) < JUMP_DISTANCE ? drift : 0;
     vehicle.isOnRoad = true;
-    vehicle.place = Math.min(place, this.road.length);
+    vehicle.place = Math.min(place, drivenLength(this.road));
     vehicle.speed = speed;
   }
 
@@ -128,7 +136,7 @@ export class Traffic {
       vehicle.place += ((vehicle.speed + speed) / 2) * STEP_SECONDS;
       vehicle.speed = speed;
       vehicle.isBraking = acceleration < (vehicle.isBraking ? BRAKE_LIGHT_OFF : BRAKE_LIGHT_ON);
-      if (vehicle.place >= this.road.length) vehicle.isOnRoad = false;
+      if (vehicle.place >= drivenLength(this.road)) vehicle.isOnRoad = false;
     });
   }
 
@@ -147,18 +155,16 @@ export class Traffic {
     for (const other of lane) if (other !== vehicle) keepBehind(other.place - place, KINDS[other.kind].length / 2, other.speed);
     for (const rider of riders) {
       if (Math.abs(rider.d - vehicle.d) > width / 2 + (rider.isDown ? SIDE_ROOM_WHEN_DOWN : SIDE_ROOM)) continue;
-      const riderPlace = direction > 0 ? rider.s : this.road.length - rider.s;
-      keepBehind(riderPlace - place, RIDER_HALF_LENGTH, rider.speed * direction);
+      keepBehind(placeOf(this.road, direction, rider.s) - place, RIDER_HALF_LENGTH, rider.speed * direction);
     }
     return Math.max(wanted, -HARDEST_BRAKING);
   }
 
   private enter(vehicle: Vehicle, riders: readonly RoadUser[]): void {
-    const { length } = this.road;
     const { direction } = vehicle;
     const lane = this.vehicles.filter((other) => other.isOnRoad && other.direction === direction);
-    for (let place = 0; place < length - OUT_OF_SIGHT; place += ENTRY_SEARCH_STEP) {
-      const s = direction > 0 ? place : length - place;
+    for (let place = 0; place < drivenLength(this.road) - OUT_OF_SIGHT; place += ENTRY_SEARCH_STEP) {
+      const s = alongRoad(this.road, direction, place);
       if (riders.some((rider) => Math.abs(rider.s - s) < OUT_OF_SIGHT)) continue;
       if (lane.some((other) => Math.abs(other.place - place) < ENTRY_HEADWAY)) continue;
       Object.assign(vehicle, { place, drift: 0, isOnRoad: true, isBraking: false });

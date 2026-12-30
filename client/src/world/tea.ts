@@ -92,7 +92,7 @@ export function plantTea(road: Road, terrain: Terrain): THREE.Group {
   const random = seededRandom(19);
   const geometry = hedgeGeometry();
   const material = new THREE.MeshLambertMaterial({ map: hedgeTexture(random), vertexColors: true });
-  const { stops } = road.route;
+  const stops = road.pads;
   const placement = new THREE.Object3D();
   const color = new THREE.Color();
 

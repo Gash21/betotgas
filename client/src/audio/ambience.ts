@@ -1,9 +1,8 @@
-import { BIKES } from "../content/catalog";
 import type { RideState } from "../sim/ride/bike";
 import type { Road } from "../sim/road/road";
 import type { RouteSpec } from "../sim/road/route";
 import { addCrickets } from "./crickets";
-import { engineLoop } from "./engine-loop";
+import { FriendVoices, type FriendBikes, type Listener } from "./friend-voices";
 import { output } from "./sound";
 
 /** Enough for wind and rain, at half the work of the usual 44100 or 48000. */
@@ -16,19 +15,12 @@ const WIND_NEAR_GROUND = 0.2;
 const HISS_LEVEL = 0.085;
 const DROPS_LEVEL = 0.15;
 const BIRDS_LEVEL = 0.2;
-const FRIEND_LEVEL = 0.28;
 
 /** The same as the rain on screen. */
 const RAIN_FADE_LENGTH = 40;
 const FULL_WIND_SPEED = 30;
 const NATURE_FADE_START = 5;
 const NATURE_FADE_END = 16;
-
-const EARSHOT = 70;
-/** Past earshot, so a friend at the edge does not start and stop. */
-const RELEASE_DISTANCE = 80;
-const FRIEND_RPM = 4500;
-const RELEASE_SECONDS = 0.6;
 
 type Random = () => number;
 
@@ -52,17 +44,6 @@ export const rainLevel = (s: number, { start, end }: RouteSpec["wetZone"]) =>
 /** Wind covers the birds and crickets at speed, and they hide from the rain. */
 export const natureLevel = (speed: number, rain: number) =>
   (1 - smoothstep(speed, NATURE_FADE_START, NATURE_FADE_END)) * (1 - rain) ** 2;
-
-/** -1 is the left ear and 1 the right, for a bike so many metres ahead and to the right. */
-export const panOf = (ahead: number, side: number) => side / (Math.hypot(ahead, side) + 0.4);
-
-/** 1 beside the rider and 0 out of earshot. */
-export const closenessOf = (distance: number) =>
-  Math.max(1 - (distance / EARSHOT) ** 2, 0) / (1 + (distance / 8) ** 2);
-
-/** Above 1 while a bike comes closer. Twice the real shift, since riders in a group pass each other slowly. */
-export const passingPitch = (ahead: number, distance: number, speedAdvantage: number) =>
-  clamp(1 - (2 * speedAdvantage * ahead) / (distance + 3) / 340, 0.88, 1.12);
 
 export interface Note {
   /** Seconds after the song starts. */
@@ -162,55 +143,11 @@ class Bird {
   }
 }
 
-/** What a friend's phone says about their bike. */
-export interface FriendBike {
-  s: number;
-  d: number;
-  speed: number;
-  /** Engine speed from 0 to 1. */
-  engine: number;
-}
-
-class PassingBike {
-  private readonly source: AudioBufferSourceNode;
-  private readonly muffler: BiquadFilterNode;
-  private readonly volume: GainNode;
-  private readonly panner: StereoPannerNode;
-  /** Keeps two of the same engine from sounding like one. */
-  private readonly ownPitch: number;
-
-  constructor(private readonly context: BaseAudioContext, destination: AudioNode, buffer: AudioBuffer, id: number, pan: number) {
-    this.ownPitch = 0.94 + ((id * 0.37) % 1) * 0.12;
-    this.source = playLoop(context, buffer);
-    this.muffler = new BiquadFilterNode(context, { type: "lowpass", frequency: 900 });
-    this.volume = new GainNode(context, { gain: 0 });
-    this.panner = new StereoPannerNode(context, { pan });
-    this.source.connect(this.muffler).connect(this.volume).connect(this.panner).connect(destination);
-  }
-
-  update({ engine, speed }: FriendBike, pan: number, closeness: number, level: number, pitch: number): void {
-    const { idleRpm, limiterRpm } = BIKES.get(undefined).sound;
-    // A friend who pauses or drops out keeps the last engine speed they sent.
-    const rpm = idleRpm + (speed < 1 ? 0 : engine) * (limiterRpm - idleRpm);
-    const now = this.context.currentTime;
-    this.source.playbackRate.setTargetAtTime((rpm / FRIEND_RPM) * this.ownPitch * pitch, now, 0.08);
-    this.muffler.frequency.setTargetAtTime(900 + closeness * 5000, now, 0.08);
-    this.volume.gain.setTargetAtTime(level, now, 0.08);
-    this.panner.pan.setTargetAtTime(pan, now, 0.05);
-  }
-
-  release(): void {
-    this.volume.gain.setTargetAtTime(0, this.context.currentTime, RELEASE_SECONDS / 8);
-    this.source.onended = () => this.panner.disconnect();
-    this.source.stop(this.context.currentTime + RELEASE_SECONDS);
-  }
-}
-
 export interface Surroundings {
-  ride: Pick<RideState, "s" | "d" | "heading" | "speed" | "crashSecondsLeft">;
+  ride: Listener & Pick<RideState, "crashSecondsLeft">;
   road: Pick<Road, "route" | "at" | "toWorld">;
   /** By player id. */
-  friends: ReadonlyMap<number, FriendBike>;
+  friends: FriendBikes;
 }
 
 interface Layers {
@@ -221,20 +158,17 @@ interface Layers {
   rain: GainNode;
   nature: GainNode;
   birds: Bird[];
-  friendLoop: AudioBuffer;
+  friendVoices: FriendVoices;
 }
 
 /** Everything the rider hears besides their own bike. */
 export class Ambience {
   private layers: Layers | null = null;
-  private readonly bikes = new Map<number, PassingBike>();
-  /** How much friends sound together, so seven bikes are not seven times as loud. */
-  private crowd = 0;
 
   update({ ride, road, friends }: Surroundings, isRiding: boolean): void {
     if (!output) return;
     this.layers ??= createLayers(output.context, output.master);
-    const { context, volume, windTone, wind, rain, nature, birds } = this.layers;
+    const { context, volume, windTone, wind, rain, nature, birds, friendVoices } = this.layers;
     const now = context.currentTime;
     const { s, speed, crashSecondsLeft } = ride;
     const shelter = crashSecondsLeft > 0 ? WIND_NEAR_GROUND : 1;
@@ -242,46 +176,14 @@ export class Ambience {
     const wetness = rainLevel(s, road.route.wetZone);
     const liveliness = natureLevel(speed, wetness);
     // Wind, rain and friends at once give way to each other, which keeps the full mix from clipping.
-    const busyness = windLevel(speed) ** 2 + wetness ** 2 + Math.min(this.crowd, 1);
+    const busyness = windLevel(speed) ** 2 + wetness ** 2 + Math.min(friendVoices.crowd, 1);
     volume.gain.setTargetAtTime(isRiding ? 1 / Math.max(busyness - 0.25, 1) : 0, now, 0.1);
     windTone.frequency.setTargetAtTime(windHertz(speed) * (0.6 + gust * 0.4), now, 0.2);
     wind.gain.setTargetAtTime(windLevel(speed) * gust * WIND_LEVEL * shelter, now, 0.15);
     rain.gain.setTargetAtTime(wetness, now, 0.15);
     nature.gain.setTargetAtTime(liveliness, now, 0.4);
     for (const bird of birds) bird.update(!isRiding || liveliness < 0.1);
-    this.followFriends(this.layers, ride, road, friends);
-  }
-
-  private followFriends({ context, volume, friendLoop }: Layers, ride: Surroundings["ride"], road: Surroundings["road"], friends: Surroundings["friends"]): void {
-    for (const [id, bike] of this.bikes) {
-      if (friends.has(id)) continue;
-      bike.release();
-      this.bikes.delete(id);
-    }
-    const share = 1 / Math.sqrt(Math.max(this.crowd, 1));
-    this.crowd = 0;
-    if (friends.size === 0) return;
-
-    const rider = road.toWorld(ride.s, ride.d);
-    const facing = road.at(ride.s).heading + ride.heading;
-    for (const [id, friend] of friends) {
-      const place = road.toWorld(friend.s, friend.d);
-      const [east, south] = [place.x - rider.x, place.z - rider.z];
-      const ahead = east * Math.sin(facing) - south * Math.cos(facing);
-      const side = east * Math.cos(facing) + south * Math.sin(facing);
-      const distance = Math.hypot(ahead, side);
-      let bike = this.bikes.get(id);
-      if (distance > (bike ? RELEASE_DISTANCE : EARSHOT)) {
-        bike?.release();
-        this.bikes.delete(id);
-        continue;
-      }
-      const pan = panOf(ahead, side);
-      const closeness = closenessOf(distance);
-      this.crowd += closeness ** 2;
-      if (!bike) this.bikes.set(id, (bike = new PassingBike(context, volume, friendLoop, id, pan)));
-      bike.update(friend, pan, closeness, closeness * share * FRIEND_LEVEL, passingPitch(ahead, distance, friend.speed - ride.speed));
-    }
+    friendVoices.update(ride, road, friends);
   }
 }
 
@@ -314,6 +216,5 @@ function createLayers(context: BaseAudioContext, destination: AudioNode): Layers
   songs.connect(nature);
   const birds = [1, 1.25].map((pitch) => new Bird(context, songs, pitch));
 
-  const friendLoop = bufferOf(context, engineLoop(BIKES.get(undefined).sound, FRIEND_RPM, true, SAMPLE_RATE));
-  return { context, volume, windTone, wind, rain, nature, birds, friendLoop };
+  return { context, volume, windTone, wind, rain, nature, birds, friendVoices: new FriendVoices(context, volume) };
 }

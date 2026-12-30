@@ -1,8 +1,9 @@
-import type { EngineSound } from "../content/catalog";
+import type { BikeSpec, EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
 import { loadCrashRecording } from "./crash-recording";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
+import { HORN_LEVEL, HornVoice } from "./horn-voice";
 import { KnockVoice } from "./knock-voice";
 import { SlideVoice } from "./slide-voice";
 import { TyreVoice } from "./tyre-voice";
@@ -25,18 +26,18 @@ interface Voices extends Output {
   tyres: TyreVoice;
   knocks: KnockVoice;
   slide: SlideVoice;
-  hornGain: GainNode;
 }
 
 /** Every sound is synthesized, except the crickets, and a single cylinder exhaust and a crash once their recordings have loaded. */
 export class Sound {
   private voices: Voices | null = null;
   private engine: EngineVoice | null = null;
+  private horn: HornVoice | null = null;
   private engineSound: EngineSound | null = null;
   private isMuted = false;
 
   /** Browsers only allow audio after a tap. */
-  start(engineSound: EngineSound): void {
+  start({ sound: engineSound, horn }: Pick<BikeSpec, "sound" | "horn">): void {
     if (!this.voices) {
       ignoreSilentSwitch();
       this.voices = output = createVoices();
@@ -46,6 +47,8 @@ export class Sound {
     if (engineSound !== this.engineSound) {
       this.engine?.stop();
       this.engine = new EngineVoice(this.voices.context, this.voices.master, engineSound);
+      this.horn?.stop();
+      this.horn = new HornVoice(this.voices.context, this.voices.master, horn);
       this.engineSound = engineSound;
       void this.addRecording(this.engine, this.voices.context, engineSound);
     }
@@ -80,14 +83,12 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { context, tyres, knocks, slide, hornGain } = this.voices;
-    const glide = (parameter: AudioParam, value: number, seconds: number) =>
-      parameter.setTargetAtTime(value, context.currentTime, seconds);
+    const { tyres, knocks, slide } = this.voices;
     this.engine?.update(telemetry, isRiding);
     tyres.update(telemetry, isRiding);
     knocks.update(telemetry, isRiding);
     slide.update(telemetry, isRiding);
-    glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
+    this.horn?.update(isHonking ? HORN_LEVEL : 0);
   }
 
   setMuted(isMuted: boolean): void {
@@ -106,11 +107,6 @@ function createVoices(): Voices {
   const context = new AudioContext();
   const master = new GainNode(context);
   master.connect(context.destination);
-  const silent = () => {
-    const gain = new GainNode(context, { gain: 0 });
-    gain.connect(master);
-    return gain;
-  };
 
   const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
   const samples = buffer.getChannelData(0);
@@ -119,13 +115,6 @@ function createVoices(): Voices {
   const tyres = new TyreVoice(context, master, noise);
   const knocks = new KnockVoice(context, master, noise);
   const slide = new SlideVoice(context, master);
-
-  const hornGain = silent();
-  const horn = [410, 516].map((frequency) => new OscillatorNode(context, { type: "square", frequency }));
-  const hornFilter = new BiquadFilterNode(context, { type: "lowpass", frequency: 1800 });
-  hornFilter.connect(hornGain);
-  for (const oscillator of horn) oscillator.connect(hornFilter);
-
-  for (const source of [noise, ...horn]) source.start();
-  return { context, master, tyres, knocks, slide, hornGain };
+  noise.start();
+  return { context, master, tyres, knocks, slide };
 }

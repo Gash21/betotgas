@@ -233,7 +233,7 @@ export class Ragdoll {
     place();
     const across = this.along(right, 0);
     this.s += this.along(forward, 0) / Math.max(1 - across * road.at(this.s).curvature, 0.2);
-    this.s = Math.min(Math.max(this.s, 0), road.length - 1);
+    this.s = Math.min(Math.max(this.s, road.start), road.end - 1);
     place();
   }
 

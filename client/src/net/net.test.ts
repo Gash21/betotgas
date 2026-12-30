@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import fixtures from "../../../docs/protocol-fixtures.json";
-import { decodeSnapshot, encodeRideState, type NetworkRideState } from "./codec";
+import { decodeSnapshot, encodeRideState, RideFlag, type NetworkRideState } from "./codec";
 import { FriendMotion, isNewerSequence } from "./friend-motion";
 import { createRoomCode, normalizeRoomCode } from "./room";
 
@@ -33,6 +33,12 @@ test("a friend keeps rolling between snapshots, then holds still", () => {
   expect(friend.poseAt(100).s).toBeCloseTo(101);
   expect(friend.poseAt(700).s).toBeCloseTo(107);
   expect(friend.poseAt(5000).s).toBeCloseTo(107);
+});
+
+test("a friend who loses their connection while honking falls silent", () => {
+  const friend = new FriendMotion({ ...riding(1, 100), flags: RideFlag.horn | RideFlag.crashed }, 0, 1000);
+  expect(friend.poseAt(300).flags).toBe(RideFlag.horn | RideFlag.crashed);
+  expect(friend.poseAt(5000).flags).toBe(RideFlag.crashed);
 });
 
 test("a small error is blended and a large one jumps", () => {

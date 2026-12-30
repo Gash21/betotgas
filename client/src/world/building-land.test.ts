@@ -34,6 +34,6 @@ describe.each(places)("the land of $building.model", ({ route, building }) => {
 it("changes nothing on a route without large buildings", () => {
   const road = createRoad(ROUTES.get("bukit-kopi"));
   for (let s = 0; s < road.length; s += 37) {
-    for (const d of [-14, 8, 20]) expect(bankAt(road, s, d)).toBe(bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d)));
+    for (const d of [-14, 8, 20]) expect(bankAt(road, s, d)).toBe(bankHeight(road.pads, s, d, road.cliffShareAt(s, d)));
   }
 });

@@ -44,6 +44,17 @@ test("nothing flies once it stops", () => {
   expect(thrownBy({ strength: 0 })).toEqual({ sparks: 0, dirt: 0, water: 0, puffs: 0 });
 });
 
+test("only what is in the air is drawn", () => {
+  const friction = new Friction();
+  const drawn = () => friction.root.children.map(({ visible }) => visible);
+  friction.update([], 1 / 60);
+  expect(drawn()).toEqual([false, false, false, false]);
+  for (let frame = 0; frame < 20; frame++) friction.update([sliding], 1 / 60);
+  expect(drawn()).toEqual([true, false, false, true]);
+  for (let frame = 0; frame < 60; frame++) friction.update([], 1 / 60);
+  expect(drawn()).toEqual([false, false, false, false]);
+});
+
 test("a puff grows, fades and is gone within a second", () => {
   const puffs = new Puffs(4);
   puffs.throwFrom(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Color(1, 1, 1), 0.5);
