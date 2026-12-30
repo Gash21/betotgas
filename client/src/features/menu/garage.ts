@@ -1,10 +1,10 @@
 import { buildOf, BUILDS } from "../../content/builds";
 import { BIKES, OUTFITS, ROUTES } from "../../content/catalog";
-import { BODIES, dressedAs, HELMETS } from "../../content/rider-look";
+import { BODIES, dressedAs, HELMET_COLORS, HELMETS, VISOR_COLORS } from "../../content/rider-look";
 import type { RiderProfile } from "../../content/rider-profile";
 import type { Game } from "../../game/game";
 import { BIKE_COLORS } from "../../game/profile";
-import { createChoices } from "./choices";
+import { createChoices, stack } from "./choices";
 import { createRouteNote } from "./routes";
 import { createTabs } from "./tabs";
 
@@ -77,6 +77,16 @@ export function createGarage(game: Game, { openRoute, onLoadFailed }: GarageEven
     ] },
     { id: "helmet", name: "Helm", iconPaths: ICONS.helmet, rows: [
       createChoices({ id: "helmets", title: "Helm", shows: "helmet", choices: HELMETS, current: () => worn().helmet, choose: (helmet) => change({ helmet }) }),
+      stack([
+        createChoices({
+          id: "helmet-colors", title: "Warna helm", shows: "color", choices: HELMET_COLORS,
+          current: () => worn().colors.helmet ?? HELMET_COLORS[0]!.id, choose: (helmetColor) => change({ helmetColor }),
+        }),
+        createChoices({
+          id: "visor-colors", title: "Warna kaca", shows: "color", choices: VISOR_COLORS,
+          current: () => worn().colors.visor ?? VISOR_COLORS[0]!.id, choose: (visorColor) => change({ visorColor }),
+        }),
+      ]),
     ] },
   ]);
   return garage.element;
