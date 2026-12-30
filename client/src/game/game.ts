@@ -67,7 +67,6 @@ export class Game {
   private readonly mirrors: Mirrors;
   private readonly frameListeners: FrameListener[] = [];
   private readonly rearWheel = new Vector3();
-  private readonly lowFootrest = new Vector3();
   private leftoverSeconds = 0;
   private lastFrame = performance.now();
 
@@ -171,7 +170,7 @@ export class Game {
     const camera = stage.camera.position;
     this.world.update({
       camera, rearWheel: bike.rearWheelPosition(this.rearWheel), s: ride.s, speed: this.screen === "pause" ? 0 : ride.speed,
-      lowFootrest: bike.lowFootrestPosition(this.lowFootrest), pegScrape: this.telemetry.pegScrape,
+      rubs: this.screen === "pause" ? [] : bike.rubsOf(poseOf(ride, this.input), this.telemetry, this.road),
     }, seconds);
     this.atmosphere.update(camera, bike.root.position, this.road.mistAt(ride.s));
     for (const listener of this.frameListeners) listener(seconds, now);

@@ -6,8 +6,10 @@ export type Side = (typeof SIDES)[number];
 export const LIMB_PARTS = ["upper_arm", "lower_arm", "hand", "thigh", "shin", "foot"] as const;
 export type LimbPart = (typeof LIMB_PARTS)[number];
 export type LimbName = `${LimbPart}_${Side}`;
-export type JointName = "torso" | "head" | LimbName;
+/** The torso turns at the hips, and the chest bends away from it at the waist. */
+export type JointName = "torso" | "chest" | "head" | LimbName;
 export const LIMBS = SIDES.flatMap((side) => LIMB_PARTS.map((part) => `${part}_${side}` as const));
+export const BONES: readonly JointName[] = [...LIMBS, "torso", "chest"];
 
 /** Where each part turns, as the model was drawn, in the bike's own frame. */
 export type RestJoints = Record<JointName, THREE.Vector3>;
@@ -128,6 +130,8 @@ export class Joints {
       if (missing === 0) break;
       extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
     }
+    this.carry("chest", turn.torso);
+    turn.chest.copy(turn.torso);
     this.carry("head", turn.torso);
     position.head.addScaledVector(STANDING_HEAD_SHIFT, standing);
     turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, -look, bikeLean * HEAD_STAYS_LEVEL));

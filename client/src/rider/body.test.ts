@@ -4,7 +4,7 @@ import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import { bodyPlanOf } from "./body";
 import { wrapInCloth } from "./cloth";
-import { LIMBS, type JointName } from "./joints";
+import { BONES, LIMBS, type JointName } from "./joints";
 
 /** As drawn: the front is +Z, so the rider's left is +X. */
 const PIVOTS: Record<string, [number, number, number]> = {
@@ -59,6 +59,19 @@ test("the parts of a dressed rider become one layer per material", () => {
   expect(layers.map(({ material }) => material).sort()).toEqual(["dark", "denim", "jacket"]);
   expect(trianglesOf(layers, "denim")).toBe(6 * BOX_TRIANGLES);
   expect([torso.length, head.length]).toEqual([1, 1]);
+});
+
+test("the jacket follows the hips at the hem, the chest at the shoulders, and both at the waist", () => {
+  const { torso: [jacket], rest } = bodyPlanOf(models, outfit);
+  const [position, bones, weights] = ["position", "skinIndex", "skinWeight"].map((name) => jacket!.geometry.getAttribute(name));
+  for (let vertex = 0; vertex < position!.count; vertex++) {
+    expect([BONES[bones!.getX(vertex)], BONES[bones!.getY(vertex)]]).toEqual(["torso", "chest"]);
+    expect(weights!.getX(vertex) + weights!.getY(vertex)).toBeCloseTo(1);
+    const above = position!.getY(vertex) - rest.chest.y;
+    if (above < -0.11) expect(weights!.getY(vertex)).toBe(0);
+    if (above > 0.11) expect(weights!.getY(vertex)).toBe(1);
+    if (Math.abs(above) < 0.05) expect(weights!.getY(vertex)).toBeCloseTo(0.5, 0);
+  }
 });
 
 test("a rain suit covers the trousers but not the boots", () => {

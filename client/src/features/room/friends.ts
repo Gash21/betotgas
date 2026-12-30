@@ -60,8 +60,8 @@ export class Friends {
         ...pose,
         wheelie: friend.wheelie,
         standing: friend.standing,
-        frontHeight: road.bumpHeight(pose.s + HALF_WHEELBASE),
-        rearHeight: road.bumpHeight(pose.s - HALF_WHEELBASE),
+        frontHeight: road.bumpHeight(pose.s + HALF_WHEELBASE, pose.d),
+        rearHeight: road.bumpHeight(pose.s - HALF_WHEELBASE, pose.d),
         isBraking: Boolean(pose.flags & RideFlag.brake),
         isFallen: Boolean(pose.flags & RideFlag.crashed),
       }, road, seconds, stage.camera.position);

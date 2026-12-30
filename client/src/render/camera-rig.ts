@@ -4,6 +4,14 @@ import type { Road } from "../sim/road/road";
 
 /** Keeps a thrown rider in the picture, who stops behind the bike. */
 const FALL_STEP_BACK = 3.5;
+/** Metres the hardest bump shakes the view. */
+const COCKPIT_JOLT = 0.05;
+const CHASE_JOLT = 0.07;
+/** Bent knees soak up part of a bump. */
+const KNEES_SOAK_UP = 0.6;
+
+const joltOf = ({ frontJolt = 0, rearJolt = 0, standing }: BikePose) =>
+  Math.max(frontJolt, rearJolt) * (1 - standing * KNEES_SOAK_UP);
 
 export class CameraRig {
   private cameraD = 0;
@@ -17,7 +25,7 @@ export class CameraRig {
   rideAlong(pose: BikePose, eye: THREE.Vector3, road: Road): void {
     this.camera.position.copy(eye);
     const speedShare = Math.min(pose.speed / 28, 1);
-    this.shake = pose.isFallen ? 0.04 : speedShare ** 2 * 0.006;
+    this.shake = pose.isFallen ? 0.04 : speedShare ** 2 * 0.006 + joltOf(pose) * COCKPIT_JOLT;
     this.camera.position.y += this.jitter();
     const { heading, grade } = road.at(pose.s);
     const { heading: bendHeading } = road.at(pose.s + 6 + pose.speed * 0.6);
@@ -43,7 +51,7 @@ export class CameraRig {
     this.stepBack += ((pose.isFallen ? FALL_STEP_BACK : 0) - this.stepBack) * (1 - Math.exp(-seconds * 1.5));
     const distance = 3.7 + speedShare * 0.9 + this.stepBack;
     const behind = road.at(pose.s - distance);
-    this.shake = pose.isFallen ? 0.05 * Math.min(pose.speed / 5, 1) : speedShare ** 3 * 0.012;
+    this.shake = pose.isFallen ? 0.05 * Math.min(pose.speed / 5, 1) : speedShare ** 3 * 0.012 + joltOf(pose) * CHASE_JOLT;
     this.camera.position.set(
       bike.x - Math.sin(heading) * distance + Math.cos(heading) * (this.cameraD - pose.d) + this.jitter(),
       Math.max(behind.y, bike.y) + 1.95 + this.jitter(),
