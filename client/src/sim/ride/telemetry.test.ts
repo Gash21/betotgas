@@ -21,7 +21,7 @@ test("a fallen bike makes no power", () => {
 });
 
 test("bumps and the barrier are felt while riding, not while lying down", () => {
-  const hit = { frontJolt: 0.6, scraping: true };
+  const hit = { frontJolt: 0.6, barrierTouch: 1 };
   expect(read(hit)).toMatchObject({ frontJolt: 0.6, barrierScrape: 1, isDown: false });
   expect(read({ ...hit, crashSecondsLeft: 1 })).toMatchObject({ frontJolt: 0, barrierScrape: 0, isDown: true });
 });
