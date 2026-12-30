@@ -1,14 +1,15 @@
 import type { RideInput } from "../sim/ride/bike";
+import { type Sensitivity, STEER_RESPONSE, steerFromSlide } from "./sensitivity";
 import { SteerTouch } from "./steer-touch";
 import { ThrottleTouch } from "./throttle-touch";
-import { steerFromTilt } from "./tilt";
+import { steerFromTilt, tiltDegrees } from "./tilt";
 
 const THROTTLE_OPEN_PER_SECOND = 4;
 const LEVER_PRESS_PER_SECOND = 2;
 const LEVER_RELEASE_PER_SECOND = 6;
 const KEY_STEER_PER_SECOND = 3.5;
 
-type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch";
+type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch" | "backUp";
 
 const KEY_CONTROLS: Record<string, HeldControl[]> = {
   ArrowUp: ["throttle"],
@@ -17,6 +18,7 @@ const KEY_CONTROLS: Record<string, HeldControl[]> = {
   KeyS: ["frontBrake", "rearBrake"],
   Space: ["rearBrake"],
   KeyH: ["horn"],
+  KeyR: ["backUp"],
   ShiftLeft: ["lift", "clutch"],
 };
 const KEY_STEER: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
@@ -28,9 +30,13 @@ export class Controls {
   private readonly heldKeys = new Set<string>();
   private readonly heldPointers = new Map<number, HeldControl>();
   isTiltSteering = false;
+  sensitivity: Sensitivity = "medium";
+  /** Degrees the phone is turned when the rider holds it straight. */
+  straightTilt = 0;
+  /** Degrees the phone is turned now, or null before a sensor reports. */
+  tilt: number | null = null;
   isStanding = false;
   private steerPad: HTMLElement | null = null;
-  private tiltSteer = 0;
   private steerTouch: SteerTouch | null = null;
   private throttleTouch: ThrottleTouch | null = null;
   private buttons: Partial<Record<HeldControl, HTMLElement>> = {};
@@ -44,7 +50,7 @@ export class Controls {
     });
     window.addEventListener("keyup", ({ code }) => this.heldKeys.delete(code));
     window.addEventListener("deviceorientation", ({ beta, gamma }) => {
-      if (beta !== null && gamma !== null) this.tiltSteer = steerFromTilt(beta, gamma, screen.orientation?.angle ?? 0);
+      if (beta !== null && gamma !== null) this.tilt = tiltDegrees(beta, gamma, screen.orientation?.angle ?? 0);
     });
     window.addEventListener("blur", () => this.releaseAll());
     // Heard on the window, because a control that is hidden while it is held never hears the finger lift.
@@ -120,15 +126,16 @@ export class Controls {
     input.rearBrake = this.lever(input.rearBrake, "rearBrake", LEVER_PRESS_PER_SECOND, seconds);
     if (this.steerTouch) {
       const { steer, steerPerSecond } = this.steerTouch;
-      input.steer = approach(input.steer, Math.sign(steer) * Math.abs(steer) ** 1.4, steerPerSecond * seconds);
-    } else if (this.isTiltSteering) {
-      input.steer = this.tiltSteer;
+      input.steer = approach(input.steer, steerFromSlide(steer, this.sensitivity), steerPerSecond * seconds);
+    } else if (this.isTiltSteering && this.tilt !== null) {
+      input.steer = steerFromTilt(this.tilt - this.straightTilt, STEER_RESPONSE[this.sensitivity].fullTiltDegrees);
     } else {
       const target = [...this.heldKeys].reduce((sum, code) => sum + (KEY_STEER[code] ?? 0), 0);
       input.steer = approach(input.steer, Math.min(Math.max(target, -1), 1) * 0.8, KEY_STEER_PER_SECOND * seconds);
     }
     input.isLifting = this.isHeld("lift");
     input.isClutchIn = this.isHeld("clutch");
+    input.isBackingUp = this.isHeld("backUp");
     input.isStanding = this.isStanding;
     return { ...input };
   }

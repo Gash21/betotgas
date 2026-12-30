@@ -13,11 +13,16 @@ export default {
     const button = build(
       `<button type="button" id="camera" aria-label="Kamera kokpit" aria-pressed="false">${icon(HANDLEBAR)}</button>`,
     );
+    const choice = build(`<button type="button" id="camera-choice"></button>`);
     slots.tools.append(button);
+    slots.settings.append(choice);
     const eye = new Vector3();
     const toggle = () => camera.set(camera.value === "cockpit" ? "behind" : "cockpit");
-    camera.watch((value) => button.setAttribute("aria-pressed", String(value === "cockpit")));
-    button.addEventListener("click", toggle);
+    camera.watch((value) => {
+      button.setAttribute("aria-pressed", String(value === "cockpit"));
+      choice.textContent = value === "cockpit" ? "Kamera: kokpit" : "Kamera: belakang";
+    });
+    for (const toggler of [button, choice]) toggler.addEventListener("click", toggle);
     game.onKey("KeyC", toggle);
     game.cameraViews.push((pose) => {
       if (camera.value !== "cockpit" || !game.isPlaying || pose.isFallen) return false;
