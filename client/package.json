@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "size": "node scripts/check-size.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "bike-studio": "node scripts/bike-studio.mjs"
+    "bike-studio": "node scripts/bike-studio.mjs",
+    "outfit-studio": "node scripts/outfit-studio.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "6.0.1",

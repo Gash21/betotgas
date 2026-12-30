@@ -2,10 +2,12 @@ import * as THREE from "three";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
+import { makeCloth } from "./cloth";
 import { Joints, LIMBS } from "./joints";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
+const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
 
@@ -67,8 +69,8 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.set(0, 0.4, 0.074);
-    print.rotation.x = -0.24;
+    print.position.set(0, 0.385, 0.092);
+    print.rotation.x = -0.26;
     this.torso.add(print);
 
     const inverses = LIMBS.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
@@ -113,6 +115,7 @@ export class RiderView {
     const materials = new Map<string, THREE.Material>();
     for (const [name, { piece, mesh }] of wornBy) {
       const worn = personalize(piece.getObjectByName(mesh)!) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (CLOTH.has(name)) makeCloth(worn.material);
       const color = colors[name as keyof typeof colors];
       const material = color ? worn.material.clone() : worn.material;
       if (color) {

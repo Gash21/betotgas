@@ -7,12 +7,13 @@ const SHOTS = {
   side: [3.6, 1.25, 0.1, 0, 1.12, 0.1],
   back: [0.9, 1.75, 3.1, 0, 1.2, 0.1],
   front: [-1.5, 1.6, -2.7, 0, 1.2, 0],
+  standing: [2.6, 1.9, 2.4, 0, 1.25, 0.05],
   head: [-0.85, 1.72, -1.05, 0, 1.58, 0.1],
   hands: [0.95, 1.5, -0.55, 0.15, 1.08, -0.1],
 };
 const [outDir = "screenshots/outfit", ...looks] = process.argv.slice(2);
 if (looks.length === 0) {
-  console.error("Usage: npm run outfit-studio -- <folder> <bike>:<body>:<jacket>:<helmet>:<gloves> ...");
+  console.error("Usage: npm run outfit-studio -- <folder> <bike>:<body>:<jacket>:<helmet>:<gloves>[:<hair>] ...");
   process.exit(1);
 }
 
@@ -62,8 +63,8 @@ await page.evaluate(async (shotPositions) => {
   };
   let bike;
   window.wear = (look) => {
-    const [bikeId, body, jacket, helmet, gloves] = look.split(":");
-    OUTFITS.all.push({ id: look, name: look, body, jacket, helmet, gloves, colors: {} });
+    const [bikeId, body, jacket, helmet, gloves, hair] = look.split(":");
+    OUTFITS.all.push({ id: look, name: look, body, jacket, helmet, gloves, hair, colors: {} });
     if (bike) stage.scene.remove(bike.root);
     bike = new BikeView(models, { name: "Rider", color: 0xc81e1a, bike: bikeId, outfit: look, plate: "B 1 BG" }, false);
     stage.scene.add(bike.root);
@@ -74,7 +75,7 @@ await page.evaluate(async (shotPositions) => {
     stage.camera.position.set(x, y, z);
     stage.camera.updateProjectionMatrix();
     stage.camera.lookAt(...target);
-    bike.update(parked, flatRoad, 0.016, stage.camera.position);
+    bike.update({ ...parked, standing: name === "standing" ? 1 : 0 }, flatRoad, 0.016, stage.camera.position);
     atmosphere.update(stage.camera.position, bike.root.position);
     stage.render(0.016);
   };

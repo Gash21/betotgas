@@ -16,7 +16,8 @@ test("an unknown id falls back to the first entry", () => {
 });
 
 test("every outfit is made of clothes that exist", () => {
-  for (const { id, jacket, helmet, gloves } of OUTFITS.all) {
+  for (const { id, jacket, helmet, gloves, hair } of OUTFITS.all) {
+    if (hair) expect([...WARDROBE.hair.keys()], id).toContain(hair);
     expect([...WARDROBE.jacket.keys()], id).toContain(jacket);
     expect([...WARDROBE.helmet.keys()], id).toContain(helmet);
     expect([...WARDROBE.gloves.keys()], id).toContain(gloves);

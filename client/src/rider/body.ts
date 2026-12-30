@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
+import { wrapInCloth } from "./cloth";
 import { LIMBS, type JointName, type RestJoints } from "./joints";
 import { shapeJoints, shapePart } from "./proportions";
 
@@ -23,6 +24,7 @@ export interface BodyPlan {
 }
 
 const JOINTS: readonly JointName[] = ["torso", "head", ...LIMBS];
+const NEXT_JOINT: Partial<Record<string, string>> = { upper_arm: "lower_arm", lower_arm: "hand", thigh: "shin", shin: "foot" };
 const FACING_FORWARD = new THREE.Matrix4().makeRotationY(Math.PI);
 const plans = new WeakMap<Models, Map<string, BodyPlan>>();
 
@@ -40,6 +42,14 @@ function skinTo(bone: number, part: THREE.BufferGeometry): void {
   part.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
 }
 
+/** The way the cloth runs along a part. */
+function axisOf(name: JointName, rest: RestJoints): THREE.Vector3 {
+  const next = NEXT_JOINT[name.replace(/_(left|right)$/, "")];
+  if (!next) return new THREE.Vector3(0, 1, 0);
+  const end = rest[name.replace(/^.*(?=_(left|right)$)/, next) as JointName];
+  return end.clone().sub(rest[name]).normalize();
+}
+
 function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
   const pieces = [
     models.rider,
@@ -47,7 +57,9 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
     pieceOf(models, "helmet", outfit.helmet),
     pieceOf(models, "gloves", outfit.gloves),
   ];
-  const worn = {} as Record<JointName, { piece: THREE.Object3D; group: THREE.Object3D }>;
+  const hair = outfit.hair ? pieceOf(models, "hair", outfit.hair) : null;
+  hair?.updateMatrixWorld(true);
+  const worn = {} as Record<JointName, { piece: THREE.Object3D; group: THREE.Object3D }[]>;
   const drawn = {} as RestJoints;
   for (const piece of pieces) piece.updateMatrixWorld(true);
   for (const name of JOINTS) {
@@ -55,7 +67,9 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
     const piece = pieces.findLast((candidate) => candidate.getObjectByName(name));
     if (!piece) throw new Error(`No part of the ${outfit.id} outfit has a ${name} group`);
     const group = piece.getObjectByName(name)!;
-    worn[name] = { piece, group };
+    worn[name] = [{ piece, group }];
+    const lock = hair?.getObjectByName(name);
+    if (hair && lock) worn[name].push({ piece: hair, group: lock });
     drawn[name] = new THREE.Vector3().setFromMatrixPosition(group.matrixWorld).applyMatrix4(FACING_FORWARD);
   }
   const rest = shapeJoints(drawn, outfit.body);
@@ -63,13 +77,13 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
   const wornBy: BodyPlan["wornBy"] = new Map();
   const layersOf = (names: readonly JointName[], place: (part: THREE.BufferGeometry, name: JointName) => void): Layer[] => {
     const byMaterial = new Map<string, THREE.BufferGeometry[]>();
-    for (const name of names) {
-      const { piece, group } = worn[name];
+    for (const name of names) for (const { piece, group } of worn[name]) {
       group.traverse((node) => {
         if (!(node instanceof THREE.Mesh)) return;
-        const part: THREE.BufferGeometry = node.geometry.clone();
-        part.applyMatrix4(node.matrixWorld).applyMatrix4(FACING_FORWARD);
-        shapePart(part, name, drawn, rest, outfit.body);
+        const drawnPart: THREE.BufferGeometry = node.geometry.clone();
+        drawnPart.applyMatrix4(node.matrixWorld).applyMatrix4(FACING_FORWARD);
+        shapePart(drawnPart, name, drawn, rest, outfit.body);
+        const part = wrapInCloth(drawnPart, rest[name], axisOf(name, rest));
         place(part, name);
         const material: string = node.material.name;
         if (!wornBy.has(material)) wornBy.set(material, { piece, mesh: node.name });
@@ -92,7 +106,7 @@ function planBody(models: Models, outfit: OutfitSpec): BodyPlan {
 export function bodyPlanOf(models: Models, outfit: OutfitSpec): BodyPlan {
   const known = plans.get(models) ?? new Map<string, BodyPlan>();
   plans.set(models, known);
-  const key = [outfit.body, outfit.jacket, outfit.helmet, outfit.gloves].join();
+  const key = [outfit.body, outfit.jacket, outfit.helmet, outfit.gloves, outfit.hair].join();
   const plan = known.get(key) ?? planBody(models, outfit);
   known.set(key, plan);
   return plan;

@@ -33,10 +33,10 @@ export async function loadModels(onProgress: (share: number) => void): Promise<M
   };
   const loadPieces = async (pieces: ReadonlyMap<string, string>) =>
     new Map(await Promise.all([...pieces].map(async ([name, url]) => [name, await load(url)] as const)));
-  const [bikes, jacket, helmet, gloves, rider, warung, gate, curveSign] = await Promise.all([
+  const [bikes, jacket, helmet, gloves, hair, rider, warung, gate, curveSign] = await Promise.all([
     Promise.all(BIKES.all.map(async ({ id, near, far }) => [id, { near: await load(near), far: await load(far) }] as const)),
-    loadPieces(WARDROBE.jacket), loadPieces(WARDROBE.helmet), loadPieces(WARDROBE.gloves),
+    loadPieces(WARDROBE.jacket), loadPieces(WARDROBE.helmet), loadPieces(WARDROBE.gloves), loadPieces(WARDROBE.hair),
     load(riderUrl), load(warungUrl), load(gapuraUrl), load(signUrl),
   ]);
-  return { bikes: new Map(bikes), rider, wardrobe: { jacket, helmet, gloves }, warung, gate, curveSign };
+  return { bikes: new Map(bikes), rider, wardrobe: { jacket, helmet, gloves, hair }, warung, gate, curveSign };
 }

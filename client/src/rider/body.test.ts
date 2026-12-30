@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import { bodyPlanOf } from "./body";
+import { wrapInCloth } from "./cloth";
 import { LIMBS, type JointName } from "./joints";
 
 /** As drawn: the front is +Z, so the rider's left is +X. */
@@ -37,15 +38,16 @@ const models = {
     ]),
     helmet: new Map([["fullface", piece(["head"], "helmet")]]),
     gloves: new Map([["touring", piece(limbs("hand"), "dark")]]),
+    hair: new Map([["ponytail", piece(["head"], "hair")]]),
   },
 } as unknown as Models;
 
 const outfit: OutfitSpec = {
   id: "test", name: "Test", body: "male", jacket: "touring", helmet: "fullface", gloves: "touring", colors: {},
 };
-const verticesOf = (layers: { geometry: THREE.BufferGeometry; material: string }[], material: string) =>
-  layers.find((layer) => layer.material === material)?.geometry.getAttribute("position").count;
-const BOX_VERTICES = 24;
+const trianglesOf = (layers: { geometry: THREE.BufferGeometry; material: string }[], material: string) =>
+  layers.find((layer) => layer.material === material)!.geometry.index!.count / 3;
+const BOX_TRIANGLES = 12;
 
 test("riders in the same clothes share their geometry", () => {
   expect(bodyPlanOf(models, { ...outfit, id: "other", colors: { jacket: "#fff" } })).toBe(bodyPlanOf(models, outfit));
@@ -55,14 +57,30 @@ test("riders in the same clothes share their geometry", () => {
 test("the parts of a dressed rider become one layer per material", () => {
   const { limbs: layers, torso, head } = bodyPlanOf(models, outfit);
   expect(layers.map(({ material }) => material).sort()).toEqual(["dark", "denim", "jacket"]);
-  expect(verticesOf(layers, "denim")).toBe(6 * BOX_VERTICES);
+  expect(trianglesOf(layers, "denim")).toBe(6 * BOX_TRIANGLES);
   expect([torso.length, head.length]).toEqual([1, 1]);
 });
 
 test("a rain suit covers the trousers but not the boots", () => {
   const { limbs: layers } = bodyPlanOf(models, { ...outfit, jacket: "rain" });
-  expect(verticesOf(layers, "denim")).toBe(2 * BOX_VERTICES);
-  expect(verticesOf(layers, "rain")).toBe(8 * BOX_VERTICES);
+  expect(trianglesOf(layers, "denim")).toBe(2 * BOX_TRIANGLES);
+  expect(trianglesOf(layers, "rain")).toBe(8 * BOX_TRIANGLES);
+});
+
+test("hair is added to the helmet instead of replacing it", () => {
+  const { head } = bodyPlanOf(models, { ...outfit, hair: "ponytail" });
+  expect(head.map(({ material }) => material).sort()).toEqual(["hair", "helmet"]);
+});
+
+test("cloth closes around a limb without a smeared seam", () => {
+  const sleeve = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 12);
+  const cloth = wrapInCloth(sleeve, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  const uv = cloth.getAttribute("uv");
+  const corners = [...cloth.index!.array].map((vertex) => uv.getX(vertex));
+  for (let corner = 0; corner < 12 * 6; corner += 3) {
+    const triangle = corners.slice(corner, corner + 3);
+    expect(Math.max(...triangle) - Math.min(...triangle)).toBeCloseTo(2 / 12);
+  }
 });
 
 test("the left hand is on the rider's left", () => {
