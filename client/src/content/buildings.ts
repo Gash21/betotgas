@@ -1,4 +1,4 @@
-const files = import.meta.glob<string>("./models/masjid_*.glb", { eager: true, query: "?url", import: "default" });
+const files = import.meta.glob<string>("./models/{masjid,gerbang}_*.glb", { eager: true, query: "?url", import: "default" });
 
 /** Addresses of the large buildings, by file name. A route loads only its own. */
 export const BUILDINGS: ReadonlyMap<string, string> =
