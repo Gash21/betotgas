@@ -24,7 +24,7 @@ Shape first, detail second. Bolts and vents on a wrong outline still look like a
 cd models && npm run build -- matic matic_far
 node .claude/skills/bike-model/scripts/part_triangles.mjs models/out/matic.glb
 python3 .claude/skills/bike-model/scripts/overlay.py drawing.jpg matic side out.png --front-axle 790 --rear-axle 1243 --ground 810 --wheelbase 1.325
-cd client && npm run bike-studio -- matic shots front right seat front+rider
+cd client && npm run bike-studio -- matic shots front right seat front+rider chase+rider+bend-left
 cd client && npm run screenshots -- shots cockpit
 ```
 

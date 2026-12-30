@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Models } from "../content/models";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
+import { bankHeight, type RoadsidePad } from "./terrain";
 
 const SIGN_OFFSET = 5.6;
 const SHARP_BEND = 0.011;
@@ -34,7 +35,8 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
   };
   place(models.gate, 28, 0, 0);
   place(models.gate, road.length - FINISH_MARGIN, 0, 0);
-  for (const { s, side } of road.route.stops) place(models.warung, s, side * 8.4, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+  const lonelyStops = stopRuns(road).filter((run) => !isPlace(run)).flat();
+  for (const { s, side } of lonelyStops) place(models.warung, s, side * 8.4, facingRoad(side));
   for (let s = 60; s < road.length - 60; s++) {
     const isBend = (at: number) => Math.abs(road.at(at).curvature) >= SHARP_BEND;
     if (isBend(s) || !isBend(s + 1)) continue;
@@ -64,8 +66,384 @@ function createChevrons(road: Road): THREE.Mesh[] {
   return [new THREE.Mesh(mergeGeometries(boards), chevronMaterial()), new THREE.Mesh(mergeGeometries(posts), steel)];
 }
 
+/** Stops closer than this along the road clear one long piece of land. */
+const RUN_SPACING = 12;
+const STOPS_IN_PLACE = 3;
+/** Plants stay this far from a stop along the road. */
+const PLANT_CLEARANCE = 5;
+
+/** A stop on its own has a warung. Three or more in a run make a place: rice, tea and a village, in turn. */
+function stopRuns(road: Road): RoadsidePad[][] {
+  const runs: RoadsidePad[][] = [];
+  for (const stop of [...road.route.stops].sort((a, b) => a.s - b.s || a.side - b.side)) {
+    const run = runs.at(-1);
+    if (run && stop.s - run.at(-1)!.s <= RUN_SPACING) run.push(stop);
+    else runs.push([stop]);
+  }
+  return runs;
+}
+
+const isPlace = (run: RoadsidePad[]) => run.length >= STOPS_IN_PLACE;
+
+const random = THREE.MathUtils.seededRandom;
+const between = (low: number, high: number) => low + random() * (high - low);
+
+interface Field {
+  side: -1 | 1;
+  from: number;
+  to: number;
+}
+
+function fieldsOf(run: RoadsidePad[]): Field[] {
+  return ([-1, 1] as const).flatMap((side) => {
+    const along = run.filter((stop) => stop.side === side).map(({ s }) => s);
+    if (along.length === 0) return [];
+    return [{ side, from: Math.min(...along) - PLANT_CLEARANCE, to: Math.max(...along) + PLANT_CLEARANCE }];
+  });
+}
+
+interface EdgePoint {
+  /** Metres from the centre of the road, on either side. */
+  distance: number;
+  y: number;
+  color: THREE.Color;
+}
+
+/** A surface along the road. The outline has the same number of points everywhere and runs away from the road. */
+function sweep(
+  road: Road, { side, from, to }: Field, spacing: number, outline: (s: number) => EdgePoint[],
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const steps = Math.max(Math.ceil((to - from) / spacing), 1);
+  for (let step = 0; step <= steps; step++) {
+    const s = from + ((to - from) * step) / steps;
+    const points = outline(s);
+    let across = 0;
+    points.forEach(({ distance, y, color }, index) => {
+      const world = road.toWorld(s, side * distance);
+      const previous = points[index - 1];
+      if (previous) across += Math.hypot(distance - previous.distance, y - previous.y);
+      positions.push(world.x, world.y + y, world.z);
+      uvs.push(across, s);
+      colors.push(color.r, color.g, color.b);
+      if (step === steps || index + 1 === points.length) return;
+      const near = step * points.length + index;
+      const far = near + points.length;
+      if (side > 0) indices.push(near, near + 1, far, near + 1, far + 1, far);
+      else indices.push(near, far, near + 1, near + 1, far, far + 1);
+    });
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** A box that stands across the road direction, such as the dyke between two paddies. */
+function wallAcross(
+  road: Road, side: number, s: number, [near, far]: [number, number], [bottom, top]: [number, number], color: THREE.Color,
+): THREE.BufferGeometry {
+  const { x, y, z } = road.toWorld(s, (side * (near + far)) / 2);
+  const wall = new THREE.BoxGeometry(far - near, top - bottom, 0.36)
+    .rotateY(-road.at(s).heading)
+    .translate(x, y + (top + bottom) / 2, z);
+  const colors = Array.from({ length: wall.getAttribute("position").count }, () => [color.r, color.g, color.b]).flat();
+  return wall.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+}
+
+/** Small light and dark leaves, to be coloured by the surface below. */
+function leafMaterial(): THREE.MeshLambertMaterial {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#8c8c8c";
+  context.fillRect(0, 0, 256, 256);
+  for (let leaf = 0; leaf < 2600; leaf++) {
+    const shade = between(70, 255);
+    context.fillStyle = `rgb(${shade} ${shade} ${shade * 0.86})`;
+    context.beginPath();
+    context.ellipse(random() * 256, random() * 256, between(4, 8), between(1.6, 3), random() * Math.PI, 0, Math.PI * 2);
+    context.fill();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.setScalar(0.7);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return new THREE.MeshLambertMaterial({ map, vertexColors: true });
+}
+
+interface Item {
+  model: THREE.Object3D;
+  s: number;
+  d: number;
+  y: number;
+  turn: number;
+  /** Replaces the colour of the material `wall`. */
+  wall?: number;
+}
+
+/** Many models in one mesh, so a whole place costs one draw call. */
+function mergeModels(road: Road, items: Item[]): THREE.Mesh {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const { model, s, d, y, turn, wall } of items) {
+    const world = road.toWorld(s, d);
+    const placement = new THREE.Matrix4()
+      .makeRotationY(turn - road.at(s).heading)
+      .setPosition(world.x, world.y + y, world.z);
+    model.updateMatrixWorld(true);
+    model.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const { name, color } = node.material as THREE.MeshStandardMaterial;
+      const tint = name === "wall" && wall !== undefined ? new THREE.Color(wall) : color;
+      const source: THREE.BufferGeometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry;
+      const part = new THREE.BufferGeometry();
+      part.setAttribute("position", source.getAttribute("position").clone());
+      part.setAttribute("normal", source.getAttribute("normal").clone());
+      const colors = Array.from({ length: source.getAttribute("position").count }, () => [tint.r, tint.g, tint.b]).flat();
+      part.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      parts.push(part.applyMatrix4(node.matrixWorld).applyMatrix4(placement));
+    });
+  }
+  return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+}
+
+const facingRoad = (side: number) => (side < 0 ? Math.PI / 2 : -Math.PI / 2);
+
+/** A painted board on two posts, outside the bend before the place, where a rider already looks. */
+function createBoard(road: Road, run: RoadsidePad[], title: string, line: string): THREE.Group {
+  const fields = fieldsOf(run);
+  const outside = road.at(run[0]!.s - 20).curvature < 0 ? 1 : -1;
+  const { side, from } = fields.find((field) => field.side === outside) ?? fields[0]!;
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 224;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#1f4a38";
+  context.fillRect(0, 0, 512, 224);
+  context.strokeStyle = "#f0e6cc";
+  context.lineWidth = 6;
+  context.strokeRect(14, 14, 484, 196);
+  context.textAlign = "center";
+  context.fillStyle = "#f5c542";
+  context.font = "italic 800 92px 'Barlow Condensed', sans-serif";
+  context.fillText(title, 256, 112, 450);
+  context.fillStyle = "#f0e6cc";
+  context.font = "italic 800 46px 'Barlow Condensed', sans-serif";
+  context.fillText(line, 256, 176, 450);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const wood = new THREE.MeshLambertMaterial({ color: 0x4b3a2a });
+  const face = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25 });
+  const board = new THREE.Group();
+  board.add(
+    new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.92).translate(0, 2.45, 0.05), face),
+    new THREE.Mesh(
+      mergeGeometries([
+        new THREE.BoxGeometry(2.2, 1.02, 0.06).translate(0, 2.45, 0),
+        new THREE.BoxGeometry(0.1, 3.2, 0.1).translate(-0.8, 1.35, -0.06),
+        new THREE.BoxGeometry(0.1, 3.2, 0.1).translate(0.8, 1.35, -0.06),
+      ]),
+      wood,
+    ),
+  );
+  const { x, y, z } = road.toWorld(from, side * 6.2);
+  board.position.set(x, y - 0.12, z);
+  board.rotation.y = -road.at(from).heading - side * 0.25;
+  return board;
+}
+
+const BUND = new THREE.Color(0xa3b04e);
+const SOIL = new THREE.Color(0x7d6946);
+const RICE_COLORS = [0xb4d450, 0xcbd658, 0xe6cf5c, 0x9ccb4c].map((hex) => new THREE.Color(hex));
+
+/** Stairs up the hill on the right. The left stays level, since a stop there ends at a steep drop. */
+const TERRACES = {
+  [1]: { levels: 5, rise: 0.5, back: 15.8 },
+  [-1]: { levels: 4, rise: 0, back: 13 },
+};
+
+function riceTuft(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (let blade = 0; blade < 7; blade++) {
+    const turn = blade * 2.4;
+    const lean = 0.1 + (blade % 3) * 0.07;
+    const height = 0.52 - (blade % 3) * 0.07;
+    const [x, z] = [Math.sin(turn), Math.cos(turn)];
+    positions.push(-z * 0.035, 0, x * 0.035, z * 0.035, 0, -x * 0.035, x * lean, height, z * lean);
+    colors.push(0.5, 0.55, 0.45, 0.5, 0.55, 0.45, 1.15, 1.1, 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  const upward = positions.map((_, index) => (index % 3 === 1 ? 1 : 0));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(upward, 3));
+  return geometry;
+}
+
+/** Rice in shallow water, with a few paddies that were only just planted. */
+function createRiceTerraces(road: Road, run: RoadsidePad[], models: Models): THREE.Object3D[] {
+  const earth: THREE.BufferGeometry[] = [];
+  const water: THREE.BufferGeometry[] = [];
+  const huts: Item[] = [];
+  const tufts: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
+  const placement = new THREE.Object3D();
+
+  for (const field of fieldsOf(run)) {
+    const { side, from, to } = field;
+    const { levels: levelCount, rise, back } = TERRACES[side];
+    const levels = Array.from({ length: levelCount }, (_, level) => level);
+    const surface = (level: number) => 0.12 + level * rise;
+    const edge = (level: number, s: number) =>
+      level === levelCount ? back : 6.2 + level * 1.7 + 0.3 * Math.sin(s / 6 + level * 1.9);
+    earth.push(sweep(road, field, 1.8, (s) => levels.flatMap((level) => {
+      const near = edge(level, s);
+      return [
+        { distance: near, y: level ? surface(level - 1) - 0.05 : -0.4, color: SOIL },
+        { distance: near + 0.1, y: surface(level) + 0.14, color: BUND },
+        { distance: near + 0.36, y: surface(level) + 0.14, color: BUND },
+        { distance: near + 0.44, y: surface(level) - 0.05, color: SOIL },
+      ];
+    }).concat({ distance: back, y: surface(levelCount - 1) - 0.05, color: SOIL })));
+
+    const hutStop = (from + to) / 2;
+    const hasHut = side > 0;
+    if (hasHut) huts.push({ model: models.hut, s: hutStop, d: 10.5, y: surface(2) - 0.35, turn: facingRoad(side) });
+    for (const level of levels) {
+      const y = surface(level);
+      water.push(sweep(road, field, 1.8, (s) => [
+        { distance: edge(level, s) + 0.4, y, color: BUND },
+        { distance: edge(level + 1, s) + 0.05, y, color: BUND },
+      ]));
+      for (const end of [from, to]) earth.push(wallAcross(road, side, end, [edge(level, end), back], [-0.4, y + 0.14], BUND));
+
+      let start = from;
+      while (start < to) {
+        const end = to - start < 14 ? to : start + between(8, 13);
+        if (end < to) {
+          const width: [number, number] = [edge(level, end) + 0.2, edge(level + 1, end) + 0.05];
+          earth.push(wallAcross(road, side, end, width, [y - 0.1, y + 0.14], BUND));
+        }
+        const isFlooded = random() < 0.3;
+        const color = RICE_COLORS[Math.floor(random() * RICE_COLORS.length)]!;
+        for (let s = start + 0.45; s < end - 0.3; s += isFlooded ? 0.8 : 0.42) {
+          const last = Math.min(edge(level + 1, s) - 0.1, back - 0.8);
+          for (let distance = edge(level, s) + 0.62; distance < last; distance += 0.38) {
+            if (hasHut && Math.abs(s - hutStop) < 1.5 && Math.abs(distance - 10.5) < 1.4) continue;
+            const world = road.toWorld(s + between(-0.07, 0.07), side * (distance + between(-0.05, 0.05)));
+            placement.position.set(world.x, world.y + y - 0.03, world.z);
+            placement.rotation.y = random() * Math.PI * 2;
+            placement.scale.setScalar(isFlooded ? between(0.4, 0.55) : between(0.85, 1.2));
+            placement.updateMatrix();
+            tufts.push({ matrix: placement.matrix.clone(), color: color.clone().multiplyScalar(between(0.85, 1.1)) });
+          }
+        }
+        start = end;
+      }
+    }
+  }
+  const rice = new THREE.InstancedMesh(
+    riceTuft(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), tufts.length,
+  );
+  tufts.forEach(({ matrix, color }, index) => {
+    rice.setMatrixAt(index, matrix);
+    rice.setColorAt(index, color);
+  });
+  const mirror = new THREE.MeshStandardMaterial({ color: 0x8a8672, roughness: 0.1, metalness: 0.6 });
+  return [
+    new THREE.Mesh(mergeGeometries(earth), leafMaterial()),
+    new THREE.Mesh(mergeGeometries(water), mirror),
+    rice,
+    mergeModels(road, huts),
+  ];
+}
+
+const TEA_COLORS = [0x5f8a34, 0x6c963a, 0x547d30].map((hex) => new THREE.Color(hex));
+const TEA_SHADE = new THREE.Color(0x24381a);
+const TEA_ROW_SPACING = 1.45;
+
+/** Clipped hedges in long rows, on a slope above the road and on flat land below it. */
+function createTeaField(road: Road, run: RoadsidePad[], models: Models): THREE.Object3D[] {
+  const field: THREE.BufferGeometry[] = [];
+  const huts: Item[] = [];
+  for (const { side, from, to } of fieldsOf(run)) {
+    const ground = (s: number, distance: number) => {
+      const bank = bankHeight(road.route.stops, s, side * distance);
+      const slope = side > 0 ? 0.42 * Math.max(distance - 6.4, 0) - 0.1 : bank;
+      return Math.max(slope, bank);
+    };
+    if (side > 0) {
+      field.push(sweep(road, { side, from, to }, 2, (s) => [6.2, 8, 10, 12, 14, 16].map((distance) => (
+        { distance, y: ground(s, distance) + (distance < 7 ? -0.2 : 0.02), color: SOIL }
+      ))));
+      for (const end of [from, to]) field.push(wallAcross(road, side, end, [9, 15], [-0.4, 1.2], SOIL));
+    }
+    const path = between(from + 14, to - 14);
+    if (side > 0) huts.push({ model: models.hut, s: path, d: 9.6, y: ground(path, 9.6) - 0.3, turn: facingRoad(side) });
+    const gap = side > 0 ? 2 : 0.7;
+    for (let row = 0; row < 6; row++) {
+      const middle = 6.95 + row * TEA_ROW_SPACING;
+      for (const [start, end] of [[from + between(0, 0.8), path - gap], [path + gap, to - between(0, 0.8)]] as const) {
+        const color = TEA_COLORS[Math.floor(random() * TEA_COLORS.length)]!;
+        field.push(sweep(road, { side, from: start, to: end }, 0.9, (s) => {
+          const share = Math.sqrt(THREE.MathUtils.clamp(Math.min(s - start, end - s) / 0.9, 0, 1));
+          const center = middle + 0.22 * Math.sin(s / 7 + row * 0.5);
+          return [[-0.56, 0], [-0.6, 0.45], [-0.34, 0.76], [0.3, 0.78], [0.58, 0.45], [0.55, 0]].map(([across, height]) => ({
+            distance: center + across! * (0.6 + 0.4 * share) + between(-0.05, 0.05),
+            y: ground(s, center) - 0.12 + height! * share + (height ? between(-0.05, 0.05) : 0),
+            color: height ? color : TEA_SHADE,
+          }));
+        }));
+      }
+    }
+  }
+  return [new THREE.Mesh(mergeGeometries(field), leafMaterial()), mergeModels(road, huts)];
+}
+
+const HOUSE_COLORS = [0xd9cba6, 0x8fb7a6, 0xd9a58a, 0xa9bccb, 0xd8c072];
+
+/** Houses on both sides, a guard post, a warung and the washing between them. */
+function createVillage(road: Road, run: RoadsidePad[], models: Models): THREE.Object3D[] {
+  const items: Item[] = [];
+  run.forEach(({ s, side }, index) => {
+    const spot = { s, y: -0.1, turn: facingRoad(side) };
+    if (index === 1) items.push({ ...spot, model: models.guardPost, d: side * 8.2 });
+    else if (index === 4) items.push({ ...spot, model: models.warung, d: side * 8.4 });
+    else {
+      const wall = HOUSE_COLORS[index % HOUSE_COLORS.length]!;
+      items.push({ ...spot, model: models.house, d: side * between(10, 10.4), wall });
+    }
+    const hasNeighbour = run.some((stop) => stop.side === side && stop.s > s);
+    if (!hasNeighbour || index % 3 === 1) return;
+    items.push({ ...spot, model: models.clothesline, s: s + 5.5, d: side * between(9, 10.5) });
+  });
+  return [mergeModels(road, items)];
+}
+
+const PLACES = [
+  { create: createRiceTerraces, title: "SAWAH ABAH", line: "Awas nyemplung, airnya dingin" },
+  { create: createTeaField, title: "KEBUN TEH", line: "Pelan aja, hirup dulu wanginya" },
+  { create: createVillage, title: "KAMPUNG KOPI", line: "Pelan ya, banyak ayam nyebrang" },
+];
+
+function createPlaces(road: Road, models: Models): THREE.Object3D[] {
+  return stopRuns(road).filter(isPlace).flatMap((run, index) => {
+    const { create, title, line } = PLACES[index % PLACES.length]!;
+    random(index + 1);
+    return [...create(road, run, models), createBoard(road, run, title, line)];
+  });
+}
+
 export function createProps(road: Road, models: Models): THREE.Group {
   const props = new THREE.Group();
-  props.add(createLandmarks(road, models), ...createChevrons(road));
+  props.add(createLandmarks(road, models), ...createChevrons(road), ...createPlaces(road, models));
   return props;
 }

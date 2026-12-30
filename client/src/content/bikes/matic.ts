@@ -43,7 +43,7 @@ export default {
     frontBrake: 6.5,
     rearBrake: 3.5,
     tyreGrip: 1.1,
-    maxLean: 0.72,
+    maxLean: 0.69,
     leanResponse: 7.5,
     wheelbase: 1.32,
     massHeightRatio: 0.45,

@@ -2,6 +2,7 @@ import type { EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
+import { TyreVoice } from "./tyre-voice";
 
 export interface SoundState {
   telemetry: Telemetry;
@@ -18,7 +19,7 @@ interface Output {
 export let output: Output | null = null;
 
 interface Voices extends Output {
-  skidGain: GainNode;
+  tyres: TyreVoice;
   hornGain: GainNode;
 }
 
@@ -63,12 +64,11 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { speed, frontSlip, rearSlip } = telemetry;
-    const { context, skidGain, hornGain } = this.voices;
+    const { context, tyres, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
     this.engine?.update(telemetry, isRiding);
-    glide(skidGain.gain, isRiding && speed > 2 ? Math.max(frontSlip, rearSlip) * 0.25 : 0, 0.04);
+    tyres.update(telemetry, isRiding);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
@@ -98,8 +98,7 @@ function createVoices(): Voices {
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
-  const skidGain = silent();
-  noise.connect(new BiquadFilterNode(context, { type: "bandpass", frequency: 1500, Q: 5 })).connect(skidGain);
+  const tyres = new TyreVoice(context, master, noise);
 
   const hornGain = silent();
   const horn = [410, 516].map((frequency) => new OscillatorNode(context, { type: "square", frequency }));
@@ -108,5 +107,5 @@ function createVoices(): Voices {
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
   for (const source of [noise, ...horn]) source.start();
-  return { context, master, skidGain, hornGain };
+  return { context, master, tyres, hornGain };
 }

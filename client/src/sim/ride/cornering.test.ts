@@ -1,0 +1,111 @@
+import { expect, test } from "vitest";
+import { BIKES, ROUTES } from "../../content/catalog";
+import { createRoad, type Road } from "../road/road";
+import { autopilotInput } from "./autopilot";
+import { pegScrape, startingState, step, STEP_SECONDS, type RideInput, type RideState } from "./bike";
+import type { BikeTuning } from "./tuning";
+
+const realRoad = createRoad(ROUTES.get("bukit-kopi"));
+const WET_GRIP = realRoad.gripAt(realRoad.route.wetZone.start + 1, 0);
+const TIGHT_BEND = 1 / 48;
+const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
+const kmh = (value: number) => value / 3.6;
+const [matic, sport, adventure] = ["matic", "matic-sport", "adventure"].map((id) => BIKES.get(id).tuning) as [BikeTuning, BikeTuning, BikeTuning];
+
+function bendingRoad(curvature: number, grip = 1): Road {
+  return {
+    ...realRoad, length: 100_000, bumpHeight: () => 0, gripAt: () => grip,
+    at: () => ({ x: 0, y: 0, z: 0, heading: 0, curvature, grade: 0 }),
+  };
+}
+
+interface Ride {
+  input: Partial<RideInput>;
+  tuning?: BikeTuning;
+  curvature?: number;
+  grip?: number;
+  speed?: number;
+  seconds?: number;
+}
+
+/** Holds the bike in the middle of the road at full lean first, then gives the input. */
+function cornerWith({ input, tuning = matic, curvature = 0, grip = 1, speed = kmh(60), seconds = 1.2 }: Ride) {
+  const road = bendingRoad(curvature, grip);
+  let state: RideState = { ...startingState(), speed };
+  let deepestSlide = 0;
+  const steps = (duration: number, given: Partial<RideInput>, isHeldAtSpeed: boolean) => {
+    for (let time = 0; time < duration && state.crashSecondsLeft === 0; time += STEP_SECONDS) {
+      state = { ...step(state, { ...coast, steer: 1, ...given }, road, tuning), d: 0, heading: 0 };
+      if (isHeldAtSpeed) state.speed = speed;
+      deepestSlide = Math.max(deepestSlide, state.frontSlide, state.rearSlide);
+    }
+  };
+  steps(1, {}, true);
+  deepestSlide = 0;
+  steps(seconds, input, false);
+  return { state, deepestSlide };
+}
+
+test("entering a tight bend too fast slides the front without dropping the bike", () => {
+  for (const { id, tuning } of BIKES.all) {
+    const { state, deepestSlide } = cornerWith({ input: {}, tuning, curvature: TIGHT_BEND, speed: kmh(85), seconds: 0.5 });
+    expect(state.crashes, id).toBe(0);
+    expect(deepestSlide, id).toBeGreaterThan(0.1);
+    expect(cornerWith({ input: {}, tuning, curvature: TIGHT_BEND, speed: kmh(45) }).deepestSlide, id).toBeLessThan(0.25);
+  }
+});
+
+test("a sliding front runs wide and grips again when the rider eases off", () => {
+  const road = bendingRoad(0);
+  const leaning = { ...startingState(), speed: kmh(60), lean: 0.5 };
+  const turned = (frontSlide: number) => step({ ...leaning, frontSlide }, { ...coast, steer: 0.7 }, road, matic).heading;
+  expect(turned(0.8)).toBeLessThan(turned(0) * 0.8);
+
+  let state: RideState = { ...leaning, frontSlide: 0.8 };
+  for (let time = 0; time < 1; time += STEP_SECONDS) state = step(state, { ...coast, steer: 0.3 }, road, matic);
+  expect(state.frontSlide).toBeLessThan(0.1);
+  expect(state.crashes).toBe(0);
+});
+
+test("the front brake at full lean drops the bike only when it is grabbed", () => {
+  for (const { id, tuning } of BIKES.all) {
+    expect(cornerWith({ input: { frontBrake: 0.35 }, tuning }).state.crashes, id).toBe(0);
+    expect(cornerWith({ input: { frontBrake: 1 }, tuning }).state.crashes, id).toBe(1);
+  }
+});
+
+test("a wet bend forgives a little throttle and punishes a lot of it", () => {
+  for (const { id, tuning } of BIKES.all) {
+    expect(cornerWith({ input: { throttle: 0.3 }, tuning, grip: WET_GRIP }).state.crashes, id).toBe(0);
+    expect(cornerWith({ input: { throttle: 1 }, tuning, grip: WET_GRIP, speed: kmh(40) }).state.crashes, id).toBe(1);
+  }
+});
+
+function secondsToLean(tuning: BikeTuning): number {
+  let state: RideState = { ...startingState(), speed: kmh(60) };
+  let seconds = 0;
+  for (; state.lean < 0.5; seconds += STEP_SECONDS) state = step(state, { ...coast, steer: 1 }, bendingRoad(0), tuning);
+  return seconds;
+}
+
+test("the sport scooter leans quickest and the adventure bike slowest", () => {
+  expect(secondsToLean(sport)).toBeLessThan(secondsToLean(matic) * 0.85);
+  expect(secondsToLean(adventure)).toBeGreaterThan(secondsToLean(matic) * 1.03);
+});
+
+test("the touring scooter drags its footrest where the tall adventure bike stays clear", () => {
+  const scrapeOf = (tuning: BikeTuning, grip = 1) => pegScrape(cornerWith({ input: {}, tuning, grip, seconds: 0.2 }).state.lean, tuning);
+  expect(scrapeOf(matic)).toBeGreaterThan(0.5);
+  expect(scrapeOf(adventure)).toBe(0);
+  expect(scrapeOf(matic, WET_GRIP)).toBe(0);
+});
+
+test("a careful rider finishes the real road on every bike", () => {
+  for (const { id, tuning } of BIKES.all) {
+    let state = startingState();
+    for (let seconds = 0; !state.finished && seconds < 240; seconds += STEP_SECONDS) {
+      state = step(state, autopilotInput(state, realRoad, tuning), realRoad, tuning);
+    }
+    expect(state, id).toMatchObject({ finished: true, crashes: 0 });
+  }
+});

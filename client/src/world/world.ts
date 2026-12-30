@@ -5,12 +5,16 @@ import { plantRoadside } from "./planting";
 import { createPowerLine } from "./power-line";
 import { createProps } from "./props";
 import { Rain } from "./rain";
+import { Sparks } from "./sparks";
 import { Spray } from "./spray";
 import { createRoadSurface, createTerrain } from "./terrain";
 
 export interface WorldView {
   camera: THREE.Vector3;
   rearWheel: THREE.Vector3;
+  lowFootrest: THREE.Vector3;
+  /** From 0 to 1, as in the telemetry. */
+  pegScrape: number;
   s: number;
   speed: number;
 }
@@ -20,18 +24,20 @@ export class World {
   readonly root = new THREE.Group();
   private readonly rain = new Rain();
   private readonly spray = new Spray();
+  private readonly sparks = new Sparks();
 
   constructor(private readonly road: Road, models: Models) {
     const terrain = createTerrain(road);
     this.root.add(
       terrain.mesh, createRoadSurface(road), plantRoadside(road, terrain), createProps(road, models),
-      createPowerLine(road), this.rain.lines, this.spray.points,
+      createPowerLine(road), this.rain.lines, this.spray.points, this.sparks.points,
     );
   }
 
-  update({ camera, rearWheel, s, speed }: WorldView, seconds: number): void {
+  update({ camera, rearWheel, lowFootrest, pegScrape, s, speed }: WorldView, seconds: number): void {
     const isWet = this.road.surfaceAt(s, 0) === "wet";
     this.spray.update(rearWheel, this.road.at(s).heading, speed, isWet, seconds);
+    this.sparks.update(lowFootrest, this.road.at(s).heading, speed, pegScrape, seconds);
     this.rain.update(camera, this.road.route.wetZone, s, seconds);
   }
 }
