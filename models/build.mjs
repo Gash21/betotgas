@@ -30,6 +30,8 @@ const MAX_TRIANGLES = {
   angkot: 2500,
   truk: 2500,
   motor_warga: 2500,
+  spbu: 9000,
+  rest_area: 9000,
 };
 /** Together with the body above, one of each makes a rider of at most 8,900. */
 const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 2600, rambut: 250 };
