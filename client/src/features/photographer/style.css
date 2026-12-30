@@ -15,7 +15,7 @@
 #photo-preview figcaption { padding-top: 4px; text-align: center; font: 600 1rem/1.1 var(--display); }
 /* Below the map and the notice, which leave no room beside them here. */
 @media (max-width: 480px) {
-  #photo-preview { top: calc(24% + 72px); left: var(--left); }
+  #photo-preview { top: calc(var(--top) + 276px); left: var(--left); }
 }
 @keyframes photo-drop { from { translate: 0 -20px; opacity: 0; } }
 
