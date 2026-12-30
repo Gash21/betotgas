@@ -2,35 +2,69 @@ import type { BikeTuning } from "./tuning";
 
 const STEP_UP_PER_SECOND = 1.8;
 const STEP_DOWN_PER_SECOND = 0.9;
+/** Engine speed falls faster when the clutch is pulled for the next gear. */
+const SHIFT_DROP_PER_SECOND = 1.3;
+const SHIFT_IS_DONE_WITHIN = 0.03;
 const CRUISE_ENGINE_SPEED = 0.2;
 const FULL_THROTTLE_ENGINE_SPEED = 0.85;
 const CLUTCH_SLIP_ENGINE_SPEED = 0.4;
 /** Extra engine speed per unit of downhill grade, since the gearbox shortens to hold the bike back. */
 const DESCENT_ENGINE_SPEED = 3;
+/** Engine speed at which the rider shifts. The gap between the two keeps the gearbox from hunting. */
+const SHIFT_UP = { cruising: 0.52, fullThrottle: 0.93 };
+const SHIFT_DOWN = { cruising: 0.38, fullThrottle: 0.78 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
 /** Below this speed the clutch lets go, so the engine neither pulls against nor holds the wheel. */
 const clutchIsOpen = (speed: number, tuning: BikeTuning) => speed < tuning.clutchSpeed;
 
-/**
- * Engine speed after one step, from 0 at idle to 1 at the limiter.
- * A scooter gearbox has no steps: it holds the engine where the throttle wants it, as far as its shortest and longest
- * ratio allow at this road speed.
- */
-export function nextEngineSpeed(
-  engineSpeed: number, throttle: number, speed: number, grade: number, tuning: BikeTuning, seconds: number,
-): number {
-  const slowest = speed / tuning.longGearSpeed;
-  const fastest = speed / tuning.shortGearSpeed;
+/** Engine speed while the clutch is closed in a gear. It rises exactly with the road speed. */
+export function gearedEngineSpeed(gear: number, speed: number, { gearSpeeds, idleShare }: BikeTuning): number {
+  return clamp((speed / gearSpeeds[gear]! - idleShare) / (1 - idleShare), 0, 1);
+}
+
+/** The rider has pulled the clutch and shut the throttle for the next gear, so the engine neither drives nor brakes. */
+export function isShiftingUp(engineSpeed: number, gear: number, speed: number, tuning: BikeTuning): boolean {
+  return !tuning.hasSteplessGearbox && gear > 0 && engineSpeed > gearedEngineSpeed(gear, speed, tuning) + SHIFT_IS_DONE_WITHIN;
+}
+
+/** Index of the gear after one step. The rider shifts early when cruising and late at full throttle. */
+export function nextGear(gear: number, throttle: number, speed: number, tuning: BikeTuning): number {
+  if (tuning.hasSteplessGearbox) return 0;
+  const engineSpeedIn = (index: number) => speed / tuning.gearSpeeds[index]!;
+  const isLast = gear === tuning.gearSpeeds.length - 1;
+  if (!isLast && engineSpeedIn(gear) > SHIFT_UP.cruising + throttle * (SHIFT_UP.fullThrottle - SHIFT_UP.cruising)) return gear + 1;
+  if (gear > 0 && engineSpeedIn(gear - 1) < SHIFT_DOWN.cruising + throttle * (SHIFT_DOWN.fullThrottle - SHIFT_DOWN.cruising)) return gear - 1;
+  return gear;
+}
+
+function steplessEngineSpeed(throttle: number, speed: number, grade: number, { gearSpeeds }: BikeTuning): number {
+  const slowest = speed / gearSpeeds.at(-1)!;
+  const fastest = speed / gearSpeeds[0]!;
   const wanted =
     throttle > 0
       ? CRUISE_ENGINE_SPEED + throttle * (FULL_THROTTLE_ENGINE_SPEED - CRUISE_ENGINE_SPEED)
       : CRUISE_ENGINE_SPEED + Math.max(-grade, 0) * DESCENT_ENGINE_SPEED;
-  const target = clutchIsOpen(speed, tuning)
-    ? throttle * CLUTCH_SLIP_ENGINE_SPEED
-    : clamp(wanted, slowest, Math.max(fastest, throttle * CLUTCH_SLIP_ENGINE_SPEED));
-  const change = clamp(target - engineSpeed, -STEP_DOWN_PER_SECOND * seconds, STEP_UP_PER_SECOND * seconds);
+  return clamp(wanted, slowest, Math.max(fastest, throttle * CLUTCH_SLIP_ENGINE_SPEED));
+}
+
+/**
+ * Engine speed after one step, from 0 at idle to 1 at the limiter.
+ * A scooter gearbox holds the engine where the throttle wants it. A manual one ties it to the road speed.
+ */
+export function nextEngineSpeed(
+  engineSpeed: number, gear: number, throttle: number, speed: number, grade: number, tuning: BikeTuning, seconds: number,
+): number {
+  const slipping = throttle * CLUTCH_SLIP_ENGINE_SPEED;
+  let target = slipping;
+  if (!clutchIsOpen(speed, tuning)) {
+    target = tuning.hasSteplessGearbox
+      ? steplessEngineSpeed(throttle, speed, grade, tuning)
+      : Math.max(gearedEngineSpeed(gear, speed, tuning), gear === 0 ? slipping : 0);
+  }
+  const fall = tuning.hasSteplessGearbox ? STEP_DOWN_PER_SECOND : SHIFT_DROP_PER_SECOND;
+  const change = clamp(target - engineSpeed, -fall * seconds, STEP_UP_PER_SECOND * seconds);
   return clamp(engineSpeed + change, 0, 1);
 }
 

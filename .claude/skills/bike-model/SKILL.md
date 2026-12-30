@@ -56,6 +56,8 @@ Other kinds of bike need their own table. Do not stretch this one.
 - The lower body is deep and black. Paint covers less than half of the side.
 - The tail is short, high and black underneath.
 - Tyre tread is shallow. Blocks that stick out look like an off-road tyre.
+- Paint is satin, plastics are dark grey instead of pure black, and wheels are black. Keep gold for small parts: springs, caliper and bolts.
+- One thin line that follows a crease does more than many decals.
 - The engine side is full: gearbox cover, air box, bolts and exhaust. Empty space behind the footrest looks wrong.
 
 ## Sculta techniques
@@ -64,6 +66,8 @@ Other kinds of bike need their own table. Do not stretch this one.
 - For lamps, vents and dark panels, grow the body by 4 to 7 mm and `intersect` it with a shape drawn from the front or the side. The panel then follows the surface.
 - For a panel gap, run a thin dark `tube` along one point number.
 - Hollow a pocket with `cut`, then put a dark core inside.
+- Pass the rows through `finer(rows, 2)` from `matic.sculta` for a flowing body. It adds curved rows in between and keeps the creases. Without it, paint looks cut from cardboard.
+- A loft cannot fold under itself. Where the top leans back over a lower part, as under the bars, use two bodies that overlap.
 - Finish painted bodies with `smooth(42)`. Hard creases stay and facets go.
 - Always pass `segs`. A handlebar without it cost 2,500 triangles. Keep small parts such as tread separate, because joining them with `add` splits the large one.
 - A `def` cannot take another `def` as an argument, and a macro after `|` needs brackets, as in `| paint()`.

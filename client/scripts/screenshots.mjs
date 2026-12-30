@@ -18,7 +18,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 
-for (const { name, s, speed, keys = [], settings = {}, steer, width = 844, height = 390 } of scenes) {
+for (const { name, s, speed, keys = [], settings = {}, bike = "matic", steer, width = 844, height = 390 } of scenes) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", ({ message }) => errors.push(`${name}: ${message}`));
   // A fixed clock and fixed random numbers make two runs of the same code look the same.
@@ -33,6 +33,7 @@ for (const { name, s, speed, keys = [], settings = {}, steer, width = 844, heigh
   await page.goto(address);
   await page.waitForFunction(() => document.body.dataset.screen === "menu", null, { timeout: 90_000 });
   await page.fill("#rider-name", "Aris");
+  await page.check(`#bikes input[value="${bike}"]`, { force: true });
   await page.click("#ride-alone");
   for (const key of keys) await page.keyboard.press(key);
   if (steer) await page.keyboard.down(steer);

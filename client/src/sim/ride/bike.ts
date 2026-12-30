@@ -1,5 +1,5 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
-import { engineBrakingShare, nextEngineSpeed } from "./engine";
+import { engineBrakingShare, isShiftingUp, nextEngineSpeed, nextGear } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 export const STEP_SECONDS = 1 / 120;
@@ -41,6 +41,8 @@ export interface RideState {
   acceleration: number;
   /** 0 is idle and 1 is the limiter. */
   engineSpeed: number;
+  /** 0 is the first gear. A scooter stays there. */
+  gear: number;
   lean: number;
   leanRate: number;
   /** 0 is full grip, 1 is a lost tyre. */
@@ -67,7 +69,7 @@ const approach = (value: number, target: number, change: number) =>
 
 export function startingState(s = 10, d = LANE_CENTER): RideState {
   return {
-    s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, lean: 0, leanRate: 0,
+    s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, lean: 0, leanRate: 0,
     frontSlide: 0, rearSlide: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     wheelie: 0, wheelieRate: 0, standing: 0,
@@ -78,7 +80,7 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
 function crash(state: RideState): RideState {
   return {
     ...state,
-    acceleration: 0, engineSpeed: 0, frontSlide: 0, rearSlide: 0,
+    acceleration: 0, engineSpeed: 0, gear: 0, frontSlide: 0, rearSlide: 0,
     crashSecondsLeft: CRASH_SECONDS, crashes: state.crashes + 1,
   };
 }
@@ -152,7 +154,10 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const loadShift = -tuning.massHeightRatio * state.acceleration;
   const frontLoad = Math.max(GRAVITY * frontShare + loadShift, 0.3);
   const rearLoad = Math.max(GRAVITY * (1 - frontShare) - loadShift, 0.3);
-  const drive = throttle * Math.min(tuning.maxDrive, tuning.power / Math.max(speed, 1));
+  const gear = nextGear(state.gear, throttle, speed, tuning);
+  const engineSpeed = nextEngineSpeed(state.engineSpeed, gear, throttle, speed, point.grade, tuning, STEP_SECONDS);
+  const isShifting = isShiftingUp(engineSpeed, gear, speed, tuning);
+  const drive = isShifting ? 0 : throttle * Math.min(tuning.maxDrive, tuning.power / Math.max(speed, 1));
   const front = tyreForce(-frontLever * tuning.frontBrake, frontLoad, cornering * frontShare, grip);
   const rear = tyreForce(
     drive - rearLever * tuning.rearBrake, rearLoad, cornering * (1 - frontShare), grip,
@@ -160,11 +165,10 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const frontSlide = nextSlide(state.frontSlide, front.overload);
   const rearSlide = nextSlide(state.rearSlide, rear.overload);
 
-  const engineSpeed = nextEngineSpeed(state.engineSpeed, throttle, speed, point.grade, tuning, STEP_SECONDS);
   const isOnVerge = Math.abs(state.d) > TARMAC_HALF_WIDTH;
   const coasting =
     tuning.rollingDrag + tuning.airDrag * speed ** 2 * (1 + standing * (STANDING_AIR_DRAG - 1)) +
-    engineBrakingShare(engineSpeed, throttle, speed, tuning) * tuning.engineBrake + (isOnVerge ? VERGE_DRAG * (1 - standing * (1 - STANDING_VERGE_DRAG)) : 0);
+    (isShifting ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? VERGE_DRAG * (1 - standing * (1 - STANDING_VERGE_DRAG)) : 0);
   const slope = -GRAVITY * point.grade * Math.cos(state.heading);
   const isHeldStill = speed === 0 && drive + slope <= coasting + frontLever + rearLever;
   const nextSpeed = isHeldStill
@@ -194,7 +198,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const next: RideState = {
     ...state,
     s, d, heading, lean, leanRate, frontSlide, rearSlide,
-    speed: nextSpeed, engineSpeed,
+    speed: nextSpeed, engineSpeed, gear,
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
     rearHeight: rearSpring.height, rearHeightRate: rearSpring.rate,

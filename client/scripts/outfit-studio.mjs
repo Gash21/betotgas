@@ -12,7 +12,7 @@ const SHOTS = {
 };
 const [outDir = "screenshots/outfit", ...looks] = process.argv.slice(2);
 if (looks.length === 0) {
-  console.error("Usage: npm run outfit-studio -- <folder> <body>:<jacket>:<helmet>:<gloves> ...");
+  console.error("Usage: npm run outfit-studio -- <folder> <bike>:<body>:<jacket>:<helmet>:<gloves> ...");
   process.exit(1);
 }
 
@@ -62,10 +62,10 @@ await page.evaluate(async (shotPositions) => {
   };
   let bike;
   window.wear = (look) => {
-    const [body, jacket, helmet, gloves] = look.split(":");
+    const [bikeId, body, jacket, helmet, gloves] = look.split(":");
     OUTFITS.all.push({ id: look, name: look, body, jacket, helmet, gloves, colors: {} });
     if (bike) stage.scene.remove(bike.root);
-    bike = new BikeView(models, { name: "Rider", color: 0xc81e1a, bike: "matic", outfit: look, plate: "B 1 BG" }, false);
+    bike = new BikeView(models, { name: "Rider", color: 0xc81e1a, bike: bikeId, outfit: look, plate: "B 1 BG" }, false);
     stage.scene.add(bike.root);
   };
   window.takeShot = (name) => {

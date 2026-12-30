@@ -15,6 +15,17 @@ export interface EngineSound {
   beltWhine: number;
 }
 
+type Point = readonly [x: number, y: number, z: number];
+
+/** Where the rider and the panels meet the model, in metres. Forward is -Z and the left side mirrors the right. */
+export interface BikeFit {
+  wheelRadius: number;
+  rightGrip: Point;
+  rightFootrest: Point;
+  dashboard: { position: Point; tilt: number };
+  plate: { position: Point; tilt: number };
+}
+
 /** Ids are lowercase letters, digits and dashes, at most 24, because other phones receive them. */
 export interface BikeSpec {
   id: string;
@@ -22,6 +33,7 @@ export interface BikeSpec {
   /** Addresses of the detailed model and the one for a distance. */
   near: string;
   far: string;
+  fit: BikeFit;
   tuning: BikeTuning;
   sound: EngineSound;
 }
