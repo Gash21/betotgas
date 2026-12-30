@@ -33,6 +33,7 @@ for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "
   await page.goto(`${address}?route=${route}`);
   await page.waitForFunction(() => document.body.dataset.screen === "menu", null, { timeout: 90_000 });
   await page.fill("#rider-name", "Aris");
+  await page.click("#tab-bike");
   await page.check(`#bikes input[value="${bike}"]`, { force: true });
   await page.click("#ride-alone");
   for (const key of keys) await page.keyboard.press(key);
