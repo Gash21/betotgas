@@ -8,12 +8,12 @@ Play it at <https://betotgas.arisjirat.com>.
 
 | | Phone | Keyboard |
 |---|---|---|
-| Throttle | Gas | Up or W |
+| Throttle | Hold Gas for half, slide up for full and down for less | Up or W (full) |
 | Front brake | Depan | Down or S (both brakes) |
 | Rear brake | Belakang | Space |
 | Steer | Drag on the left half, or tilt the phone (set it in the pause menu) | Left and right, or A and D |
 | Wheelie on a scooter | Hold Angkat, tap it to balance, let go to come down | Left Shift with the throttle open |
-| Wheelie on a bike with a clutch | Hold Kopling, open Gas until the engine is loud, let Kopling go, then balance with Gas and Belakang | The same with Left Shift, Up and Space |
+| Wheelie on a bike with a clutch | Hold Kopling, slide Gas up until the engine is loud, let Kopling go, then balance with Gas and Belakang | The same with Left Shift, Up and Space |
 | Stand on the pegs | Berdiri | F |
 | Cockpit camera | Handlebar icon | C |
 | Horn | Horn icon | H |

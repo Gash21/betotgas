@@ -172,6 +172,8 @@ mod tests {
                 body: String::new(),
                 helmet: String::new(),
                 build: String::new(),
+                helmet_color: String::new(),
+                visor_color: String::new(),
             },
         }
     }

@@ -5,7 +5,11 @@ export const BIKE_COLORS = ["#d8342b", "#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6
 const STORAGE_KEY = "betotgas-profile";
 const ID = /^[a-z0-9-]{1,24}$/;
 
-const idOrEmpty = (value: unknown) => (ID.test(String(value ?? "")) ? String(value) : "");
+const HEX_COLOR = /^#[0-9a-f]{6}$/;
+
+const matchOrEmpty = (pattern: RegExp) => (value: unknown) => (pattern.test(String(value ?? "")) ? String(value) : "");
+const idOrEmpty = matchOrEmpty(ID);
+const colorOrEmpty = matchOrEmpty(HEX_COLOR);
 
 export function profileFrom(saved: Partial<Record<keyof RiderProfile, unknown>>): RiderProfile {
   return {
@@ -17,6 +21,8 @@ export function profileFrom(saved: Partial<Record<keyof RiderProfile, unknown>>)
     body: idOrEmpty(saved.body),
     helmet: idOrEmpty(saved.helmet),
     build: idOrEmpty(saved.build),
+    helmetColor: colorOrEmpty(saved.helmetColor),
+    visorColor: colorOrEmpty(saved.visorColor),
   };
 }
 

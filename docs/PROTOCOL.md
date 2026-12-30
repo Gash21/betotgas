@@ -8,9 +8,9 @@ A room code is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. A room holds
 
 | From | Message | Meaning |
 |---|---|---|
-| Client | `{"type":"join","version":2,"route":"bukit-kopi","name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI","body":"male","helmet":"classic","build":"tall"}` | Must be the first frame, within 5 seconds |
+| Client | `{"type":"join","version":2,"route":"bukit-kopi","name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI","body":"male","helmet":"classic","build":"tall","helmetColor":"#23262a","visorColor":"#c9962e"}` | Must be the first frame, within 5 seconds |
 | Server | `{"type":"welcome","id":3,"route":"bukit-kopi"}` | Your player id, 0 to 7, and the route of the first rider in the room |
-| Server | `{"type":"roster","players":[{"id":3,"name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI","body":"male","helmet":"classic","build":"tall"}]}` | Full list, sent on every change |
+| Server | `{"type":"roster","players":[{"id":3,"name":"Aris","color":"#d8342b","bike":"matic","outfit":"touring","plate":"D 1 KOPI","body":"male","helmet":"classic","build":"tall","helmetColor":"#23262a","visorColor":"#c9962e"}]}` | Full list, sent on every change |
 | Client | `{"type":"message","name":"photo.countdown","data":{"seconds":3}}` | Any small data for the same feature on the other phones |
 | Server | `{"type":"message","from":3,"name":"photo.countdown","data":{"seconds":3}}` | The same message, sent to everyone except the sender |
 | Server | `{"type":"rejected","reason":"full"}` | `full`, `version` or `invalid`, then the socket closes |
@@ -18,6 +18,8 @@ A room code is 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. A room holds
 `name` is 1 to 12 characters after trimming. `plate` is up to 12 characters and can be empty. `color` is `#rrggbb`. `route`, `bike` and `outfit` are ids of 1 to 24 characters from `a-z`, `0-9` and `-`. A client that does not know an id uses its first bike or outfit.
 
 `body`, `helmet` and `build` are ids too, and each can be empty or missing. The server sends a missing one as empty. Without a known `body` or `helmet` the rider wears what the outfit comes with, and without a known `build` they have the typical one.
+
+`helmetColor` and `visorColor` are `#rrggbb`, and each can be empty or missing too. An empty one keeps the colour of the helmet's model.
 
 A message name is 1 to 32 characters from `a-z`, `0-9`, `-` and `.`, and starts with the name of its feature. A message can be lost when a phone is too slow to keep up, and the server does not check its data.
 

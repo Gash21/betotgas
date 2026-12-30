@@ -12,4 +12,7 @@ export interface RiderProfile {
   body: string;
   helmet: string;
   build: string;
+  /** #rrggbb. Empty keeps the colour of the helmet's model. */
+  helmetColor: string;
+  visorColor: string;
 }
