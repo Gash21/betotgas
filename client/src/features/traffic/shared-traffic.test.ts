@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ROUTES } from "../../content/catalog";
 import { createRoad } from "../../sim/road/road";
-import { Traffic, type RoadUser } from "../../sim/traffic/traffic";
+import { drivenLength, Traffic, type RoadUser } from "../../sim/traffic/traffic";
 import { SharedTraffic } from "./shared-traffic";
 
 const PUNCAK = createRoad(ROUTES.get("puncak"));
@@ -28,7 +28,7 @@ class TestRoom {
 
   join(token: number, wallClock = this.now, seed = "ABC234"): Phone {
     const traffic = new Traffic(PUNCAK, seed);
-    const shared = new SharedTraffic(traffic, PUNCAK.route.id, PUNCAK.length, token);
+    const shared = new SharedTraffic(traffic, PUNCAK.route.id, drivenLength(PUNCAK), token);
     shared.restart(this.now, wallClock);
     const phone = { traffic, shared, riders: [], isAwake: true };
     this.phones.push(phone);

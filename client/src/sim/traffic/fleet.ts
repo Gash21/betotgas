@@ -75,12 +75,13 @@ export function createFleet(road: Road, seed: string): Vehicle[] {
       const kind = kindFor(random());
       const { laneOffset, slowestCruise, fastestCruise } = KINDS[kind];
       const place = (index + (1 - SPACING_SPREAD) / 2 + random() * SPACING_SPREAD) * spacing;
+      const beforeRoute = direction > 0 ? -road.start : road.end - road.length;
       return {
         kind, direction,
         d: -direction * laneOffset,
         cruise: slowestCruise + random() * (fastestCruise - slowestCruise),
         look: random(),
-        place: direction > 0 ? Math.max(place, CLEAR_START) : place,
+        place: beforeRoute + (direction > 0 ? Math.max(place, CLEAR_START) : place),
         speed: slowestCruise, isBraking: false, isOnRoad: true, drift: 0,
       };
     }));
