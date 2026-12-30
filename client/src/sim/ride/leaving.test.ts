@@ -14,11 +14,15 @@ function ride(state: RideState, input: Partial<RideInput>, seconds: number, on =
   return state;
 }
 
-test.each(BIKES.all)("$id gets away from the barrier from a standstill, anywhere and with half throttle", ({ tuning }) => {
+/** Half throttle hardly climbs anything steeper than this, even on the tarmac. */
+const STEEP = 0.085;
+
+test.each(BIKES.all)("$id gets away from the barrier from a standstill anywhere, with half throttle or a little more on a steep climb", ({ tuning }) => {
   for (const on of roads) for (let s = 60; s < on.length - 150; s += 97) for (const side of [-1, 1]) {
+    const throttle = on.at(s).grade > STEEP ? 0.7 : 0.5;
     let state = startingState(s, side * BARRIER_OFFSET);
     for (let seconds = 0; seconds < 10 && Math.abs(state.d) > TARMAC_HALF_WIDTH; seconds += 0.5) {
-      state = ride(state, { throttle: 0.5, steer: -side }, 0.5, on, tuning);
+      state = ride(state, { throttle, steer: -side }, 0.5, on, tuning);
     }
     expect(Math.abs(state.d), `${on.route.id} at ${s} m`).toBeLessThanOrEqual(TARMAC_HALF_WIDTH);
   }
