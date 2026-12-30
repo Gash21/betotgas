@@ -4,7 +4,7 @@ import { build, find, icon, slots } from "../../game/shell";
 import { requestTilt } from "../../input/tilt";
 
 const ICONS = {
-  gas: `<path d="M5 12.5l7-7 7 7M5 19.5l7-7 7 7"/>`,
+  gas: `<path d="M5 9l7-7 7 7M8 18l4 4 4-4M12 5v14"/>`,
   brake: `<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/><path d="M12 6.4v.01M17.6 12v.01M12 17.6v.01M6.4 12v.01"/><path d="M18 6a8.5 8.5 0 0 1 2.5 6" stroke-width="4"/>`,
   lift: `<circle cx="6.5" cy="17.5" r="3.5"/><circle cx="17.5" cy="10" r="3.5"/><path d="M6.5 17.5l5-6.5 6-1M11.5 11L9 7.5M4 9V3M1.8 5.2L4 3l2.2 2.2"/>`,
   clutch: `<path d="M4 8.5h6.5l8.5 3.2M4 14h4"/><path d="M4 5.5v11.5"/><path d="M9 18c4 1.6 7.5.6 9.5-2.2M18.8 19v-3.6h-3.6"/>`,
@@ -27,6 +27,7 @@ export default {
     controls.bindSteerPad(pad, find(pad, "span"));
     game.events.on("screen", () => controls.releaseTouches());
     controls.bindButtons({ throttle, frontBrake, rearBrake, horn, lift, clutch });
+    controls.bindThrottle(throttle);
     game.onFrame(() => {
       const hasClutch = !game.bikeSpec.tuning.hasSteplessGearbox;
       lift.hidden = hasClutch;

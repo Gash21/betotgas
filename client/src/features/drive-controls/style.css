@@ -23,6 +23,26 @@
 #controls > :is(#front-brake, #rear-brake).held { background: #e2473d; border-color: #e2473d; color: var(--paper); }
 #controls > #throttle { --size: 104px; right: var(--right); font: italic 800 1.5rem/0.9 var(--display); }
 #throttle .icon { width: 1.7em; height: 1.7em; stroke-width: 2.6; }
+/* The held throttle is a slider under the thumb, 88px from shut to full. */
+#controls > #throttle.held { z-index: 1; background: none; border-color: transparent; color: transparent; }
+#throttle.held::before, #throttle.held::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); }
+#throttle.held::before {
+  top: calc(var(--shut) - 88px - 26px);
+  width: 60px;
+  height: 140px;
+  border-radius: 30px;
+  box-shadow: inset 0 0 0 1.5px var(--rim);
+  background:
+    linear-gradient(to top, rgb(255 194 26 / 0.55) calc(var(--throttle) * 88px + 26px), transparent 0),
+    rgb(23 28 31 / 0.7);
+}
+#throttle.held::after {
+  top: calc(var(--shut) - var(--throttle) * 88px - 26px);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--marking);
+}
 #front-brake { right: calc(var(--right) + 116px); }
 #rear-brake { left: var(--left); }
 #controls > :is(#front-brake, #rear-brake) .icon { width: 2.2em; height: 2.2em; }
