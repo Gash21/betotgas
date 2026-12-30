@@ -48,7 +48,7 @@
 #controls > :is(#front-brake, #rear-brake) .icon { width: 2.2em; height: 2.2em; }
 #controls > #lift { --size: 64px; right: calc(var(--right) + 98px); margin-bottom: 86px; }
 #controls > #horn { --size: 52px; right: calc(var(--right) + 18px); margin-bottom: 116px; font-size: 1.05rem; }
-#controls > #stand { --size: 64px; left: calc(var(--left) + 88px); }
+#controls > :is(#stand, #back-up) { --size: 64px; left: calc(var(--left) + 88px); }
 /* The left thumb pulls the clutch while the right one holds the throttle. */
 #controls > #clutch { --size: 72px; left: calc(var(--left) + 164px); }
 #clutch::before {
@@ -102,7 +102,7 @@
 }
 
 @media (max-width: 480px) {
-  #controls > #stand { left: calc(var(--left) + 6px); margin-bottom: 88px; }
+  #controls > :is(#stand, #back-up) { left: calc(var(--left) + 6px); margin-bottom: 88px; }
   #controls > #clutch { left: calc(var(--left) + 86px); margin-bottom: 84px; }
   #steer-pad span { bottom: calc(var(--bottom) + 172px); }
 }
@@ -111,7 +111,7 @@
   #steer-pad { height: 100%; }
   #steer-pad span { bottom: calc(var(--bottom) + 8px); }
   #controls > #rear-brake { left: calc(var(--left) + 204px); }
-  #controls > #stand { left: calc(var(--left) + 290px); }
+  #controls > :is(#stand, #back-up) { left: calc(var(--left) + 290px); }
   #controls > #clutch { left: calc(var(--left) + 206px); margin-bottom: 92px; }
 }
 @media (hover: hover) and (pointer: fine) {

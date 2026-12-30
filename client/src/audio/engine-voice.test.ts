@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BIKES } from "../content/catalog";
-import { EngineVoice } from "./engine-voice";
+import { EngineVoice, throttleMix } from "./engine-voice";
 
 const LOOP_COUNT = 5;
 
@@ -47,4 +47,14 @@ test("a recording passes every part of the bike's tone", () => {
   const { tone } = BIKES.get("matic-sport").sound;
   expect(tone.length).toBeGreaterThan(0);
   expect(filtersPassed("matic-sport")).toEqual(tone.map(({ hertz }) => hertz));
+});
+
+test("a shut, a half open and a full throttle sound clearly apart at the same engine speed", () => {
+  const decibels = (load: number) => 20 * Math.log10(throttleMix(load, 0.4).level);
+  expect(decibels(0.5) - decibels(0)).toBeGreaterThan(3);
+  expect(decibels(1) - decibels(0.5)).toBeGreaterThan(2);
+});
+
+test("an idling engine keeps its loudness", () => {
+  expect(throttleMix(0, 0).level).toBe(throttleMix(1, 0).level);
 });

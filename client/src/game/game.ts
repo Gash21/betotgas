@@ -199,7 +199,7 @@ export class Game {
   private readControls(seconds: number): void {
     const asked = this.controls.read(seconds);
     if (this.autopilotSpeed !== null) return;
-    const isWaiting = this.rideSeconds === 0 && this.ride.speed === 0 && asked.throttle === 0;
+    const isWaiting = this.rideSeconds === 0 && this.ride.speed === 0 && asked.throttle === 0 && !asked.isBackingUp;
     this.input = isWaiting ? { ...asked, frontBrake: 1, rearBrake: 1 } : asked;
   }
 
@@ -212,7 +212,7 @@ export class Game {
       if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning, this.parkingSpot);
       else if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
       this.ride = step(this.ride, this.input, this.road, tuning);
-      if (this.screen === "ride" && (this.rideSeconds > 0 || this.ride.speed > 0)) this.rideSeconds += STEP_SECONDS;
+      if (this.screen === "ride" && (this.rideSeconds > 0 || this.ride.speed !== 0)) this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
     }
     if (this.screen === "ride" && this.ride.crashes > crashesBefore) this.events.emit("crash", undefined);
