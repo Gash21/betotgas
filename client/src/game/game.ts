@@ -38,7 +38,7 @@ function poseOf(state: RideState, input: RideInput): BikePose {
 
 /** The ride in progress. Features read it, listen to its events and add frame listeners. */
 export class Game {
-  readonly road = createRoad(ROUTES.get(undefined));
+  readonly road = createRoad(ROUTES.get(new URLSearchParams(location.search).get("route") ?? undefined));
   readonly controls = new Controls();
   readonly events = new Events<GameEvents>();
   readonly roomMessages = new RoomMessages();

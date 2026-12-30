@@ -18,7 +18,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 
-for (const { name, s, speed, keys = [], settings = {}, bike = "matic", steer, thumbSteer, frames = SETTLE_FRAMES, width = 844, height = 390 } of scenes) {
+for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "", steer, thumbSteer, frames = SETTLE_FRAMES, width = 844, height = 390 } of scenes) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", ({ message }) => errors.push(`${name}: ${message}`));
   // A fixed clock and fixed random numbers make two runs of the same code look the same.
@@ -30,7 +30,7 @@ for (const { name, s, speed, keys = [], settings = {}, bike = "matic", steer, th
     window.advanceClock = (milliseconds) => (clock += milliseconds);
   });
   await page.addInitScript((choices) => localStorage.setItem("betotgas-settings", JSON.stringify(choices)), settings);
-  await page.goto(address);
+  await page.goto(`${address}?route=${route}`);
   await page.waitForFunction(() => document.body.dataset.screen === "menu", null, { timeout: 90_000 });
   await page.fill("#rider-name", "Aris");
   await page.check(`#bikes input[value="${bike}"]`, { force: true });

@@ -21,7 +21,7 @@ export interface RoadsidePad {
   side: -1 | 1;
 }
 
-/** Height above the road for each distance from its centre: a cliff on the right, a valley on the left. */
+/** Height above the road for each distance from its centre. */
 const CLIFF: readonly (readonly [number, number])[] = [[5.8, -0.1], [7.5, 0.7], [10, 3.2], [14, 6], [19, 7.5], [25, 4.5]];
 const VALLEY: readonly (readonly [number, number])[] = [[5.8, -0.1], [8, -0.9], [12, -4], [20, -9.5]];
 const PAD_HEIGHT = -0.12;
@@ -75,23 +75,25 @@ function padShare(pads: readonly RoadsidePad[], s: number, side: number): number
   return share;
 }
 
-/** The slope beside the road, flattened where a pad carries a building. */
-export function bankHeight(pads: readonly RoadsidePad[], s: number, d: number): number {
-  const side = Math.sign(d) || 1;
-  const profile = side > 0 ? CLIFF : VALLEY;
-  const distance = Math.abs(d);
-  let height = profile.at(-1)![1];
+function profileHeight(profile: typeof CLIFF, distance: number): number {
   for (let index = 1; index < profile.length; index++) {
     const [from, fromHeight] = profile[index - 1]!;
     const [to, toHeight] = profile[index]!;
     if (distance > to) continue;
-    height = THREE.MathUtils.lerp(fromHeight, toHeight, Math.max((distance - from) / (to - from), 0));
-    break;
+    return THREE.MathUtils.lerp(fromHeight, toHeight, Math.max((distance - from) / (to - from), 0));
   }
-  if (side > 0) {
-    const roughShare = smoothstep(distance, 6, 9) * (1 - smoothstep(distance, 19, 25));
-    height += (noise(s / 9, distance / 6) - 0.5) * CLIFF_ROUGHNESS * roughShare;
-  }
+  return profile.at(-1)![1];
+}
+
+/** The slope beside the road, flattened where a pad carries a building. */
+export function bankHeight(pads: readonly RoadsidePad[], s: number, d: number, cliffShare = d < 0 ? 0 : 1): number {
+  const side = Math.sign(d) || 1;
+  const distance = Math.abs(d);
+  const roughShare = smoothstep(distance, 6, 9) * (1 - smoothstep(distance, 19, 25));
+  const roughness = (noise(s / 9, distance / 6) - 0.5) * CLIFF_ROUGHNESS * roughShare;
+  const height = THREE.MathUtils.lerp(
+    profileHeight(VALLEY, distance), profileHeight(CLIFF, distance) + roughness, cliffShare,
+  );
   const flat = distance < 13 ? padShare(pads, s, side) : padShare(pads, s, side) * (1 - smoothstep(distance, 13, 18));
   return THREE.MathUtils.lerp(height, PAD_HEIGHT, flat);
 }
@@ -105,14 +107,16 @@ function hills(x: number, z: number): number {
 }
 
 export function createTerrain(road: Road): Terrain {
-  const samples: RoadPoint[] = [];
-  for (let s = 0; s <= road.length; s += ROAD_SAMPLE_SPACING) samples.push(road.at(s));
+  const samples: (RoadPoint & { leftCliff: number; rightCliff: number })[] = [];
+  for (let s = 0; s <= road.length; s += ROAD_SAMPLE_SPACING) {
+    samples.push({ ...road.at(s), leftCliff: road.cliffShareAt(s, -1), rightCliff: road.cliffShareAt(s, 1) });
+  }
 
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let weightSum = 0;
     let heightSum = 0;
-    let sideSum = 0;
+    let cliffSum = 0;
     for (const sample of samples) {
       const squared = (sample.x - x) ** 2 + (sample.z - z) ** 2;
       nearest = Math.min(nearest, squared);
@@ -120,15 +124,15 @@ export function createTerrain(road: Road): Terrain {
       weightSum += weight;
       heightSum += weight * sample.y;
       const d = (x - sample.x) * Math.cos(sample.heading) + (z - sample.z) * Math.sin(sample.heading);
-      sideSum += weight * THREE.MathUtils.clamp(d / 6, -1, 1);
+      const rightShare = (THREE.MathUtils.clamp(d / 6, -1, 1) + 1) / 2;
+      cliffSum += weight * THREE.MathUtils.lerp(sample.leftCliff, sample.rightCliff, rightShare);
     }
     const distance = Math.sqrt(nearest);
     const wild = smoothstep(distance, 20, 95);
-    const cliffShare = (sideSum / weightSum + 1) / 2;
     const slope = THREE.MathUtils.lerp(
       -13 * smoothstep(distance, 9, 34) + wild * (hills(x, z) * 0.5 - 6),
       11 * smoothstep(distance, 10, 32) + wild * (hills(x, z) + 16),
-      cliffShare,
+      cliffSum / weightSum,
     );
     return { distance, height: heightSum / weightSum - 2 + slope };
   };
@@ -505,13 +509,16 @@ function vergeMaterial(): THREE.MeshLambertMaterial {
   return material;
 }
 
-function bankGeometry(road: Road, offsets: number[]): THREE.BufferGeometry {
-  const { stops } = road.route;
+const BANK_OFFSETS = [TARMAC_HALF_WIDTH, 4.6, 5.8, 6.6, 7.5, 8.7, 10, 12, 14, 16.5, 19, 22, 25];
+
+function bankGeometry(road: Road, side: -1 | 1): THREE.BufferGeometry {
   const rockShares: number[] = [];
-  const geometry = ribbon(road, offsets.map((d) => ({ d, y: 0 })), 0, road.length, 2, {
-    height: (s, d) => bankHeight(stops, s, d),
+  const fromLeft = side > 0 ? BANK_OFFSETS : BANK_OFFSETS.map((offset) => -offset).reverse();
+  const heightAt = (s: number, d: number) => bankHeight(road.route.stops, s, d, road.cliffShareAt(s, side));
+  const geometry = ribbon(road, fromLeft.map((d) => ({ d, y: 0 })), 0, road.length, 2, {
+    height: heightAt,
     color: (s, d) => {
-      const steepness = Math.abs(bankHeight(stops, s, d + 0.4) - bankHeight(stops, s, d - 0.4)) / 0.8;
+      const steepness = Math.abs(heightAt(s, d + 0.4) - heightAt(s, d - 0.4)) / 0.8;
       rockShares.push(smoothstep(steepness + (noise(s / 7, d / 3) - 0.5) * 0.9, 0.5, 0.85));
       const light = 0.75 + 0.5 * noise(s / 11, d / 5 + 20);
       const dry = noise(s / 23, d / 9 + 60);
@@ -550,8 +557,7 @@ export function createRoadSurface(road: Road): THREE.Group {
   add(ribbon(road, lanes, wetZone.end, road.length, 2, surface), dry);
 
   const verge = vergeMaterial();
-  add(bankGeometry(road, [TARMAC_HALF_WIDTH, 4.6, 5.8, 6.6, 7.5, 8.7, 10, 12, 14, 16.5, 19, 22, 25]), verge);
-  add(bankGeometry(road, [-20, -16, -12, -10, -8, -5.8, -4.6, -TARMAC_HALF_WIDTH]), verge);
+  for (const side of [1, -1] as const) add(bankGeometry(road, side), verge);
 
   // Drawn before other see-through things, so rain and spray stay in front of the road.
   const flat = { transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true };

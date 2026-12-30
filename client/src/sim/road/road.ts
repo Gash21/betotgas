@@ -1,4 +1,4 @@
-import type { RouteSpec } from "./route";
+import type { Bank, RouteSpec } from "./route";
 
 export const LANE_CENTER = -1.6;
 export const TARMAC_HALF_WIDTH = 3.2;
@@ -6,6 +6,8 @@ export const BARRIER_OFFSET = 4.6;
 export const FINISH_MARGIN = 25;
 
 const CURVE_BLEND = 14;
+const SLOPE_BLEND = 30;
+const BANK_BLEND = 20;
 const SPEED_BUMP_HALF_LENGTH = 0.6;
 const SPEED_BUMP_HEIGHT = 0.06;
 const WET_GRIP = 0.68;
@@ -32,18 +34,20 @@ export interface Road {
   at(s: number): RoadPoint;
   toWorld(s: number, d: number): { x: number; y: number; z: number };
   bumpHeight(s: number): number;
+  /** 1 where a cliff rises on that side, 0 where a valley falls away. A side of 1 is right. */
+  cliffShareAt(s: number, side: number): number;
   surfaceAt(s: number, d: number): Surface;
   gripAt(s: number, d: number): number;
 }
 
-function smoothCurvature(raw: Float64Array): Float64Array {
+function smooth(raw: Float64Array, reach: number): Float64Array {
   const smoothed = new Float64Array(raw.length);
   for (let index = 0; index < raw.length; index++) {
     let sum = 0;
     let weightSum = 0;
-    for (let shift = -CURVE_BLEND; shift <= CURVE_BLEND; shift++) {
-      const weight = 1 + Math.cos((Math.PI * shift) / (CURVE_BLEND + 1));
-      sum += weight * (raw[index + shift] ?? 0);
+    for (let shift = -reach; shift <= reach; shift++) {
+      const weight = 1 + Math.cos((Math.PI * shift) / (reach + 1));
+      sum += weight * raw[Math.min(Math.max(index + shift, 0), raw.length - 1)]!;
       weightSum += weight;
     }
     smoothed[index] = sum / weightSum;
@@ -51,8 +55,24 @@ function smoothCurvature(raw: Float64Array): Float64Array {
   return smoothed;
 }
 
+function gradesOf(slope: RouteSpec["slope"], length: number): Float64Array {
+  if ("waves" in slope) {
+    return Float64Array.from({ length: length + 1 }, (_, s) =>
+      slope.waves.reduce((sum, wave) => sum + wave.height * Math.sin(s / wave.length), slope.average));
+  }
+  const { spacing, heights } = slope;
+  const steps = Float64Array.from({ length: length + 1 }, (_, s) => {
+    const index = Math.min(Math.floor(s / spacing), heights.length - 2);
+    return (heights[index + 1]! - heights[index]!) / spacing;
+  });
+  return smooth(steps, SLOPE_BLEND);
+}
+
+const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
+const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
+
 export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, wetZone } = route;
+  const { segments, slope, speedBumps, wetZone, banks = DEFAULT_BANKS } = route;
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -61,16 +81,14 @@ export function createRoad(route: RouteSpec): Road {
     segmentStart += segmentLength;
   }
 
-  const curvature = smoothCurvature(rawCurvature);
+  const curvature = smooth(rawCurvature, CURVE_BLEND);
+  const grade = gradesOf(slope, length);
   const heading = new Float64Array(length + 1);
   const x = new Float64Array(length + 1);
   const y = new Float64Array(length + 1);
   const z = new Float64Array(length + 1);
-  const grade = new Float64Array(length + 1);
   y[0] = route.startHeight;
-  for (let s = 0; s <= length; s++) {
-    grade[s] = slope.waves.reduce((sum, wave) => sum + wave.height * Math.sin(s / wave.length), slope.average);
-    if (s === 0) continue;
+  for (let s = 1; s <= length; s++) {
     heading[s] = heading[s - 1]! + (curvature[s]! + curvature[s - 1]!) / 2;
     const middle = (heading[s]! + heading[s - 1]!) / 2;
     x[s] = x[s - 1]! + Math.sin(middle);
@@ -118,6 +136,15 @@ export function createRoad(route: RouteSpec): Road {
         }
       }
       return 0;
+    },
+    cliffShareAt(s, side) {
+      const shareOf = (index: number) => CLIFF_SHARE[side > 0 ? banks[index]!.right : banks[index]!.left];
+      let share = shareOf(0);
+      for (let index = 1; index < banks.length; index++) {
+        const passed = Math.min(Math.max((s - banks[index]!.start) / BANK_BLEND + 0.5, 0), 1);
+        share += (shareOf(index) - share) * passed * passed * (3 - 2 * passed);
+      }
+      return share;
     },
     surfaceAt,
     gripAt: (s, d) => GRIP[surfaceAt(s, d)],

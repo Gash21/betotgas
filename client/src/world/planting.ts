@@ -7,7 +7,7 @@ const CHUNK_LENGTH = 70;
 
 interface PlantingRule {
   kind: PlantKind;
-  /** Plants per chunk on each side. */
+  /** Plants per chunk on a side with that bank. */
   cliff: number;
   valley: number;
   nearest: number;
@@ -39,12 +39,15 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const placement = new THREE.Object3D();
   const tint = new THREE.Color();
   for (let start = 0; start < road.length; start += CHUNK_LENGTH) {
+    const isCliff = (side: number) => road.cliffShareAt(start + CHUNK_LENGTH / 2, side) > 0.5;
     for (const { kind, cliff, valley, nearest, farthest, size } of PLANTING) {
       const { geometry, material } = plants[kind];
-      const chunk = new THREE.InstancedMesh(geometry, material, cliff + valley);
+      const onRight = isCliff(1) ? cliff : valley;
+      const count = onRight + (isCliff(-1) ? cliff : valley);
+      const chunk = new THREE.InstancedMesh(geometry, material, count);
       let placed = 0;
-      for (let index = 0; index < cliff + valley; index++) {
-        const side = index < cliff ? 1 : -1;
+      for (let index = 0; index < count; index++) {
+        const side = index < onRight ? 1 : -1;
         const s = Math.min(start + random() * CHUNK_LENGTH, road.length);
         const distance = nearest + (farthest - nearest) * random() ** 1.5;
         const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < 5.5 && distance < 14);
@@ -52,7 +55,9 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         if (isOnPad || (isAtGate && distance < 7)) continue;
         const { x, y, z } = road.toWorld(s, side * distance);
         if (distance > 16 && terrain.distanceToRoad(x, z) < nearest) continue;
-        const bank = distance < 24 ? y + bankHeight(road.route.stops, s, side * distance) : -Infinity;
+        const bank = distance < 24
+          ? y + bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side))
+          : -Infinity;
         placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)) - 0.06, z);
         placement.rotation.set((random() - 0.5) * 0.16, random() * Math.PI * 2, (random() - 0.5) * 0.16);
         placement.scale.setScalar(size[0] + (size[1] - size[0]) * random());
