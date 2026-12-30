@@ -25,6 +25,8 @@ export interface RoadsidePad {
 const CLIFF: readonly (readonly [number, number])[] = [[5.8, -0.1], [7.5, 0.7], [10, 3.2], [14, 6], [19, 7.5], [25, 4.5]];
 const VALLEY: readonly (readonly [number, number])[] = [[5.8, -0.1], [8, -0.9], [12, -4], [20, -9.5]];
 const PAD_HEIGHT = -0.12;
+/** Metres from the centre line to where the drawn banks end. */
+const BANK_REACH = 25;
 
 const CLIFF_ROUGHNESS = 1.1;
 
@@ -63,6 +65,8 @@ function noise(x: number, y: number, period = 65536): number {
 export interface Terrain {
   mesh: THREE.Mesh;
   heightAt(x: number, z: number): number;
+  /** The highest of the land, the road and the banks beside it. */
+  groundAt(x: number, z: number): number;
   distanceToRoad(x: number, z: number): number;
 }
 
@@ -133,6 +137,24 @@ export function createTerrain(road: Road): Terrain {
     return { distance, height: heightSum / weightSum - 2 + slope };
   };
 
+  const groundAt = (x: number, z: number) => {
+    let height = surfaceAt(x, z).height;
+    samples.forEach((sample, index) => {
+      const right = x - sample.x;
+      const forward = z - sample.z;
+      if (right ** 2 + forward ** 2 > (BANK_REACH + ROAD_SAMPLE_SPACING) ** 2) return;
+      const d = right * Math.cos(sample.heading) + forward * Math.sin(sample.heading);
+      const along = right * Math.sin(sample.heading) - forward * Math.cos(sample.heading);
+      // Beside a bend the samples fan out, so each one covers more ground on the outside.
+      const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
+      if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
+      const s = index * ROAD_SAMPLE_SPACING + along;
+      const bank = bankHeight(road.route.stops, s, d);
+      height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
+    });
+    return height;
+  };
+
   const xs = samples.map(({ x }) => x);
   const zs = samples.map(({ z }) => z);
   const left = Math.min(...xs) - TERRAIN_MARGIN;
@@ -168,6 +190,7 @@ export function createTerrain(road: Road): Terrain {
   return {
     mesh: new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true })),
     heightAt: (x, z) => surfaceAt(x, z).height,
+    groundAt,
     distanceToRoad: (x, z) => surfaceAt(x, z).distance,
   };
 }
