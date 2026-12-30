@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Poise, type RideFeel } from "./poise";
 
-const COASTING: RideFeel = { speed: 0, throttle: 0, brake: 0, jolt: 0 };
+const COASTING: RideFeel = { speed: 0, throttle: 0, brake: 0, jolt: 0, wheelie: 0, windUp: 0 };
 
 function ride(poise: Poise, seconds: number, feel: (time: number) => Partial<RideFeel>, frame = 1 / 60) {
   const seen = [];
@@ -28,6 +28,27 @@ test("the body falls back under throttle, goes forward under the brakes and come
   expect(poise.posture.sway).toBeGreaterThan(0.06);
   ride(poise, 3, () => ({ speed: 10 }));
   expect(Math.abs(poise.posture.sway)).toBeLessThan(0.002);
+});
+
+test("in a clutch wheelie the body loads the front, is thrown back, hangs on straight arms and goes forward on landing", () => {
+  for (const frame of [1 / 60, 1 / 30]) {
+    const poise = new Poise();
+    const sways = (seconds: number, feel: (time: number) => Partial<RideFeel>) =>
+      ride(poise, seconds, (time) => ({ speed: 6, ...feel(time) }), frame).map(({ sway }) => sway);
+    sways(0.6, () => ({ windUp: 1 }));
+    expect(poise.posture.sway).toBeGreaterThan(0.08);
+    expect(poise.posture.hang).toBe(0);
+    expect(Math.min(...sways(0.25, (time) => ({ wheelie: Math.min(time * 3, 0.5) })))).toBeLessThan(-0.05);
+    sways(1.5, () => ({ wheelie: 0.6 }));
+    expect(poise.posture.hang).toBeGreaterThan(0.95);
+    expect(poise.posture.nod).toBeGreaterThan(0.2);
+    expect(poise.posture.sway).toBeGreaterThan(0.03);
+    sways(0.25, (time) => ({ wheelie: Math.max(0.6 - time * 2.6, 0) }));
+    expect(Math.max(...sways(0.4, () => ({})))).toBeGreaterThan(0.12);
+    sways(3, () => ({}));
+    expect(Math.abs(poise.posture.sway)).toBeLessThan(0.02);
+    expect(poise.posture.hang).toBeLessThan(0.01);
+  }
 });
 
 test("a hard bump lifts the rider a few centimetres off the seat, and they sit down again", () => {

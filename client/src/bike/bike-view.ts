@@ -221,10 +221,11 @@ export class BikeView {
     this.riderPose.standing = pose.standing;
     this.riderPose.lean = pose.lean;
     this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
-    const { engineLoad, frontBrake, rearBrake } = pose.controls ?? friendControls;
+    const { engineLoad, clutch, frontBrake, rearBrake } = pose.controls ?? friendControls;
     this.poise.update({
       speed: pose.speed, throttle: engineLoad, brake: Math.max(frontBrake, rearBrake * 0.5),
       jolt: Math.max(pose.frontJolt ?? 0, pose.rearJolt ?? 0),
+      wheelie: pose.wheelie, windUp: clutch * engineLoad,
     }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
