@@ -1,0 +1,55 @@
+import { mkdirSync, readFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+
+const [outDir = "screenshots", ...onlyNames] = process.argv.slice(2);
+const FRAME_MS = 100;
+const SETTLE_FRAMES = 6;
+const scenes = JSON.parse(readFileSync(new URL("./scenes.json", import.meta.url), "utf8"))
+  .filter(({ name }) => onlyNames.length === 0 || onlyNames.includes(name));
+
+mkdirSync(outDir, { recursive: true });
+const vite = await createServer({ server: { host: "127.0.0.1", port: 0, watch: null, hmr: false }, logLevel: "error" });
+await vite.listen();
+const address = `http://127.0.0.1:${vite.httpServer.address().port}/`;
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const errors = [];
+
+for (const { name, s, speed, keys = [], steer, width = 844, height = 390 } of scenes) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+  page.on("pageerror", ({ message }) => errors.push(`${name}: ${message}`));
+  // A fixed clock and fixed random numbers make two runs of the same code look the same.
+  await page.addInitScript(() => {
+    let clock = 0;
+    let seed = 1;
+    performance.now = () => clock;
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    window.advanceClock = (milliseconds) => (clock += milliseconds);
+  });
+  await page.goto(address);
+  await page.waitForFunction(() => document.body.dataset.screen === "menu", null, { timeout: 90_000 });
+  await page.fill("#rider-name", "Aris");
+  await page.click("#ride-alone");
+  for (const key of keys) await page.keyboard.press(key);
+  if (steer) await page.keyboard.down(steer);
+  await page.evaluate(([s, speed]) => window.jumpTo(s, speed), [s, speed]);
+  for (let frame = 0; frame < SETTLE_FRAMES; frame++) {
+    await page.evaluate((milliseconds) => new Promise((done) => {
+      window.advanceClock(milliseconds);
+      requestAnimationFrame(() => requestAnimationFrame(done));
+    }), FRAME_MS);
+  }
+  await page.screenshot({ path: `${outDir}/${name}.png`, timeout: 60_000 });
+  await page.close();
+  console.log(name);
+}
+
+await browser.close();
+await vite.close();
+if (errors.length > 0) {
+  console.error(errors.join("\n"));
+  process.exit(1);
+}

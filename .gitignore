@@ -5,3 +5,4 @@ models/out/
 .env*
 .DS_Store
 .claude/settings.local.json
+client/screenshots/
