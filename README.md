@@ -15,6 +15,7 @@ Play it at <https://betotgas.arisjirat.com>.
 | Wheelie on a scooter | Hold Angkat, tap it to balance, let go to come down | Left Shift with the throttle open |
 | Wheelie on a bike with a clutch | Hold Kopling, slide Gas up until the engine is loud, let Kopling go, then balance with Gas and Belakang | The same with Left Shift, Up and Space |
 | Stand on the pegs | Berdiri | F |
+| Push backwards with the feet | Stop, then hold Mundur | Stop, then hold R |
 | Cockpit camera | Handlebar icon | C |
 | Horn | Horn icon | H |
 

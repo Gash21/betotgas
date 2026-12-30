@@ -84,7 +84,7 @@ const WAVE_DETOUR = 0.12;
 const PALM_FORWARD = Math.PI / 2;
 const FINGERS_STRAIGHT = 1.5;
 const WAVE_LOOK = 0.3;
-const RESTING_GESTURE: Gesture = { footDown: 0, wave: 0, waveSwing: 0 };
+const RESTING_GESTURE: Gesture = { footDown: 0, stride: 0, strideLift: 0, wave: 0, waveSwing: 0 };
 
 const eased = (share: number) => share * share * (3 - 2 * share);
 const outward = (side: Side) => (side === "left" ? -1 : 1);
@@ -150,7 +150,7 @@ export class Joints {
     const { rest, position, turn } = this;
     const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture } = pose;
     const tuck = posture?.tuck ?? 0;
-    const { footDown, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
+    const { footDown, stride, strideLift, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
     const planted = eased(footDown) * (1 - standing);
     const raised = mayWave ? eased(wave) : 0;
     const sitting = (name: keyof typeof RELAXED) => THREE.MathUtils.lerp(RELAXED[name], TUCKED[name], tuck);
@@ -191,7 +191,7 @@ export class Joints {
       leanTo(lean);
       position.torso.z += this.slideToBars(armLength * THREE.MathUtils.lerp(sitting("stretch"), HANGING_STRETCH, posture.hang), posture.hang) * (1 - standing);
     }
-    this.plantFoot(planted, bikeLean);
+    this.plantFoot(planted, stride, strideLift, bikeLean);
     this.lowerHipsToReachFeet(planted);
     let extraLean = 0;
     for (let step = 0; step < REACH_STEPS; step++) {
@@ -238,14 +238,14 @@ export class Joints {
   }
 
   /** Takes the left foot from the footrest to the road, out first and then down, so it clears the bike. */
-  private plantFoot(planted: number, bikeLean: number): void {
+  private plantFoot(planted: number, stride: number, strideLift: number, bikeLean: number): void {
     if (planted === 0) return;
     const foot = this.position.foot_left;
     const ground = -PLANTED_FOOT.left * Math.tan(THREE.MathUtils.clamp(bikeLean, -STEEPEST_GROUND, STEEPEST_GROUND));
     const ankleHeight = ANKLE_HEIGHT * Math.cos(TIPTOE) + BALL_OF_FOOT * Math.sin(TIPTOE);
     foot.x = THREE.MathUtils.lerp(foot.x, -PLANTED_FOOT.left, Math.sin((planted * Math.PI) / 2));
-    foot.y = THREE.MathUtils.lerp(foot.y, ground + ankleHeight, planted ** 2);
-    foot.z = THREE.MathUtils.lerp(foot.z, this.position.torso.z - PLANTED_FOOT.ahead, planted);
+    foot.y = THREE.MathUtils.lerp(foot.y, ground + ankleHeight + strideLift, planted ** 2);
+    foot.z = THREE.MathUtils.lerp(foot.z, this.position.torso.z - PLANTED_FOOT.ahead - stride, planted);
     this.turn.foot_left.slerp(this.gestureTurn.setFromAxisAngle(ACROSS, -TIPTOE), planted);
   }
 
