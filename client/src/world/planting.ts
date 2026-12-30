@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/road/road";
 import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
-import { bankHeight, type Terrain } from "./terrain";
+import { bankAt, lawnShareAt, type Terrain } from "./terrain";
 
 const CHUNK_LENGTH = 70;
 /** Plants higher than this can hide a sign or the road ahead. */
@@ -107,7 +107,7 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
     const isCliff = (side: number) => road.cliffShareAt(start + length / 2, side) > 0.5;
     const { x, y, z } = road.at(start + length / 2);
     middle.set(x, y, z);
-    for (const { plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of rules) {
+    for (const { kind, plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of rules) {
       const countOn = (side: number) => Math.round(((isCliff(side) ? cliff : valley) * length) / CHUNK_LENGTH);
       const onRight = countOn(1);
       const count = onRight + countOn(-1);
@@ -131,9 +131,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         if (!isLow && distance - leafReach < sightLine(road, s, side)) continue;
         const { x, y, z } = road.toWorld(s, side * distance);
         if (distance > 16 && terrain.distanceToRoad(x, z) < nearest) continue;
-        const bank = distance < 24
-          ? y + bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side))
-          : -Infinity;
+        if (lawnShareAt(road, s, side * distance) > 0.25 && (kind !== "grass" || distance > 7)) continue;
+        const bank = distance < 24 ? y + bankAt(road, s, side * distance) : -Infinity;
         placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)) - 0.06, z).sub(middle);
         placement.rotation.set((random() - 0.5) * 0.16, random() * Math.PI * 2, (random() - 0.5) * 0.16);
         placement.scale.setScalar(scale);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
+import { buildingLand } from "./building-land";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
@@ -13,6 +14,9 @@ const GRASS = new THREE.Color(0x4f5a2c);
 const FOREST = new THREE.Color(0x36452a);
 const TEA = new THREE.Color(0x66753a);
 const TEA_ROWS = new THREE.Color(0x7c9348);
+const LAWN = new THREE.Color(0x5d7a30);
+/** Keeps the coarse hills under the lawn that is drawn beside the road. */
+const LAWN_DEPTH = 0.25;
 /** Metres of hillside in one tile of the tea texture. */
 const TEA_TILE = 26;
 
@@ -105,6 +109,30 @@ export function bankHeight(pads: readonly RoadsidePad[], s: number, d: number, c
   return THREE.MathUtils.lerp(height, PAD_HEIGHT, flat);
 }
 
+/** Metres of the ground above the road beside it, with the pads and the land of large buildings. */
+export function bankAt(road: Road, s: number, d: number): number {
+  const bank = bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d));
+  if (!road.route.buildings) return bank;
+  const { x, y, z } = road.toWorld(s, d);
+  const garden = THREE.MathUtils.lerp(bank, gardenHeight(Math.abs(d)), gardenShareAt(road, s, d));
+  return buildingLand(road).level(x, z, y + garden) - y;
+}
+
+const gardenHeight = (distance: number) => 0.1 * Math.max(distance - 5.8, 0) - 0.1;
+
+/** A garden replaces cliffs only, so a valley across the road stays. */
+function gardenShareAt(road: Road, s: number, d: number): number {
+  const { x, z } = road.toWorld(s, d);
+  return buildingLand(road).gardenAt(x, z) * road.cliffShareAt(s, d);
+}
+
+/** From 0 to 1 where short grass grows around a large building. */
+export function lawnShareAt(road: Road, s: number, d: number): number {
+  if (!road.route.buildings) return 0;
+  const { x, z } = road.toWorld(s, d);
+  return Math.max(buildingLand(road).shareAt(x, z), gardenShareAt(road, s, d));
+}
+
 function hills(x: number, z: number): number {
   return (
     16 * Math.sin(x / 71 + 1.3) * Math.cos(z / 83) +
@@ -121,6 +149,7 @@ export function createTerrain(road: Road): Terrain {
     });
   }
 
+  const land = buildingLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let tea = 0;
@@ -142,12 +171,15 @@ export function createTerrain(road: Road): Terrain {
     }
     const distance = Math.sqrt(nearest);
     const wild = smoothstep(distance, 20, 95);
+    const garden = land.gardenAt(x, z);
     const slope = THREE.MathUtils.lerp(
       -13 * smoothstep(distance, 9, 34) + wild * (hills(x, z) * 0.5 - 6),
-      11 * smoothstep(distance, 10, 32) + wild * (hills(x, z) + 16),
+      THREE.MathUtils.lerp(11 * smoothstep(distance, 10, 32) + wild * (hills(x, z) + 16), gardenHeight(distance), garden),
       cliffSum / weightSum,
     );
-    return { distance, tea, height: heightSum / weightSum - 2 + slope };
+    const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
+    const height = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    return { distance, tea: tea * (1 - lawn), lawn, height };
   };
 
   const groundAt = (x: number, z: number) => {
@@ -162,7 +194,7 @@ export function createTerrain(road: Road): Terrain {
       const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
       if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
       const s = index * ROAD_SAMPLE_SPACING + along;
-      const bank = bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d));
+      const bank = bankAt(road, s, d);
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
     });
     return height;
@@ -185,12 +217,12 @@ export function createTerrain(road: Road): Terrain {
     for (let column = 0; column < columns; column++) {
       const x = left + column * GRID_SPACING;
       const z = back + row * GRID_SPACING;
-      const { height, distance, tea } = surfaceAt(x, z);
+      const { height, distance, tea, lawn } = surfaceAt(x, z);
       positions.push(x, height, z);
       uvs.push(x / TEA_TILE, z / TEA_TILE);
       teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
-      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea);
+      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea).lerp(LAWN, lawn);
       colors.push(color.r, color.g, color.b);
       if (row + 1 < rows && column + 1 < columns) {
         const corner = row * columns + column;
@@ -583,16 +615,17 @@ const BANK_OFFSETS = [TARMAC_HALF_WIDTH, 4.6, 5.8, 6.6, 7.5, 8.7, 10, 12, 14, 16
 function bankGeometry(road: Road, side: -1 | 1): THREE.BufferGeometry {
   const rockShares: number[] = [];
   const fromLeft = side > 0 ? BANK_OFFSETS : BANK_OFFSETS.map((offset) => -offset).reverse();
-  const heightAt = (s: number, d: number) => bankHeight(road.route.stops, s, d, road.cliffShareAt(s, side));
+  const heightAt = (s: number, d: number) => bankAt(road, s, d);
   const geometry = ribbon(road, fromLeft.map((d) => ({ d, y: 0 })), 0, road.length, 2, {
     height: heightAt,
     color: (s, d) => {
       const steepness = Math.abs(heightAt(s, d + 0.4) - heightAt(s, d - 0.4)) / 0.8;
       const rock = smoothstep(steepness + (noise(s / 7, d / 3) - 0.5) * 0.9, 0.5, 0.85);
-      rockShares.push(rock * (1 - road.teaShareAt(s)));
+      const lawn = smoothstep(lawnShareAt(road, s, d), 0.1, 0.5) * smoothstep(Math.abs(d), 5, 7);
+      rockShares.push(rock * (1 - road.teaShareAt(s)) * (1 - lawn));
       const light = 0.75 + 0.5 * noise(s / 11, d / 5 + 20);
-      const dry = noise(s / 23, d / 9 + 60);
-      return [light * (0.9 + 0.25 * dry), light, light * (1 - 0.2 * dry)];
+      const dry = noise(s / 23, d / 9 + 60) * (1 - lawn);
+      return [light * (0.9 + 0.25 * dry + 0.3 * lawn), light * (1 + 0.75 * lawn), light * (1 - 0.2 * dry)];
     },
   });
   geometry.setAttribute("rockShare", new THREE.Float32BufferAttribute(rockShares, 1));

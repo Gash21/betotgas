@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { BikeView, type BikePose } from "../bike/bike-view";
-import { BIKES, ROUTES, type BikeSpec } from "../content/catalog";
+import { BIKES, type BikeSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { Controls } from "../input/controls";
@@ -15,6 +15,7 @@ import { startingState, step, STEP_SECONDS, type RideInput, type RideState } fro
 import { telemetryOf, type Telemetry } from "../sim/ride/telemetry";
 import { createRoad, LANE_CENTER } from "../sim/road/road";
 import { World } from "../world/world";
+import { chosenRoute } from "./chosen-route";
 import { Events, type GameEvents, type Screen } from "./events";
 import { RoomMessages } from "./room-messages";
 
@@ -38,7 +39,7 @@ function poseOf(state: RideState, input: RideInput): BikePose {
 
 /** The ride in progress. Features read it, listen to its events and add frame listeners. */
 export class Game {
-  readonly road = createRoad(ROUTES.get(new URLSearchParams(location.search).get("route") ?? undefined));
+  readonly road = createRoad(chosenRoute());
   readonly controls = new Controls();
   readonly events = new Events<GameEvents>();
   readonly roomMessages = new RoomMessages();

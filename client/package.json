@@ -7,6 +7,7 @@
     "check": "tsc --noEmit && vitest run",
     "build": "tsc --noEmit && vite build",
     "size": "node scripts/check-size.mjs",
+    "look": "node scripts/look.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "bike-studio": "node scripts/bike-studio.mjs",
     "outfit-studio": "node scripts/outfit-studio.mjs",

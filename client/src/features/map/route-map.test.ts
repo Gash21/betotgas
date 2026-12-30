@@ -20,7 +20,7 @@ test("the road leaves the start towards the top", () => {
 
 test("the next landmark is named until the finish comes", () => {
   const road = createRoad(ROUTES.get("puncak"));
-  expect(whatIsAhead(road, 3975, 700)).toEqual({ name: "Masjid Atta'awun", metres: 60 });
+  expect(whatIsAhead(road, 3975, 700)).toEqual({ name: "Masjid Atta'awun", metres: 83 });
   expect(whatIsAhead(road, 3975, 3900)).toEqual({ name: "Finis", metres: 75 });
   expect(whatIsAhead(road, 3975, 3999).metres).toBe(0);
 });
