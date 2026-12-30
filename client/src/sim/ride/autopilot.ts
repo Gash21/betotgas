@@ -8,6 +8,10 @@ const COMFORTABLE_CORNERING = 3.6;
 /** Where a finished rider parks, on the verge in front of the plaza. */
 const PARKED_D = -3.7;
 const PARKED_SHARE = 0.62;
+/** Metres between two parked riders. */
+const SPOT_SPACING = 3.4;
+/** Until this close to their spot a rider keeps to the lane, past the bikes that are parked already. */
+const PULL_OVER_DISTANCE = 25;
 const ROLLING_SPEED = 6;
 const GENTLE_BRAKING = 1.6;
 const HARDEST_BRAKE = 0.7;
@@ -23,13 +27,19 @@ function steerTowards(d: number, state: RideState, road: Road, tuning: BikeTunin
   return Math.atan((wantedYaw * state.speed) / GRAVITY) / tuning.maxLean;
 }
 
-/** Rolls out after the finish and stops beside the plaza. */
-export function arrivalInput(state: RideState, road: Road, tuning: BikeTuning): RideInput {
+/** Where a finished rider stops. Spot 0 is beside the name of the place, and the others lie around it in turn. */
+export function parkingPlace(road: Road, spot: number): number {
   const { start, end } = road.plazas.finish;
-  const left = start + (end - start) * PARKED_SHARE - state.s;
+  const steps = Math.ceil(spot / 2) * (spot % 2 ? -1 : 1);
+  return start + (end - start) * PARKED_SHARE + steps * SPOT_SPACING;
+}
+
+/** Rolls out after the finish and stops beside the plaza. */
+export function arrivalInput(state: RideState, road: Road, tuning: BikeTuning, spot = 0): RideInput {
+  const left = parkingPlace(road, spot) - state.s;
   const needed = left > 0.3 ? state.speed ** 2 / (2 * left) : Infinity;
   const brake = needed > GENTLE_BRAKING ? Math.min(needed / (tuning.frontBrake + tuning.rearBrake * 0.5), HARDEST_BRAKE) : 0;
-  const d = state.speed > PULL_OVER_SPEED ? LANE_CENTER : PARKED_D;
+  const d = state.speed > PULL_OVER_SPEED || left > PULL_OVER_DISTANCE ? LANE_CENTER : PARKED_D;
   return {
     throttle: brake === 0 && state.speed < ROLLING_SPEED ? 0.6 : 0, frontBrake: brake, rearBrake: brake * 0.5,
     steer: steerTowards(d, state, road, tuning), isLifting: false, isStanding: false,

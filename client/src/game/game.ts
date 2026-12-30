@@ -59,6 +59,8 @@ export class Game {
   input: RideInput = this.controls.read(0);
   /** Metres per second at which the bike rides itself, or null while the rider has the controls. */
   autopilotSpeed: number | null = null;
+  /** Where the bike parks after the finish. Every rider in a room has their own spot, from 0 to 7. */
+  parkingSpot = 0;
   bikeSpec: BikeSpec;
   bike: BikeView;
   /** Refreshed every frame before the frame listeners run. */
@@ -191,7 +193,7 @@ export class Game {
     const autopilotSpeed = this.isPlaying ? this.autopilotSpeed : MENU_SPEED;
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
-      if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning);
+      if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning, this.parkingSpot);
       else if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
       else if (this.isWaiting) this.input = { ...this.input, frontBrake: 1, rearBrake: 1 };
       this.ride = step(this.ride, this.input, this.road, tuning);

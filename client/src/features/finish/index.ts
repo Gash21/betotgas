@@ -42,6 +42,8 @@ export default {
     let aroundSeconds = 0;
     let panelSeconds = 0;
     let isWatching = false;
+    /** The rider asked their phone for less motion, so the camera holds one view. */
+    let isStill = false;
     let topSpeed = 0;
     let startedAt = 0;
     let lastScreen = game.screen;
@@ -65,7 +67,8 @@ export default {
       find(panel, "#finish-distance").textContent = `${((ride.s - startedAt) / 1000).toFixed(1).replace(".", ",")} km`;
       find(panel, "#finish-speed").textContent = `${Math.round(topSpeed * 3.6)} km/h`;
       find(panel, "#finish-crashes").textContent = ride.crashes ? `${ride.crashes} kali` : "Nggak pernah";
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) showSummary();
+      isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (isStill) showSummary();
     });
     window.addEventListener("pointerdown", () => {
       if (game.screen === "finish" && seconds > 0.6) showSummary();
@@ -79,7 +82,7 @@ export default {
       seconds += frameSeconds;
       const bike = game.bike.root.position;
       const cameraS = road.length - FINISH_MARGIN + ROADSIDE.afterGate;
-      isWatching &&= seconds < LONGEST_ROADSIDE_SECONDS && pose.s < cameraS - 3.5;
+      isWatching &&= !isStill && seconds < LONGEST_ROADSIDE_SECONDS && pose.s < cameraS - 3.5;
       if (isWatching) {
         cinema.watchFrom(road.toWorld(cameraS, ROADSIDE.d), ROADSIDE.height, bike, 1, 40);
         return true;
@@ -87,12 +90,12 @@ export default {
       aroundSeconds += frameSeconds;
       const isParked = pose.speed < 0.1 && seconds > SHORTEST_ARRIVAL_SECONDS;
       if (!hasSummary() && (isParked || seconds > LONGEST_ARRIVAL_SECONDS)) showSummary();
-      const around = between(PULLING_OVER, PARKED, aroundSeconds / AROUND_SECONDS);
-      const swayed = Math.max(aroundSeconds - AROUND_SECONDS, 0);
+      const around = between(PULLING_OVER, PARKED, isStill ? 1 : aroundSeconds / AROUND_SECONDS);
+      const swayed = isStill ? 0 : Math.max(aroundSeconds - AROUND_SECONDS, 0);
       around.angle += SWAY * Math.sin((2 * Math.PI * swayed) / SWAY_SECONDS);
       cinema.circle(bike, road.at(pose.s).heading, around);
       if (hasSummary()) panelSeconds += frameSeconds;
-      const room = ease(panelSeconds / 1.2);
+      const room = isStill ? 1 : ease(panelSeconds / 1.2);
       const isUpright = game.stage.camera.aspect < 1;
       cinema.moveBike(isUpright ? 0 : -0.14 * room, isUpright ? 0.42 * room : 0);
       return true;
