@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { expect, test } from "vitest";
 import { BIKES, ROUTES } from "../content/catalog";
+import { Joints, SIDES, type RestJoints } from "../rider/joints";
+import { shapeJoints } from "../rider/proportions";
 import { createRoad } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 
@@ -63,6 +65,37 @@ test("a dashboard on the bars keeps its distance to the grips, and one on the bo
   distanceToGripAt(0.3, false);
   expect(panel.position.toArray()).toEqual(fit.dashboard.position);
   expect(panel.rotation.y).toBe(0);
+});
+
+const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const DRAWN_JOINTS: RestJoints = {
+  torso: at(0, 0.87, 0.32), chest: at(0, 1.11, 0.278), head: at(0, 1.575, 0.135),
+  upper_arm_left: at(-0.2, 1.355, 0.225), upper_arm_right: at(0.2, 1.355, 0.225),
+  lower_arm_left: at(-0.335, 1.13, 0.05), lower_arm_right: at(0.335, 1.13, 0.05),
+  hand_left: at(-0.315, 1.095, -0.245), hand_right: at(0.315, 1.095, -0.245),
+  thigh_left: at(-0.09, 0.9, 0.3), thigh_right: at(0.09, 0.9, 0.3),
+  shin_left: at(-0.185, 0.8, -0.09), shin_right: at(0.185, 0.8, -0.09),
+  foot_left: at(-0.165, 0.5, -0.09), foot_right: at(0.165, 0.5, -0.09),
+};
+
+test.each(["male", "female"] as const)("a %s rider reaches the grips and footrests of every bike", (body) => {
+  const rest = shapeJoints(DRAWN_JOINTS, body);
+  const joints = new Joints(rest);
+  const { position } = joints;
+  const [arm, leg] = ([["upper_arm", "lower_arm", "hand"], ["thigh", "shin", "foot"]] as const).map(([start, middle, end]) =>
+    rest[`${start}_left`].distanceTo(rest[`${middle}_left`]) + rest[`${middle}_left`].distanceTo(rest[`${end}_left`]));
+  for (const { id, fit } of BIKES.all) {
+    for (const standing of [0, 0.5, 1]) for (const [steer, speed, lean] of [[-1, 0, 0], [0, 0, 0], [1, 0, 0], [-1, 10, -0.8], [1, 10, 0.8]] as const) {
+      const pose = { ...restingRider(fit), standing, lean };
+      holdGrips(pose, fit, forkAngle(steer, speed));
+      joints.solve(pose);
+      for (const side of SIDES) {
+        const where = `${id}, ${side}, standing ${standing}, steer ${steer}, lean ${lean}`;
+        expect(position[`upper_arm_${side}`].distanceTo(position[`hand_${side}`]), `arm on ${where}`).toBeLessThan(arm! * 0.99);
+        expect(position[`thigh_${side}`].distanceTo(position[`foot_${side}`]), `leg on ${where}`).toBeLessThan(leg! * 0.99);
+      }
+    }
+  }
 });
 
 test("holding the grips again does not add up", () => {

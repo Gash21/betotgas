@@ -25,7 +25,7 @@ const MOST_EXTRA_LEAN = 0.5;
 const REACH_STEPS = 4;
 const ANKLE_HEIGHT = 0.12;
 const WRIST_FROM_GRIP = new THREE.Vector3(0.005, 0.023, 0.04);
-const SEATED_ELBOW = new THREE.Vector3(0.077, -0.095, 0.06);
+const SEATED_ELBOW = new THREE.Vector3(0.035, -0.12, 0.06);
 const STANDING_ELBOW = new THREE.Vector3(0.127, 0, 0.04);
 const KNEE = new THREE.Vector3(0.06, 0.06, -0.16);
 /** Radians the bike leans when the rider hangs in as far as they go. */
@@ -113,8 +113,8 @@ export class Joints {
       hand.applyEuler(this.angles.set(0, barAngle, 0)).add(pose[`${side}Hand`]);
       turn[`hand_${side}`].setFromEuler(this.angles);
       position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
-      this.carry(`thigh_${side}`);
     }
+    this.lowerHipsToReachFeet();
 
     const longestArm = (this.armLength.upper + this.armLength.lower) * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
@@ -147,11 +147,27 @@ export class Joints {
     }
   }
 
+  private lowerHipsToReachFeet(): void {
+    const { position } = this;
+    const longestLeg = (this.legLength.upper + this.legLength.lower) * LONGEST_REACH;
+    let highestHip = Infinity;
+    for (const side of SIDES) {
+      const thigh = this.carry(`thigh_${side}`);
+      const foot = position[`foot_${side}`];
+      const sideways = Math.hypot(thigh.x - foot.x, thigh.z - foot.z);
+      const highestThigh = foot.y + Math.sqrt(Math.max(longestLeg ** 2 - sideways ** 2, 0));
+      highestHip = Math.min(highestHip, position.torso.y + highestThigh - thigh.y);
+    }
+    if (highestHip >= position.torso.y) return;
+    position.torso.y = highestHip;
+    for (const side of SIDES) this.carry(`thigh_${side}`);
+  }
+
   /** Moves a joint along with the torso. */
-  private carry(name: JointName, torsoTurn?: THREE.Quaternion): void {
+  private carry(name: JointName, torsoTurn?: THREE.Quaternion): THREE.Vector3 {
     const moved = this.position[name].copy(this.rest[name]).sub(this.rest.torso);
     if (torsoTurn) moved.applyQuaternion(torsoTurn);
-    moved.add(this.position.torso);
+    return moved.add(this.position.torso);
   }
 
   private reach(side: Side, upper: LimbPart, lower: LimbPart, end: LimbPart, length: { upper: number; lower: number }): void {

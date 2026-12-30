@@ -3,7 +3,7 @@ import { OUTFITS } from "../../content/catalog";
 import type { Models } from "../../content/models";
 import { RiderView } from "../../rider/rider-view";
 
-const LENS_HEIGHT = 1.47;
+const LENS_HEIGHT = 1.43;
 /** Where the soles are in the rider's frame when the legs hang straight down from the hips. */
 const SOLE_HEIGHT = 0.09;
 const FLASH_SECONDS = 0.15;
@@ -42,7 +42,7 @@ export class PhotographerFigure {
     const body = new RiderView(models, OUTFITS.get("classic"), dressed);
     // The seated pose with straight legs, because standing on the pegs is a deep crouch.
     body.update({
-      leftHand: new THREE.Vector3(-0.09, 1.49, -0.16), rightHand: new THREE.Vector3(0.09, 1.49, -0.16),
+      leftHand: new THREE.Vector3(-0.09, 1.45, -0.16), rightHand: new THREE.Vector3(0.09, 1.45, -0.16),
       leftFoot: new THREE.Vector3(-0.13, SOLE_HEIGHT, 0.31), rightFoot: new THREE.Vector3(0.13, SOLE_HEIGHT, 0.19),
       standing: 0, lean: 0, look: 0,
     });

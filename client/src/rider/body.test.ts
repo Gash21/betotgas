@@ -100,13 +100,14 @@ test("the left hand is on the rider's left", () => {
   expect(bodyPlanOf(models, outfit).rest.hand_left.x).toBeLessThan(-0.2);
 });
 
-test("a female body has narrower shoulders and arms as long as before", () => {
+test("a female body is narrower, shorter in the back and shorter in every limb", () => {
   const male = bodyPlanOf(models, outfit).rest;
   const female = bodyPlanOf(models, { ...outfit, body: "female" }).rest;
   expect(female.upper_arm_right.x).toBeLessThan(male.upper_arm_right.x);
   expect(female.upper_arm_left.x).toBeCloseTo(-female.upper_arm_right.x);
-  for (const [from, to] of [["upper_arm_left", "lower_arm_left"], ["lower_arm_left", "hand_left"], ["thigh_left", "shin_left"]] as const) {
-    expect(female[from].distanceTo(female[to])).toBeCloseTo(male[from].distanceTo(male[to]));
+  expect(female.head.y).toBeLessThan(male.head.y);
+  for (const [from, to] of [["upper_arm_left", "lower_arm_left"], ["lower_arm_left", "hand_left"], ["thigh_left", "shin_left"], ["shin_left", "foot_left"]] as const) {
+    expect(female[from].distanceTo(female[to])).toBeLessThan(male[from].distanceTo(male[to]));
   }
 });
 

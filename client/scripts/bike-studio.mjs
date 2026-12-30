@@ -75,7 +75,7 @@ await page.evaluate(async ([bikeId, shotPositions]) => {
     stage.camera.lookAt(...target);
     bike.update(pose, road, 0.016, stage.camera.position);
     bike.rider.root.visible = extras.includes("rider");
-    atmosphere.update(stage.camera.position, bike.root.position);
+    atmosphere.update(stage.camera.position, bike.root.position, 0);
     stage.render(0.016);
   };
 }, [bikeId, SHOTS]);
