@@ -4,6 +4,7 @@ import type { RouteSpec } from "../sim/road/route";
 import { BUILDINGS } from "./buildings";
 import { Looks, type Look } from "./looks";
 import gapuraUrl from "./models/gapura.glb?url";
+import arrivalGateUrl from "./models/gapura_tiba.glb?url";
 import clotheslineUrl from "./models/jemuran.glb?url";
 import riderUrl from "./models/pengendara.glb?url";
 import guardPostUrl from "./models/pos_ronda.glb?url";
@@ -12,7 +13,7 @@ import houseUrl from "./models/rumah.glb?url";
 import hutUrl from "./models/saung.glb?url";
 import warungUrl from "./models/warung.glb?url";
 
-const SHARED_MODEL_COUNT = 8;
+const SHARED_MODEL_COUNT = 9;
 /** The bike and clothes count as this many shared models, which is near their size. */
 const LOOK_WEIGHT = 8;
 
@@ -23,6 +24,7 @@ export interface Models extends Pick<Looks, "bikes" | "wardrobe"> {
   rider: Object3D;
   warung: Object3D;
   gate: Object3D;
+  arrivalGate: Object3D;
   curveSign: Object3D;
   house: Object3D;
   guardPost: Object3D;
@@ -46,7 +48,7 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
     report();
     return scene;
   };
-  const looks = new Looks(async (url, onShare) => {
+  const looks =new Looks(async (url, onShare) => {
     const { scene } = await loader.loadAsync(url, ({ loaded, total }) => onShare(total > 0 ? loaded / total : 0));
     return scene;
   });
@@ -60,12 +62,12 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
     lookShare = 1;
     report();
   };
-  const [rider, warung, gate, curveSign, house, guardPost, hut, clothesline, buildings] = await Promise.all([
-    load(riderUrl), load(warungUrl), load(gapuraUrl), load(signUrl),
+  const [rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings] = await Promise.all([
+    load(riderUrl), load(warungUrl), load(gapuraUrl), load(arrivalGateUrl), load(signUrl),
     load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadBuildings(), loadLook(),
   ]);
   return {
     looks, bikes: looks.bikes, wardrobe: looks.wardrobe, rider,
-    warung, gate, curveSign, house, guardPost, hut, clothesline, buildings,
+    warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings,
   };
 }

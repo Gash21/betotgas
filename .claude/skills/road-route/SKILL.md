@@ -36,6 +36,8 @@ Do not invent a fact. Say in the pull request which places are measured and whic
 
 ## Stops
 
+Every route gets a plaza at each end, and road beyond both ends that bends out of sight. Keep stops on the left at least 30 m away from metre 6 and from the end of the route.
+
 A stop makes a flat place with a warung. Three or more stops in a row, each at most 12 m after the last, become rice, tea or a village. For a row of warungs use 13 m.
 
 ## A famous building

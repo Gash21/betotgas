@@ -10,7 +10,7 @@ import { Atmosphere } from "../render/atmosphere";
 import { CameraRig } from "../render/camera-rig";
 import { Mirrors } from "../render/mirrors";
 import { Stage } from "../render/stage";
-import { autopilotInput } from "../sim/ride/autopilot";
+import { arrivalInput, autopilotInput } from "../sim/ride/autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "../sim/ride/bike";
 import { telemetryOf, type Telemetry } from "../sim/ride/telemetry";
 import { createRoad, LANE_CENTER } from "../sim/road/road";
@@ -59,10 +59,13 @@ export class Game {
   screen: Screen = "menu";
   roomCode: string | null = null;
   ride: RideState = startingState(MENU_START);
+  /** Starts to count when the bike first moves. */
   rideSeconds = 0;
   input: RideInput = this.controls.read(0);
   /** Metres per second at which the bike rides itself, or null while the rider has the controls. */
   autopilotSpeed: number | null = null;
+  /** Where the bike parks after the finish. Every rider in a room has their own spot, from 0 to 7. */
+  parkingSpot = 0;
   bikeSpec: BikeSpec;
   bike: BikeView;
   /** Refreshed every frame before the frame listeners run. */
@@ -176,7 +179,7 @@ export class Game {
     const seconds = Math.min(frameSeconds, MAX_CATCH_UP_SECONDS);
     this.lastFrame = now;
 
-    if (this.isPlaying) this.input = this.controls.read(seconds);
+    if (this.isPlaying && this.screen !== "finish") this.input = this.controls.read(seconds);
     if (this.screen !== "pause") this.advance(seconds);
     this.telemetry = this.readTelemetry();
     this.placeCamera(seconds);
@@ -192,15 +195,22 @@ export class Game {
     stage.render(frameSeconds);
   }
 
+  /** Before the first throttle the rider holds the brakes, so the bike does not roll down a slope. */
+  private get isWaiting(): boolean {
+    return this.rideSeconds === 0 && this.ride.speed === 0 && this.input.throttle === 0;
+  }
+
   private advance(seconds: number): void {
     const { tuning } = this.bikeSpec;
     const crashesBefore = this.ride.crashes;
     const autopilotSpeed = this.isPlaying ? this.autopilotSpeed : MENU_SPEED;
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
-      if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
+      if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning, this.parkingSpot);
+      else if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
+      else if (this.isWaiting) this.input = { ...this.input, frontBrake: 1, rearBrake: 1 };
       this.ride = step(this.ride, this.input, this.road, tuning);
-      if (this.screen === "ride") this.rideSeconds += STEP_SECONDS;
+      if (this.screen === "ride" && (this.rideSeconds > 0 || this.ride.speed > 0)) this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
     }
     if (this.screen === "ride" && this.ride.crashes > crashesBefore) this.events.emit("crash", undefined);

@@ -132,7 +132,10 @@ export default {
       let wasConnected = false;
       lobby.open(code, game.road.route.name);
       room = new Room(code, { ...game.profile }, game.road.route.id, {
-        onRoster: setRoster,
+        onRoster(players, id) {
+          game.parkingSpot = id;
+          setRoster(players, id);
+        },
         onStates(states) {
           friends.receive(states);
           for (const { id } of states) if (id !== ownId) riding.add(id);
@@ -165,6 +168,7 @@ export default {
 
     game.events.on("leave", () => {
       room?.leave();
+      game.parkingSpot = 0;
       game.roomMessages.connect(null);
       room = null;
       setRoster([], null);

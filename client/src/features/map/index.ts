@@ -49,7 +49,7 @@ export default {
       if (!game.isPlaying) return;
       const { s } = game.ride;
       move(rider, place(s));
-      ridden.style.strokeDashoffset = String(1 - s / road.length);
+      ridden.style.strokeDashoffset = String(1 - Math.min(s / road.length, 1));
       const ahead = whatIsAhead(road, road.length - FINISH_MARGIN, s);
       name.textContent = ahead.name;
       distance.textContent = distanceText(ahead.metres);

@@ -2,7 +2,7 @@ import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { RideFlag } from "../../net/codec";
 import { ContactWatch } from "../../sim/traffic/contact";
-import { Traffic, type RoadUser } from "../../sim/traffic/traffic";
+import { drivenLength, Traffic, type RoadUser } from "../../sim/traffic/traffic";
 import { FleetView } from "./fleet-view";
 import { PLACES_MESSAGE, SharedTraffic } from "./shared-traffic";
 
@@ -10,8 +10,12 @@ import { PLACES_MESSAGE, SharedTraffic } from "./shared-traffic";
 const ASLEEP_MS = 1000;
 const TOKENS = 2 ** 31;
 const AUTOPILOT_BRAKING = 8;
+const PARKED_BESIDE = -2.7;
 
-function ridersOf({ ride, screen, friends }: Game): RoadUser[] {
+/** Drivers go past a bike that stands on the verge after the finish. */
+const isParked = ({ s, d, speed, isDown }: RoadUser, finish: number) => s > finish && d < PARKED_BESIDE && speed < 0.5 && !isDown;
+
+function ridersOf({ ride, screen, friends, road }: Game): RoadUser[] {
   const riders: RoadUser[] = [];
   if (screen !== "pause") {
     const { s, d, speed, heading, crashSecondsLeft } = ride;
@@ -21,7 +25,7 @@ function ridersOf({ ride, screen, friends }: Game): RoadUser[] {
     if (flags & RideFlag.paused) continue;
     riders.push({ s, d, speed: speed * Math.cos(heading), isDown: (flags & RideFlag.crashed) !== 0 });
   }
-  return riders;
+  return riders.filter((rider) => !isParked(rider, road.length));
 }
 
 function mount(game: Game): void {
@@ -36,7 +40,7 @@ function mount(game: Game): void {
 
   const startOver = () => {
     traffic = new Traffic(road, `${road.route.id}/${game.roomCode ?? Math.random()}`);
-    shared = new SharedTraffic(traffic, road.route.id, road.length, Math.floor(Math.random() * TOKENS));
+    shared = new SharedTraffic(traffic, road.route.id, drivenLength(road), Math.floor(Math.random() * TOKENS));
     shared.restart(performance.now(), Date.now());
     contacts.reset();
   };

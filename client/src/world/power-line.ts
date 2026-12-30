@@ -3,6 +3,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Road } from "../sim/road/road";
 
 const POLE_SPACING = 38;
+/** Keeps the poles clear of the stops along the routes. */
+const FIRST_POLE = 45;
 const POLE_OFFSET = 7.2;
 const WIRE_HEIGHT = 6.6;
 
@@ -11,7 +13,8 @@ export function createPowerLine(road: Road): THREE.Group {
   const poles: THREE.BufferGeometry[] = [];
   const wire: number[] = [];
   let previous: THREE.Vector3[] | null = null;
-  for (let s = 45; s < road.length; s += POLE_SPACING) {
+  const first = FIRST_POLE + Math.ceil((road.start - FIRST_POLE) / POLE_SPACING) * POLE_SPACING;
+  for (let s = first; s < road.end; s += POLE_SPACING) {
     const base = road.toWorld(s, POLE_OFFSET);
     const turn = -road.at(s).heading;
     poles.push(

@@ -1,23 +1,45 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { ROUTES } from "../../content/catalog";
 import { createRoad } from "../../sim/road/road";
+import type { RouteSpec } from "../../sim/road/route";
 import { createTerrain } from "../../world/terrain";
 import { Drone, LEASH, type FilmedBike } from "./drone";
 
-const road = createRoad(ROUTES.get(undefined));
-const terrain = createTerrain(road);
+// A route with tea paints its texture on a canvas, which only a browser has. No test reads the pixels.
+vi.stubGlobal("document", {
+  createElement: () => {
+    const canvas = {
+      getContext: () => ({
+        canvas,
+        createImageData: (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+        putImageData() {},
+      }),
+    };
+    return canvas;
+  },
+});
+
 const FRAME = 1 / 30;
 
-function bikeAt(s: number, speed = 12): FilmedBike {
-  const { x, y, z } = road.toWorld(s, -1.6);
-  return { s, d: -1.6, speed, position: new Vector3(x, y, z) };
+function placeOn(route: RouteSpec) {
+  const road = createRoad(route);
+  const terrain = createTerrain(road);
+  const newDrone = () => new Drone(road, terrain.groundAt);
+  return {
+    road, newDrone,
+    bikeAt(s: number, speed = 12): FilmedBike {
+      const { x, y, z } = road.toWorld(s, -1.6);
+      return { s, d: -1.6, speed, position: new Vector3(x, y, z) };
+    },
+    heightOf: ({ position }: Drone) => position.y - terrain.groundAt(position.x, position.z),
+  };
 }
 
-const newDrone = () => new Drone(road, terrain.groundAt);
-const heightOf = ({ position }: Drone) => position.y - terrain.groundAt(position.x, position.z);
+const { road, bikeAt, newDrone, heightOf } = placeOn(ROUTES.get(undefined));
 
-test("following and circling stay above the ground for the whole road", () => {
+test.each(ROUTES.all)("following and circling stay above the ground for the whole road of $id", (route) => {
+  const { road, bikeAt, newDrone, heightOf } = placeOn(route);
   for (const view of ["follow", "circle"] as const) {
     const drone = newDrone();
     drone.startFrom(bikeAt(20).position.clone().add(new Vector3(0, 2, 4)), bikeAt(20));

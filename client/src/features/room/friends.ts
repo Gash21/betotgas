@@ -56,7 +56,7 @@ export class Friends {
       const friend = this.friends.get(state.id);
       if (!friend) continue;
       if (friend.motion) friend.motion.receive(state, now);
-      else friend.motion = new FriendMotion(state, now, this.game.road.length);
+      else friend.motion = new FriendMotion(state, now, this.game.road.end);
     }
   }
 
