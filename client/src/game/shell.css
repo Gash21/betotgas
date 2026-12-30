@@ -61,12 +61,14 @@ input::placeholder { color: rgb(255 246 220 / 0.5); }
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   gap: 18px;
   overflow-y: auto;
   touch-action: pan-y;
   background: linear-gradient(90deg, rgb(23 28 31 / 0.9) 55%, rgb(23 28 31 / 0.62));
 }
-h1, h2 {
+h1 img { display: block; width: 100%; height: auto; }
+h2 {
   font: italic 800 clamp(4rem, 20vw, 6.4rem) / 0.8 var(--display);
   letter-spacing: -0.02em;
   text-transform: uppercase;
@@ -111,8 +113,7 @@ body:is([data-screen="pause"], [data-screen="finish"]) :is(#tools, #notice) { di
 
 @media (max-height: 460px) {
   #menu { width: min(100%, 520px); gap: 10px; justify-content: flex-start; }
-  h1 { font-size: 3.4rem; }
-  h1 br { display: none; }
+  h1 img { width: auto; height: 43px; }
   .panel { gap: 10px; }
   .panel h2 { font-size: 2.4rem; margin: 0; }
 }

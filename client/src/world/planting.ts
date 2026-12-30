@@ -1,10 +1,19 @@
 import * as THREE from "three";
-import { FINISH_MARGIN, type Road } from "../sim/road/road";
+import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/road/road";
 import type { RouteSpec } from "../sim/road/route";
-import { createPlants, type PlantKind } from "./foliage";
+import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
 
 const CHUNK_LENGTH = 70;
+/** Plants higher than this can hide a sign or the road ahead. */
+const LOW_PLANT_HEIGHT = 1.2;
+/** Metres from the middle of the road that leaves stay behind: the rail for low plants, the signs for the others. */
+const LOW_LEAF_EDGE = BARRIER_OFFSET + 0.3;
+const HIGH_LEAF_EDGE = BARRIER_OFFSET + 0.9;
+/** Metres of road a rider has to see through a bend. */
+const SIGHT_LENGTH = 40;
+/** Keeps the versions from flickering when a rider stops at the edge. */
+const SWITCH_SLACK = 0.04;
 
 interface PlantingRule {
   kind: PlantKind;
@@ -21,12 +30,15 @@ interface PlantingRule {
 }
 
 const PLANTING: readonly PlantingRule[] = [
-  { kind: "grass", cliff: 210, valley: 190, nearest: 5.1, farthest: 10, size: [0.7, 1.4], amongTea: 0.35 },
-  { kind: "fern", cliff: 60, valley: 45, nearest: 5.6, farthest: 13, size: [0.7, 1.5], amongTea: 0.1 },
-  { kind: "bush", cliff: 95, valley: 50, nearest: 6.4, farthest: 24, size: [0.8, 2.1], amongTea: 0 },
+  { kind: "grass", cliff: 190, valley: 170, nearest: 5.1, farthest: 10, size: [0.7, 1.4], amongTea: 0.35 },
+  { kind: "fern", cliff: 65, valley: 53, nearest: 5.6, farthest: 13, size: [0.7, 1.5], amongTea: 0.1 },
+  { kind: "taro", cliff: 15, valley: 20, nearest: 5.7, farthest: 11, size: [0.8, 1.5], amongTea: 0 },
+  { kind: "bush", cliff: 95, valley: 55, nearest: 6.4, farthest: 24, size: [0.8, 2.1], amongTea: 0 },
   { kind: "tree", cliff: 13, valley: 9, nearest: 9.5, farthest: 60, size: [0.8, 1.5], amongTea: 0.15 },
-  { kind: "banana", cliff: 6, valley: 6, nearest: 7.4, farthest: 18, size: [0.8, 1.4], climate: "lowland", amongTea: 0 },
-  { kind: "palm", cliff: 2, valley: 4, nearest: 8, farthest: 30, size: [0.9, 1.3], climate: "lowland", amongTea: 0 },
+  { kind: "treeFern", cliff: 7, valley: 5, nearest: 6.8, farthest: 20, size: [0.8, 1.4], amongTea: 0.1 },
+  { kind: "banana", cliff: 11, valley: 13, nearest: 6.6, farthest: 18, size: [0.8, 1.4], climate: "lowland", amongTea: 0 },
+  { kind: "palm", cliff: 3, valley: 5, nearest: 7, farthest: 30, size: [0.9, 1.3], climate: "lowland", amongTea: 0 },
+  { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3], amongTea: 0 },
   { kind: "pine", cliff: 16, valley: 14, nearest: 9, farthest: 55, size: [0.75, 1.35], climate: "highland", amongTea: 0.06 },
 ];
 
@@ -37,46 +49,98 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+/** How far from the middle of the road the view through a bend reaches on that side. */
+function sightLine(road: Road, s: number, side: number): number {
+  const inwards = road.at(s).curvature * side;
+  // A cliff hides the road by itself, so plants on it take nothing away.
+  return ((SIGHT_LENGTH ** 2 * inwards) / 8 + LANE_CENTER * side) * (1 - road.cliffShareAt(s, side));
+}
+
+/** All plants of one kind in one stretch, as the version that suits the distance to the camera. */
+function createStretch(plant: Plant, middle: THREE.Vector3, matrices: readonly THREE.Matrix4[], tints: readonly THREE.Color[]): THREE.LOD {
+  const { geometry, material, far, goneAt } = plant;
+  const stretch = new THREE.LOD();
+  stretch.position.copy(middle);
+  const near = new THREE.InstancedMesh(geometry, material, matrices.length);
+  let reach = 0;
+  matrices.forEach((matrix, index) => {
+    near.setMatrixAt(index, matrix);
+    near.setColorAt(index, tints[index]!);
+    reach = Math.max(reach, Math.hypot(matrix.elements[12]!, matrix.elements[13]!, matrix.elements[14]!));
+  });
+  near.onBeforeRender = moveWind;
+  stretch.addLevel(near);
+  if (far) {
+    const distant = new THREE.InstancedMesh(far.geometry, material, 0);
+    distant.instanceMatrix = near.instanceMatrix;
+    distant.instanceColor = near.instanceColor;
+    distant.count = near.count;
+    distant.onBeforeRender = moveWind;
+    stretch.addLevel(distant, far.from + reach, SWITCH_SLACK);
+  }
+  if (goneAt) stretch.addLevel(new THREE.Object3D(), goneAt + reach);
+  stretch.traverse((object) => {
+    object.updateMatrix();
+    object.matrixAutoUpdate = false;
+  });
+  return stretch;
+}
+
+function sizeOf({ geometry }: Plant): { height: number; radius: number } {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  return { height: max.y, radius: Math.max(max.x, max.z, -min.x, -min.z) };
+}
+
 /** Plants in short stretches of road, so the ones out of view are skipped. */
 export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const planted = new THREE.Group();
   const plants = createPlants();
   const random = seededRandom(7);
   const placement = new THREE.Object3D();
-  const tint = new THREE.Color();
+  const middle = new THREE.Vector3();
   const { climate = "lowland" } = road.route;
   const growing = PLANTING.filter((rule) => !rule.climate || rule.climate === climate);
+  const rules = growing.map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
   for (let start = 0; start < road.length; start += CHUNK_LENGTH) {
-    const isCliff = (side: number) => road.cliffShareAt(start + CHUNK_LENGTH / 2, side) > 0.5;
-    for (const { kind, cliff, valley, nearest, farthest, size, amongTea } of growing) {
-      const { geometry, material } = plants[kind];
-      const onRight = isCliff(1) ? cliff : valley;
-      const count = onRight + (isCliff(-1) ? cliff : valley);
-      const chunk = new THREE.InstancedMesh(geometry, material, count);
-      let placed = 0;
+    const length = Math.min(CHUNK_LENGTH, road.length - start);
+    const isCliff = (side: number) => road.cliffShareAt(start + length / 2, side) > 0.5;
+    const { x, y, z } = road.at(start + length / 2);
+    middle.set(x, y, z);
+    for (const { kind, plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of rules) {
+      const countOn = (side: number) => Math.round(((isCliff(side) ? cliff : valley) * length) / CHUNK_LENGTH);
+      const onRight = countOn(1);
+      const count = onRight + countOn(-1);
+      const matrices: THREE.Matrix4[] = [];
+      const tints: THREE.Color[] = [];
       for (let index = 0; index < count; index++) {
         const side = index < onRight ? 1 : -1;
-        const s = Math.min(start + random() * CHUNK_LENGTH, road.length);
-        const distance = nearest + (farthest - nearest) * random() ** 1.5;
-        const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < 5.5 && distance < 14);
+        const s = start + random() * length;
+        const scale = size[0] + (size[1] - size[0]) * random();
+        const isLow = height * scale < LOW_PLANT_HEIGHT;
+        const leafReach = radius * scale;
+        const distance = Math.max(
+          nearest + (farthest - nearest) * random() ** 1.5, leafReach + (isLow ? LOW_LEAF_EDGE : HIGH_LEAF_EDGE),
+        );
+        const padReach = 5.5 + leafReach / 2;
+        const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
         const tea = road.teaShareAt(s);
         if (tea > 0 && random() > 1 - tea * (1 - amongTea)) continue;
+        if (!isLow && distance - leafReach < sightLine(road, s, side)) continue;
         const { x, y, z } = road.toWorld(s, side * distance);
         if (distance > 16 && terrain.distanceToRoad(x, z) < nearest) continue;
         if (lawnShareAt(road, s, side * distance) > 0.25 && (kind !== "grass" || distance > 7)) continue;
         const bank = distance < 24 ? y + bankAt(road, s, side * distance) : -Infinity;
-        placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)) - 0.06, z);
+        placement.position.set(x, Math.max(bank, terrain.heightAt(x, z)) - 0.06, z).sub(middle);
         placement.rotation.set((random() - 0.5) * 0.16, random() * Math.PI * 2, (random() - 0.5) * 0.16);
-        placement.scale.setScalar(size[0] + (size[1] - size[0]) * random());
+        placement.scale.setScalar(scale);
         placement.updateMatrix();
-        chunk.setMatrixAt(placed, placement.matrix);
-        chunk.setColorAt(placed, tint.setHSL(0.13 + random() * 0.09, 0.3, 0.68 + random() * 0.24));
-        placed++;
+        matrices.push(placement.matrix.clone());
+        tints.push(new THREE.Color().setHSL(0.13 + random() * 0.09, 0.3, 0.68 + random() * 0.24));
       }
-      chunk.count = placed;
-      planted.add(chunk);
+      if (matrices.length > 0) planted.add(createStretch(plant, middle, matrices, tints));
     }
   }
   return planted;
