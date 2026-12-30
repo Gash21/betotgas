@@ -4,6 +4,7 @@ COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client ./
 COPY docs/protocol-fixtures.json /src/docs/
+ARG VITE_RELEASE_NUMBER VITE_RELEASE_COMMIT VITE_RELEASE_MERGED_AT
 RUN npm run build
 
 FROM rust:1.95-slim-bookworm AS server

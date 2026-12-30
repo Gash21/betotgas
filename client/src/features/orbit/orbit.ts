@@ -71,7 +71,7 @@ export function lowestCamera(road: Road, s: number, x: number, z: number): numbe
     if (squared >= nearest) continue;
     nearest = squared;
     const d = (x - point.x) * Math.cos(point.heading) + (z - point.z) * Math.sin(point.heading);
-    height = point.y + Math.max(bankHeight([], along, d), 0);
+    height = point.y + Math.max(bankHeight([], along, d, road.cliffShareAt(along, d)), 0);
   }
   return height + CLEARANCE;
 }

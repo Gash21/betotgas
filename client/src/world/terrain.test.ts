@@ -1,5 +1,39 @@
+import { DoubleSide, Raycaster, Vector3, type MeshLambertMaterial } from "three";
 import { describe, expect, it } from "vitest";
-import { bankHeight } from "./terrain";
+import { ROUTES } from "../content/catalog";
+import { createRoad } from "../sim/road/road";
+import { bankHeight, createTerrain } from "./terrain";
+
+describe("groundAt", () => {
+  const road = createRoad(ROUTES.get(undefined));
+  const terrain = createTerrain(road);
+
+  it("is never below the road or its banks", () => {
+    for (let s = 3; s < road.length - 3; s += 11) {
+      for (const d of [-19, -9, 0, 7, 13, 24]) {
+        const { x, y, z } = road.toWorld(s, d);
+        const drawn = y + (d === 0 ? 0 : bankHeight(road.route.stops, s, d));
+        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(drawn - 0.5);
+      }
+      const { x, y, z } = road.toWorld(s, 0);
+      expect(terrain.groundAt(x, z)).toBeCloseTo(y, 1);
+    }
+  });
+
+  it("follows the drawn hills far from the road", () => {
+    (terrain.mesh.material as MeshLambertMaterial).side = DoubleSide;
+    terrain.mesh.updateMatrixWorld();
+    const ray = new Raycaster();
+    for (let s = 20; s < road.length; s += 130) {
+      for (const d of [-110, -60, 45, 90]) {
+        const { x, z } = road.toWorld(s, d);
+        ray.set(new Vector3(x, 500, z), new Vector3(0, -1, 0));
+        const [hit] = ray.intersectObject(terrain.mesh);
+        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(hit!.point.y - 1);
+      }
+    }
+  });
+});
 
 describe("bankHeight", () => {
   it("leaves the ground at the barrier smooth", () => {
@@ -12,6 +46,11 @@ describe("bankHeight", () => {
   it("makes the cliff uneven along the road", () => {
     const heights = Array.from({ length: 100 }, (_, index) => bankHeight([], index * 5, 12));
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.4);
+  });
+
+  it("can put the cliff on the left and the valley on the right", () => {
+    expect(bankHeight([], 50, -12, 1)).toBeGreaterThan(3);
+    expect(bankHeight([], 50, 12, 0)).toBeCloseTo(-4);
   });
 
   it("keeps the ground flat where a building stands", () => {

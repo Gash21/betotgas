@@ -18,14 +18,40 @@ test("positive d is on the rider's right", () => {
   expect(road.toWorld(0, 2).x).toBeCloseTo(start.x + 2);
 });
 
-test("the road never runs close to an earlier part of itself", () => {
-  for (let s = 0; s < road.length; s += 10) {
-    for (let later = s + 100; later < road.length; later += 10) {
-      const a = road.at(s);
-      const b = road.at(later);
-      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(40);
-    }
+test.each(ROUTES.all)("$id never runs close to an earlier part of itself", (route) => {
+  const { at, length } = createRoad(route);
+  const points = Array.from({ length: Math.ceil(length / 10) }, (_, index) => at(index * 10));
+  let closest = Infinity;
+  points.forEach((a, index) => {
+    for (const b of points.slice(index + 10)) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z));
+  });
+  expect(closest).toBeGreaterThan(40);
+});
+
+test.each(ROUTES.all)("$id can be ridden from start to finish", (route) => {
+  const { at, length } = createRoad(route);
+  for (let s = 0; s <= length; s++) {
+    expect(Math.abs(at(s).grade)).toBeLessThan(0.2);
+    expect(Math.abs(at(s).curvature)).toBeLessThan(1 / 20);
   }
+});
+
+test("measured heights shape the road", () => {
+  const { at } = createRoad({ ...road.route, slope: { spacing: 100, heights: [0, 5, 10, 10, 0] } });
+  expect(at(100).y).toBeCloseTo(road.route.startHeight + 5);
+  expect(at(150).grade).toBeCloseTo(0.05);
+  expect(at(250).grade).toBeCloseTo(0);
+  expect(at(350).grade).toBeCloseTo(-0.1);
+});
+
+test("the cliff and the valley can change sides", () => {
+  expect([road.cliffShareAt(500, -1), road.cliffShareAt(500, 1)]).toEqual([0, 1]);
+  const { cliffShareAt } = createRoad({
+    ...road.route, banks: [{ start: 0, left: "cliff", right: "valley" }, { start: 300, left: "valley", right: "valley" }],
+  });
+  expect([cliffShareAt(100, -1), cliffShareAt(100, 1)]).toEqual([1, 0]);
+  expect(cliffShareAt(300, -1)).toBeCloseTo(0.5);
+  expect([cliffShareAt(400, -1), cliffShareAt(400, 1)]).toEqual([0, 0]);
 });
 
 test("bumps, rain and the verge change the surface", () => {
