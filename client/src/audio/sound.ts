@@ -2,6 +2,7 @@ import type { EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
+import { TyreVoice } from "./tyre-voice";
 
 export interface SoundState {
   telemetry: Telemetry;
@@ -13,7 +14,7 @@ interface Voices {
   context: AudioContext;
   master: GainNode;
   windGain: GainNode;
-  skidGain: GainNode;
+  tyres: TyreVoice;
   hornGain: GainNode;
 }
 
@@ -58,13 +59,13 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { speed, frontSlip, rearSlip } = telemetry;
-    const { context, windGain, skidGain, hornGain } = this.voices;
+    const { speed } = telemetry;
+    const { context, windGain, tyres, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
     this.engine?.update(telemetry, isRiding);
     glide(windGain.gain, isRiding ? Math.min((speed / 30) ** 2, 1) * 0.2 : 0, 0.15);
-    glide(skidGain.gain, isRiding && speed > 2 ? Math.max(frontSlip, rearSlip) * 0.25 : 0, 0.04);
+    tyres.update(telemetry, isRiding);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
@@ -96,8 +97,7 @@ function createVoices(): Voices {
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
   const windGain = silent();
   noise.connect(new BiquadFilterNode(context, { type: "bandpass", frequency: 520, Q: 0.5 })).connect(windGain);
-  const skidGain = silent();
-  noise.connect(new BiquadFilterNode(context, { type: "bandpass", frequency: 1500, Q: 5 })).connect(skidGain);
+  const tyres = new TyreVoice(context, master, noise);
 
   const hornGain = silent();
   const horn = [410, 516].map((frequency) => new OscillatorNode(context, { type: "square", frequency }));
@@ -106,5 +106,5 @@ function createVoices(): Voices {
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
   for (const source of [noise, ...horn]) source.start();
-  return { context, master, windGain, skidGain, hornGain };
+  return { context, master, windGain, tyres, hornGain };
 }
