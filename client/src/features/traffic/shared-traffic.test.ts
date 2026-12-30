@@ -1,0 +1,153 @@
+import { expect, test } from "vitest";
+import { ROUTES } from "../../content/catalog";
+import { createRoad } from "../../sim/road/road";
+import { Traffic, type RoadUser } from "../../sim/traffic/traffic";
+import { SharedTraffic } from "./shared-traffic";
+
+const PUNCAK = createRoad(ROUTES.get("puncak"));
+const FRAME_MS = 50;
+const LARGEST_MESSAGE = 1024;
+
+interface Phone {
+  traffic: Traffic;
+  shared: SharedTraffic;
+  riders: RoadUser[];
+  isAwake: boolean;
+}
+
+/** Phones in one room. Messages arrive 100 ms late, and `loss` of them never do. */
+class TestRoom {
+  now = 0;
+  sent = 0;
+  largest = 0;
+  readonly phones: Phone[] = [];
+  private readonly onTheWay: { at: number; to: Phone; text: string }[] = [];
+  private dice = 1;
+
+  constructor(private readonly loss = 0) {}
+
+  join(token: number, wallClock = this.now, seed = "ABC234"): Phone {
+    const traffic = new Traffic(PUNCAK, seed);
+    const shared = new SharedTraffic(traffic, PUNCAK.route.id, PUNCAK.length, token);
+    shared.restart(this.now, wallClock);
+    const phone = { traffic, shared, riders: [], isAwake: true };
+    this.phones.push(phone);
+    return phone;
+  }
+
+  run(seconds: number): void {
+    for (const end = this.now + seconds * 1000; this.now < end; this.now += FRAME_MS) {
+      for (const phone of this.phones) if (phone.isAwake) this.frame(phone);
+      for (const { to, text } of this.onTheWay.filter(({ at }) => at === this.now)) {
+        if (to.isAwake) to.shared.receive(JSON.parse(text), this.now);
+      }
+    }
+  }
+
+  farthestApart(one: Phone, other: Phone): number {
+    return Math.max(...one.traffic.vehicles.map((vehicle, index) => {
+      const twin = other.traffic.vehicles[index]!;
+      return vehicle.isOnRoad && twin.isOnRoad ? Math.abs(one.traffic.shownAt(vehicle) - other.traffic.shownAt(twin)) : 0;
+    }));
+  }
+
+  private frame(phone: Phone): void {
+    const others = this.phones.filter((other) => other !== phone && other.isAwake);
+    const message = phone.shared.nextMessage(this.now, others.length > 0);
+    if (message) {
+      const text = JSON.stringify(message);
+      this.sent++;
+      this.largest = Math.max(this.largest, new TextEncoder().encode(JSON.stringify({ type: "message", name: "traffic.places", data: message })).length);
+      for (const to of others) if (this.roll() >= this.loss) this.onTheWay.push({ at: this.now + 100, to, text });
+    }
+    phone.traffic.update(FRAME_MS / 1000, phone.riders, !phone.shared.isFollowing(this.now));
+  }
+
+  private roll(): number {
+    this.dice = (this.dice * 16807) % 2147483647;
+    return this.dice / 2147483647;
+  }
+}
+
+const inFrontOf = (phone: Phone): RoadUser => {
+  const vehicle = phone.traffic.vehicles[2]!;
+  return { s: vehicle.place + 25, d: vehicle.d, speed: 0, isDown: false };
+};
+
+test("a phone that joins late sees the traffic that is already there", () => {
+  const room = new TestRoom();
+  const first = room.join(9);
+  first.riders = [inFrontOf(first)];
+  room.run(90);
+  const late = room.join(1);
+  expect(room.farthestApart(first, late)).toBeGreaterThan(50);
+  room.run(4);
+  expect(room.farthestApart(first, late)).toBeLessThan(2);
+  expect(first.shared.isFollowing(room.now)).toBe(false);
+  expect(late.shared.isFollowing(room.now)).toBe(true);
+});
+
+test("a late phone with a clock that runs behind does not replace the traffic", () => {
+  const room = new TestRoom();
+  const first = room.join(9, 1_000_000);
+  room.run(60);
+  const late = room.join(1, 5);
+  room.run(5);
+  expect(first.shared.isFollowing(room.now)).toBe(false);
+  expect(late.shared.isFollowing(room.now)).toBe(true);
+});
+
+test("the room stays equal with a third of the messages lost and riders who see different things", () => {
+  const room = new TestRoom(0.33);
+  const phones = [room.join(3), room.join(1), room.join(2)];
+  phones[1]!.riders = [inFrontOf(phones[1]!)];
+  room.run(120);
+  for (const phone of phones) expect(room.farthestApart(phones[0]!, phone)).toBeLessThan(3);
+  expect(phones.filter(({ shared }) => !shared.isFollowing(room.now))).toHaveLength(1);
+});
+
+test("another phone takes over when the leader falls asleep, and keeps the lead when it wakes up", () => {
+  const room = new TestRoom();
+  const [first, second, third] = [room.join(1), room.join(2), room.join(3)];
+  room.run(20);
+  expect(first.shared.isFollowing(room.now)).toBe(false);
+  first.isAwake = false;
+  room.run(10);
+  expect(second.shared.isFollowing(room.now)).toBe(false);
+  expect(room.farthestApart(second, third)).toBeLessThan(2);
+  first.isAwake = true;
+  first.shared.restart(room.now, room.now);
+  room.run(4);
+  expect(first.shared.isFollowing(room.now)).toBe(true);
+  expect(room.farthestApart(first, second)).toBeLessThan(2);
+});
+
+test("messages fit in what the server relays, and a phone alone sends none", () => {
+  const room = new TestRoom();
+  room.join(2 ** 31 - 1, Date.UTC(2030, 0));
+  room.run(5);
+  expect(room.sent).toBe(0);
+  room.join(2 ** 31 - 2, Date.UTC(2030, 0));
+  room.run(30);
+  expect(room.sent).toBeGreaterThan(50);
+  expect(room.sent).toBeLessThanOrEqual(30 * 5 + 10);
+  expect(room.largest).toBeLessThan(LARGEST_MESSAGE);
+});
+
+test("wrong data from another phone changes nothing", () => {
+  const room = new TestRoom();
+  const phone = room.join(5);
+  const good = { route: "puncak", born: 0, token: 1, first: 0, places: [500], speeds: [800] };
+  const before = JSON.stringify(phone.traffic.vehicles);
+  const wrong = [
+    null, 5, "places", [], {}, { ...good, route: "bukit-kopi" }, { ...good, born: -1 }, { ...good, born: "0" }, { ...good, token: 1.5 },
+    { ...good, first: -1 }, { ...good, first: 9999 }, { ...good, first: phone.traffic.vehicles.length - 1, places: [1, 2], speeds: [1, 2] },
+    { ...good, places: [] }, { ...good, places: [NaN] }, { ...good, places: [null] }, { ...good, places: [1e9] }, { ...good, places: { length: 1 } },
+    { ...good, speeds: [-1] }, { ...good, speeds: [99999] }, { ...good, speeds: [1, 2] },
+    { ...good, places: Array(33).fill(1), speeds: Array(33).fill(1) },
+  ];
+  for (const data of wrong) phone.shared.receive(data, 0);
+  expect(JSON.stringify(phone.traffic.vehicles)).toBe(before);
+  phone.shared.receive(good, 0);
+  expect(phone.traffic.vehicles[0]!.place).toBe(50);
+});

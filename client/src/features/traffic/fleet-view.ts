@@ -1,0 +1,168 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import angkotUrl from "../../content/models/angkot.glb?url";
+import motorbikeUrl from "../../content/models/motor_warga.glb?url";
+import truckUrl from "../../content/models/truk.glb?url";
+import { GRAVITY } from "../../sim/ride/crash";
+import type { Road } from "../../sim/road/road";
+import { KINDS, type Vehicle, type VehicleKind } from "../../sim/traffic/fleet";
+
+const MODEL_URLS: Record<VehicleKind, string> = { angkot: angkotUrl, truck: truckUrl, motorbike: motorbikeUrl };
+const PAINTS: Record<VehicleKind, number[]> = {
+  angkot: [0x2f6f9f, 0x2f7d4f, 0xb5402c, 0xd8a02a],
+  truck: [0xc98b22, 0x3f6f8f, 0x9c3b2c, 0x4c7a4c],
+  motorbike: [0x4f6b46, 0x26282b, 0x2b4f86, 0x8d9196],
+};
+const LIT_BRAKE = 0xff2a18;
+const DRAW_DISTANCE = 215;
+/** The sun's shadow reaches no farther than this from the camera. */
+const SHADOW_DISTANCE = 24;
+const AXLE_SHARE = 0.3;
+
+const SOFT_SHADOW_EDGE = 0.35;
+const SOFT_SHADOW_DARKNESS = 0.5;
+const SOFT_SHADOW_HEIGHT = 0.03;
+
+const FULL_SIZE = new THREE.Vector3(1, 1, 1);
+
+interface Parts {
+  body: THREE.BufferGeometry;
+  paint: THREE.BufferGeometry;
+  brake: THREE.BufferGeometry;
+}
+
+/** One geometry for each part that has its own colour. The rest keeps its colours in the corners. */
+function partsOf(model: THREE.Object3D): Parts {
+  const found: Record<keyof Parts, THREE.BufferGeometry[]> = { body: [], paint: [], brake: [] };
+  model.updateMatrixWorld(true);
+  model.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const { name, color } = node.material as THREE.MeshStandardMaterial;
+    const source: THREE.BufferGeometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry;
+    const part = new THREE.BufferGeometry();
+    part.setAttribute("position", source.getAttribute("position").clone());
+    part.setAttribute("normal", source.getAttribute("normal").clone());
+    part.applyMatrix4(node.matrixWorld);
+    if (name === "paint") {
+      found.paint.push(part);
+      return;
+    }
+    if (name === "brake") found.brake.push(part.clone());
+    const colors = Array.from({ length: part.getAttribute("position").count }, () => [color.r, color.g, color.b]).flat();
+    part.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    found.body.push(part);
+  });
+  return { body: mergeGeometries(found.body), paint: mergeGeometries(found.paint), brake: mergeGeometries(found.brake) };
+}
+
+/** A dark patch of one square metre that fades at its edge. The lowest quality has no other shadow. */
+function softShadow(): THREE.BufferGeometry {
+  const steps = [-0.5 - SOFT_SHADOW_EDGE / 2, -0.5 + SOFT_SHADOW_EDGE / 2, 0.5 - SOFT_SHADOW_EDGE / 2, 0.5 + SOFT_SHADOW_EDGE / 2];
+  const geometry = new THREE.PlaneGeometry(1, 1, 3, 3);
+  const position = geometry.getAttribute("position");
+  const colors: number[] = [];
+  for (let index = 0; index < position.count; index++) {
+    const [column, row] = [index % 4, Math.floor(index / 4)];
+    position.setXY(index, steps[column]!, -steps[row]!);
+    const isInside = column % 3 !== 0 && row % 3 !== 0;
+    colors.push(0, 0, 0, isInside ? SOFT_SHADOW_DARKNESS : 0);
+  }
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  return geometry.rotateX(-Math.PI / 2);
+}
+
+function instances(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
+
+/** Every vehicle on the road, drawn in a few calls for each kind. */
+export class FleetView {
+  readonly root = new THREE.Group();
+  private readonly shadow: THREE.InstancedMesh;
+  private readonly kinds: Record<VehicleKind, Record<keyof Parts, THREE.InstancedMesh>>;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly size = new THREE.Vector3();
+  private readonly position = new THREE.Vector3();
+  private readonly rotation = new THREE.Quaternion();
+  private readonly turn = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly color = new THREE.Color();
+
+  static async load(road: Road, mostVehicles: number): Promise<FleetView> {
+    const loader = new GLTFLoader();
+    const load = async (kind: VehicleKind) => partsOf((await loader.loadAsync(MODEL_URLS[kind])).scene);
+    const [angkot, truck, motorbike] = await Promise.all([load("angkot"), load("truck"), load("motorbike")]);
+    return new FleetView(road, { angkot, truck, motorbike }, mostVehicles);
+  }
+
+  private constructor(private readonly road: Road, parts: Record<VehicleKind, Parts>, mostVehicles: number) {
+    const body = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const paint = new THREE.MeshLambertMaterial();
+    const brake = new THREE.MeshBasicMaterial({ color: LIT_BRAKE, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const meshesOf = (kind: VehicleKind) => ({
+      body: instances(parts[kind].body, body, mostVehicles),
+      paint: instances(parts[kind].paint, paint, mostVehicles),
+      brake: instances(parts[kind].brake, brake, mostVehicles),
+    });
+    this.kinds = { angkot: meshesOf("angkot"), truck: meshesOf("truck"), motorbike: meshesOf("motorbike") };
+    this.shadow = instances(softShadow(), new THREE.MeshBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    }), mostVehicles);
+    this.root.add(this.shadow);
+    for (const meshes of Object.values(this.kinds)) this.root.add(meshes.body, meshes.paint, meshes.brake);
+  }
+
+  /** `places` is where each vehicle is, in metres along the road. */
+  update(vehicles: readonly Vehicle[], places: readonly number[], camera: THREE.Vector3): void {
+    this.shadow.count = 0;
+    for (const meshes of Object.values(this.kinds)) {
+      for (const mesh of Object.values(meshes)) {
+        mesh.count = 0;
+        mesh.castShadow = false;
+      }
+    }
+    vehicles.forEach((vehicle, index) => {
+      if (vehicle.isOnRoad) this.draw(vehicle, places[index]!, camera);
+    });
+    for (const mesh of [this.shadow, ...Object.values(this.kinds).flatMap((meshes) => Object.values(meshes))]) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private draw(vehicle: Vehicle, s: number, camera: THREE.Vector3): void {
+    const { kind, direction, d, speed, look, isBraking } = vehicle;
+    const { length, width } = KINDS[kind];
+    const reach = length * AXLE_SHARE * direction;
+    const front = this.road.toWorld(s + reach, d);
+    const rear = this.road.toWorld(s - reach, d);
+    this.position.set((front.x + rear.x) / 2, (front.y + rear.y) / 2, (front.z + rear.z) / 2);
+    const distance = this.position.distanceTo(camera);
+    if (distance > DRAW_DISTANCE) return;
+
+    front.y += this.road.bumpHeight(s + reach, d);
+    rear.y += this.road.bumpHeight(s - reach, d);
+    this.position.y = (front.y + rear.y) / 2;
+    const along = Math.hypot(front.x - rear.x, front.z - rear.z) || 1;
+    const lean = kind === "motorbike" ? Math.atan((speed * speed * this.road.at(s).curvature * direction) / GRAVITY) : 0;
+    this.turn.set(-Math.atan((front.y - rear.y) / along), Math.atan2(front.x - rear.x, front.z - rear.z), lean);
+    this.matrix.compose(this.position, this.rotation.setFromEuler(this.turn), FULL_SIZE);
+
+    const { body, paint, brake } = this.kinds[kind];
+    const paints = PAINTS[kind];
+    paint.setColorAt(paint.count, this.color.set(paints[Math.floor(look * paints.length)]!));
+    paint.setMatrixAt(paint.count++, this.matrix);
+    body.setMatrixAt(body.count++, this.matrix);
+    if (isBraking) brake.setMatrixAt(brake.count++, this.matrix);
+    if (distance < SHADOW_DISTANCE) body.castShadow = paint.castShadow = true;
+
+    this.turn.z = 0;
+    this.position.y += SOFT_SHADOW_HEIGHT;
+    this.matrix.compose(this.position, this.rotation.setFromEuler(this.turn), this.size.set(width, 1, length));
+    this.shadow.setMatrixAt(this.shadow.count++, this.matrix);
+  }
+}

@@ -1,0 +1,113 @@
+import type { Traffic } from "../../sim/traffic/traffic";
+
+export const PLACES_MESSAGE = "traffic.places";
+
+const VEHICLES_PER_MESSAGE = 32;
+const SEND_INTERVAL_MS = 200;
+/** A phone that sends nothing for this long is asleep or gone. */
+const SILENCE_MS = 1500;
+/** A phone that just joined takes over whatever it hears in this time. */
+const SETTLING_MS = 10_000;
+const FASTEST_VEHICLE = 20;
+const OFF_ROAD = -1;
+
+/** Whose traffic counts. The oldest wins, and the token decides between two of the same age. */
+interface Claim {
+  /** Milliseconds on the wall clock of the phone that started this traffic. */
+  born: number;
+  token: number;
+}
+
+interface PlacesMessage extends Claim {
+  route: string;
+  /** Position in the list of vehicles of the first one in this message. */
+  first: number;
+  /** Decimetres from where each vehicle came in, or -1 off the road. */
+  places: number[];
+  /** Centimetres per second. */
+  speeds: number[];
+}
+
+const isWhole = (value: unknown, low: number, high: number): value is number =>
+  Number.isInteger(value) && (value as number) >= low && (value as number) <= high;
+
+const areWhole = (values: unknown, low: number, high: number): values is number[] =>
+  Array.isArray(values) && values.length > 0 && values.length <= VEHICLES_PER_MESSAGE &&
+  values.every((value) => isWhole(value, low, high));
+
+const isOlder = (one: Claim, other: Claim) =>
+  one.born < other.born || (one.born === other.born && one.token < other.token);
+
+/** Keeps the traffic of one room equal. Every phone drives it, and the phone with the oldest traffic corrects the rest. */
+export class SharedTraffic {
+  private born = 0;
+  private settledAt = 0;
+  private quietUntil: number | null = null;
+  private leader: (Claim & { heardAt: number }) | null = null;
+  private lastSentAt = -Infinity;
+  private nextFirst = 0;
+
+  constructor(
+    private readonly traffic: Traffic, private readonly route: string, private readonly roadLength: number,
+    private readonly token: number,
+  ) {}
+
+  /** Call when this phone's traffic is new or was asleep, so older traffic in the room wins. */
+  restart(now: number, wallClock: number): void {
+    this.born = wallClock;
+    this.settledAt = now + SETTLING_MS;
+    this.quietUntil = null;
+    this.leader = null;
+  }
+
+  isFollowing(now: number): boolean {
+    if (this.leader && now - this.leader.heardAt > SILENCE_MS) this.leader = null;
+    return this.leader !== null;
+  }
+
+  /** What to send now, or null. */
+  nextMessage(now: number, hasFriends: boolean): PlacesMessage | null {
+    if (!hasFriends) {
+      this.quietUntil = null;
+      return null;
+    }
+    this.quietUntil ??= now < this.settledAt ? now + SILENCE_MS : now;
+    if (this.isFollowing(now) || now < this.quietUntil || now - this.lastSentAt < SEND_INTERVAL_MS) return null;
+    this.lastSentAt = now;
+    const first = this.nextFirst;
+    const part = this.traffic.vehicles.slice(first, first + VEHICLES_PER_MESSAGE);
+    this.nextFirst = first + part.length < this.traffic.vehicles.length ? first + part.length : 0;
+    return {
+      route: this.route, born: this.born, token: this.token, first,
+      places: part.map(({ isOnRoad, place }) => (isOnRoad ? Math.round(place * 10) : OFF_ROAD)),
+      speeds: part.map(({ speed }) => Math.round(speed * 100)),
+    };
+  }
+
+  receive(data: unknown, now: number): void {
+    const message = this.checked(data);
+    if (!message || message.token === this.token) return;
+    const isFollowing = this.isFollowing(now);
+    const isFromLeader = isFollowing && message.token === this.leader!.token;
+    const current = isFollowing ? this.leader! : { born: this.born, token: this.token };
+    const takesAny = isFromLeader || (!isFollowing && now < this.settledAt);
+    if (!takesAny && !isOlder(message, current)) return;
+    this.leader = { born: message.born, token: message.token, heardAt: now };
+    this.born = message.born;
+    this.settledAt = now;
+    message.places.forEach((place, index) => {
+      this.traffic.correct(message.first + index, place === OFF_ROAD ? null : place / 10, message.speeds[index]! / 100);
+    });
+  }
+
+  private checked(data: unknown): PlacesMessage | null {
+    if (typeof data !== "object" || data === null) return null;
+    const { route, born, token, first, places, speeds } = data as Record<string, unknown>;
+    const count = this.traffic.vehicles.length;
+    if (route !== this.route || !isWhole(born, 0, Number.MAX_SAFE_INTEGER) || !isWhole(token, 0, Number.MAX_SAFE_INTEGER)) return null;
+    if (!isWhole(first, 0, count - 1)) return null;
+    if (!areWhole(places, OFF_ROAD, Math.ceil(this.roadLength * 10)) || !areWhole(speeds, 0, FASTEST_VEHICLE * 100)) return null;
+    if (places.length !== speeds.length || first + places.length > count) return null;
+    return { route, born, token, first, places, speeds };
+  }
+}
