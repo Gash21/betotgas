@@ -27,9 +27,12 @@ export class Sound {
 
   /** Browsers only allow audio after a tap. */
   start(): void {
-    if (this.voices) void this.voices.context.resume();
-    else this.voices = createVoices();
-    this.setMuted(this.isMuted);
+    if (!this.voices) {
+      ignoreSilentSwitch();
+      this.voices = createVoices();
+      this.setMuted(this.isMuted);
+    }
+    this.resume();
   }
 
   toggleMuted(): boolean {
@@ -42,7 +45,7 @@ export class Sound {
   }
 
   resume(): void {
-    void this.voices?.context.resume();
+    if (this.voices?.context.state !== "running") this.voices?.context.resume().catch(() => {});
   }
 
   update({ speed, throttle, slide, isHonking, isRiding }: SoundState): void {
@@ -63,6 +66,12 @@ export class Sound {
     this.isMuted = isMuted;
     if (this.voices) this.voices.master.gain.value = isMuted ? 0 : 0.8;
   }
+}
+
+/** An iPhone on silent mutes web audio unless the page says it plays media. */
+function ignoreSilentSwitch(): void {
+  const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
+  if (audioSession) audioSession.type = "playback";
 }
 
 function createVoices(): Voices {

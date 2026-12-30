@@ -329,6 +329,9 @@ async function start(): Promise<void> {
     room.send({ flags, s, d, heading, lean, speed: isPaused ? 0 : ride.speed });
   }, SEND_INTERVAL_MS);
 
+  // iOS stops audio after a call or a lock, and only a finished tap may start it again.
+  for (const tap of ["pointerup", "touchend", "click"]) document.addEventListener(tap, () => sound.resume());
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) return sound.resume();
     sound.suspend();
