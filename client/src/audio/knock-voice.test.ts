@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Telemetry } from "../sim/ride/telemetry";
 import { brakeRub, knockSamples } from "./knock-voice";
+import { slideLevel, slideSamples } from "./slide-voice";
 import { tyreLevels } from "./tyre-voice";
 
 const riding: Telemetry = {
@@ -26,11 +27,29 @@ test("the pads rub while the bike brakes, and not at a standstill or on the grou
   expect(brakeRub({ ...riding, frontBrake: 1, isDown: true })).toBe(0);
 });
 
-test("metal scrapes along the barrier and under a bike on its side", () => {
-  expect(tyreLevels(riding).scrape).toBe(0);
-  expect(tyreLevels({ ...riding, barrierScrape: 0.8 }).scrape).toBeCloseTo(0.8);
-  const sliding = tyreLevels({ ...riding, isDown: true }).scrape;
+test("a bike clatters along the barrier and on its side", () => {
+  expect(slideLevel(riding)).toBe(0);
+  expect(slideLevel({ ...riding, barrierScrape: 0.8 })).toBeGreaterThan(0.5);
+  const sliding = slideLevel({ ...riding, isDown: true });
   expect(sliding).toBeGreaterThan(0.5);
-  expect(tyreLevels({ ...riding, isDown: true, surface: "verge" }).scrape).toBeLessThan(sliding);
-  expect(tyreLevels({ ...riding, isDown: true, speed: 0 }).scrape).toBe(0);
+  expect(slideLevel({ ...riding, isDown: true, surface: "verge" })).toBeLessThan(sliding);
+  expect(slideLevel({ ...riding, isDown: true, speed: 0 })).toBe(0);
+});
+
+test("tyres are silent once the bike is on its side", () => {
+  const down = { ...riding, isDown: true, frontSlip: 1, gripUse: 1 };
+  expect(tyreLevels(down)).toMatchObject({ squeal: 0, hiss: 0, scrape: 0 });
+});
+
+test("a sliding bike rattles in separate hits, unlike the even hiss of wind", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  /** Loud moments compared with quiet ones, in steps of 10 ms. */
+  const unevenness = (samples: Float32Array) => {
+    const levels = Array.from({ length: Math.floor(samples.length / 240) }, (_, step) =>
+      Math.hypot(...samples.subarray(step * 240, (step + 1) * 240))).sort((a, b) => a - b);
+    return levels[Math.floor(levels.length * 0.95)]! / levels[Math.floor(levels.length * 0.25)]!;
+  };
+  expect(unevenness(Float32Array.from({ length: 72_000 }, () => random() * 2 - 1))).toBeLessThan(1.5);
+  expect(unevenness(slideSamples(24_000, random))).toBeGreaterThan(6);
 });

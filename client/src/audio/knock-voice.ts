@@ -10,8 +10,18 @@ interface Ring {
   gain: number;
 }
 
+interface Shape {
+  seconds: number;
+  noise: number;
+  noiseDecay: number;
+  rings: readonly Ring[];
+  volume: number;
+  /** When it hits again, and how hard. */
+  bounces?: readonly { after: number; strength: number }[];
+}
+
 /** What each knock is made of: a burst of noise and the parts that ring after it. */
-const SHAPES: Record<KnockKind, { seconds: number; noise: number; noiseDecay: number; rings: readonly Ring[]; volume: number }> = {
+const SHAPES: Record<KnockKind, Shape> = {
   gear: {
     seconds: 0.14, noise: 0.5, noiseDecay: 0.006, volume: 0.3,
     rings: [{ hertz: 190, decaySeconds: 0.03, gain: 1 }, { hertz: 730, decaySeconds: 0.014, gain: 0.6 }, { hertz: 1850, decaySeconds: 0.007, gain: 0.35 }],
@@ -25,20 +35,29 @@ const SHAPES: Record<KnockKind, { seconds: number; noise: number; noiseDecay: nu
     rings: [{ hertz: 62, decaySeconds: 0.07, gain: 1 }, { hertz: 118, decaySeconds: 0.045, gain: 0.7 }, { hertz: 410, decaySeconds: 0.016, gain: 0.25 }],
   },
   crash: {
-    seconds: 0.6, noise: 1, noiseDecay: 0.09, volume: 0.6,
-    rings: [{ hertz: 84, decaySeconds: 0.1, gain: 1 }, { hertz: 350, decaySeconds: 0.07, gain: 0.5 }, { hertz: 960, decaySeconds: 0.12, gain: 0.25 }],
+    seconds: 0.7, noise: 0.9, noiseDecay: 0.008, volume: 0.8,
+    rings: [
+      { hertz: 78, decaySeconds: 0.06, gain: 1 }, { hertz: 215, decaySeconds: 0.035, gain: 0.8 }, { hertz: 540, decaySeconds: 0.025, gain: 0.5 },
+      { hertz: 1270, decaySeconds: 0.045, gain: 0.25 }, { hertz: 2890, decaySeconds: 0.03, gain: 0.15 },
+    ],
+    bounces: [{ after: 0.11, strength: 0.55 }, { after: 0.19, strength: 0.3 }, { after: 0.34, strength: 0.4 }, { after: 0.47, strength: 0.15 }],
   },
 };
 
 /** One knock, as loud as it gets at 1. */
 export function knockSamples(kind: KnockKind, sampleRate: number, random: () => number = Math.random): Float32Array<ArrayBuffer> {
-  const { seconds, noise, noiseDecay, rings } = SHAPES[kind];
+  const { seconds, noise, noiseDecay, rings, bounces = [] } = SHAPES[kind];
+  const hits = [{ after: 0, strength: 1 }, ...bounces];
   const samples = new Float32Array(Math.round(sampleRate * seconds));
   let peak = 0;
   for (let index = 0; index < samples.length; index++) {
-    const time = index / sampleRate;
-    let sample = (random() * 2 - 1) * noise * Math.exp(-time / noiseDecay);
-    for (const { hertz, decaySeconds, gain } of rings) sample += Math.sin(2 * Math.PI * hertz * time) * Math.exp(-time / decaySeconds) * gain;
+    let sample = 0;
+    for (const { after, strength } of hits) {
+      const time = index / sampleRate - after;
+      if (time < 0) continue;
+      sample += (random() * 2 - 1) * noise * Math.exp(-time / noiseDecay) * strength;
+      for (const { hertz, decaySeconds, gain } of rings) sample += Math.sin(2 * Math.PI * hertz * time) * Math.exp(-time / decaySeconds) * gain * strength;
+    }
     samples[index] = sample * Math.min((samples.length - index) / (sampleRate * 0.01), 1);
     peak = Math.max(peak, Math.abs(samples[index]!));
   }

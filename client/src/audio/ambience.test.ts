@@ -65,7 +65,7 @@ class FakeContext {
 afterEach(() => vi.unstubAllGlobals());
 
 const road = createRoad(ROUTES.get(undefined));
-const straight = { s: 30, d: -1.6, heading: 0, speed: 10 };
+const straight = { s: 30, d: -1.6, heading: 0, speed: 10, crashSecondsLeft: 0 };
 const friendAt = (s: number, d: number, speed = 12): FriendBike => ({ s, d, speed, engine: 0.5 });
 
 function startAmbience() {
