@@ -33,6 +33,14 @@ A contract change goes in its own pull request, with both sides updated.
 - Conventional Commits: `type(scope): subject`, with the area as the scope.
 - No AI attribution in commits, pull requests or files.
 
+## Merging and deploying
+
+- Every change reaches `main` through a pull request with green checks. Direct pushes are blocked.
+- Only the owner merges. An agent opens the pull request, reports it and stops there, even if it has the rights to merge.
+- Merging is the approval to deploy: the image built from `main` goes live by itself. Never deploy another branch or a local build.
+- Merge commits only, so branches stacked on each other stay valid. Update a branch by merging `main` into it, never by force pushing.
+- Unfinished work may land on `main` if it is off by default.
+
 ## Run it
 
 Build the client, then start the server and open <http://127.0.0.1:8080>:

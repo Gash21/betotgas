@@ -1,0 +1,28 @@
+name: Ticket
+description: One piece of work for one person or agent
+body:
+  - type: textarea
+    id: result
+    attributes:
+      label: Result
+      description: What a rider sees, hears or can do when this is done.
+    validations: { required: true }
+  - type: textarea
+    id: folders
+    attributes:
+      label: Folders this ticket may change
+    validations: { required: true }
+  - type: textarea
+    id: contracts
+    attributes:
+      label: Contracts it reads
+  - type: textarea
+    id: needs
+    attributes:
+      label: Needs first
+      description: Ticket numbers that must be merged before this starts.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations: { required: true }
