@@ -56,6 +56,15 @@ test("progress grows to all of it, and the detailed bike is most of it", async (
   expect(looks.shareOf([look("adventure"), look("matic")])).toBeLessThan(0.7);
 });
 
+test("the parked bikes are of every kind, without the detailed models", async () => {
+  const { looks, load, arriveAll } = startLooks();
+  const parked = looks.loadParkedBikes();
+  arriveAll();
+  expect(await parked).toHaveLength(BIKES.all.length);
+  expect(load.mock.calls.map(([url]) => url)).toEqual(BIKES.all.map(({ far }) => far));
+  expect(looks.has(look("matic"))).toBe(false);
+});
+
 test("a file that did not arrive is tried again", async () => {
   const { looks, files, arriveAll } = startLooks();
   const first = looks.add(look("matic"));

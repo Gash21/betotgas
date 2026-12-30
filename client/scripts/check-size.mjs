@@ -12,9 +12,9 @@ const files = readdirSync(dist, { recursive: true })
   .sort((a, b) => b.kilobytes - a.kilobytes);
 const sizeOf = (some) => some.reduce((sum, { kilobytes }) => sum + kilobytes, 0);
 
-// A phone starts with one bike and downloads the others when somebody rides them, so only the heaviest counts.
+// A phone starts with one detailed bike and downloads the others when somebody rides them, so only the heaviest counts.
 const filesOfBikes = readdirSync(bikes).map((file) => {
-  const models = [...readFileSync(join(bikes, file), "utf8").matchAll(/models\/(\w+)\.glb/g)].map(([, model]) => model);
+  const models = [...readFileSync(join(bikes, file), "utf8").matchAll(/models\/(\w+)\.glb/g)].map(([, model]) => model).filter((model) => !model.endsWith("_far"));
   return files.filter(({ name }) => models.some((model) => basename(name).startsWith(`${model}-`)));
 }).sort((a, b) => sizeOf(b) - sizeOf(a));
 const later = new Set(filesOfBikes.slice(1).flat());

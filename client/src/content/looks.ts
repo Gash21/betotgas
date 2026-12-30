@@ -80,6 +80,11 @@ export class Looks {
     this.bikes.set(id, { near: nearModel, far: farModel });
   }
 
+  /** The simple model of every bike, for the ones that stand parked along the road. */
+  loadParkedBikes(): Promise<Object3D[]> {
+    return Promise.all(BIKES.all.map(({ far }) => this.download(far)));
+  }
+
   async addClothes(clothes: Clothes): Promise<void> {
     await Promise.all(SLOTS.map((slot) => clothes[slot] && this.addPiece(slot, clothes[slot])));
   }
