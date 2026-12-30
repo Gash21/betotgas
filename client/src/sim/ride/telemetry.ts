@@ -1,5 +1,5 @@
 import type { Road, Surface } from "../road/road";
-import type { RideInput, RideState } from "./bike";
+import { pegScrape, type RideInput, type RideState } from "./bike";
 import { engineBrakingShare, isShiftingUp } from "./engine";
 import type { BikeTuning } from "./tuning";
 
@@ -18,6 +18,10 @@ export interface Telemetry {
   /** 0 is full grip and 1 is a lost tyre. */
   frontSlip: number;
   rearSlip: number;
+  /** How much of its grip the harder working tyre uses, which warns before it slides. */
+  gripUse: number;
+  /** How hard the footrest is dragged over the road. */
+  pegScrape: number;
   surface: Surface;
 }
 
@@ -37,6 +41,8 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
     rearBrake: share(input.rearBrake),
     frontSlip: state.frontSlide,
     rearSlip: state.rearSlide,
+    gripUse: share(Math.max(state.frontGripUse, state.rearGripUse)),
+    pegScrape: isRiding ? pegScrape(state.lean, tuning) : 0,
     surface: road.surfaceAt(state.s, state.d),
   };
 }

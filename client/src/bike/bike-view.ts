@@ -4,13 +4,15 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
-import { forkAngle, holdGrips, placeDashboard, restingRider } from "./contacts";
+import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { createMirrorGlass } from "./mirror-glass";
 import { TextPanel } from "./text-panel";
 
 const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
+/** From the middle of the boot to the tip of the footrest. */
+const FOOTREST_REACH = 0.06;
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
 export const NAME_LAYER = 1;
 
@@ -190,6 +192,8 @@ export class BikeView {
     placeDashboard(this.dashboard.mesh, this.fit, this.fork.rotation.y);
     holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
     this.riderPose.standing = pose.standing;
+    this.riderPose.lean = pose.lean * (1 - this.fallenShare);
+    this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed) * (1 - this.fallenShare);
     this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
 
@@ -230,6 +234,15 @@ export class BikeView {
 
   rearWheelPosition(target: THREE.Vector3): THREE.Vector3 {
     return target.set(0, 0, WHEELBASE / 2).applyMatrix4(this.root.matrixWorld);
+  }
+
+  /** Where the footrest on the inside of the bend touches the road. */
+  lowFootrestPosition(target: THREE.Vector3): THREE.Vector3 {
+    const [x, y, z] = this.fit.rightFootrest;
+    const side = this.leaning.rotation.z > 0 ? -1 : 1;
+    target.set(side * (x + FOOTREST_REACH), y, z).applyMatrix4(this.leaning.matrixWorld);
+    target.y = this.root.position.y + 0.03;
+    return target;
   }
 
   dispose(): void {

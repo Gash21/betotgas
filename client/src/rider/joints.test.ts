@@ -16,20 +16,21 @@ const REST: RestJoints = {
   foot_left: at(-0.165, 0.5, -0.09), foot_right: at(0.165, 0.5, -0.09),
 };
 
-function poseAt(standing: number, barAngle = 0): RiderPose {
+function poseAt(standing: number, barAngle = 0, lean = 0, look = 0): RiderPose {
   const pivot = at(0, 0.95, -0.4);
   const grip = (x: number) => at(x, 1.047, -0.21).sub(pivot).applyAxisAngle(at(0, 1, 0), barAngle).add(pivot);
-  return { leftHand: grip(-0.32), rightHand: grip(0.32), leftFoot: at(-0.19, 0.385, -0.05), rightFoot: at(0.19, 0.385, -0.05), standing };
+  const [leftFoot, rightFoot] = [at(-0.19, 0.385, -0.05), at(0.19, 0.385, -0.05)];
+  return { leftHand: grip(-0.32), rightHand: grip(0.32), leftFoot, rightFoot, standing, lean, look };
 }
 
 const everyPose = [0, 0.25, 0.5, 0.75, 1].flatMap((standing) =>
-  [-0.35, -0.2, 0, 0.2, 0.35].map((barAngle) => ({ standing, barAngle })),
+  [-0.35, -0.2, 0, 0.2, 0.35].flatMap((barAngle) => [-0.8, -0.4, 0, 0.4, 0.8].map((lean) => ({ standing, barAngle, lean }))),
 );
 
 test("limbs keep their length, so no joint opens up", () => {
   const joints = new Joints(REST);
-  for (const { standing, barAngle } of everyPose) {
-    joints.solve(poseAt(standing, barAngle));
+  for (const { standing, barAngle, lean } of everyPose) {
+    joints.solve(poseAt(standing, barAngle, lean));
     for (const side of SIDES) {
       for (const [from, to] of [["upper_arm", "lower_arm"], ["lower_arm", "hand"], ["thigh", "shin"], ["shin", "foot"]] as const) {
         const [a, b] = [`${from}_${side}`, `${to}_${side}`] as const;
@@ -52,8 +53,8 @@ test("elbows and knees always keep a bend", () => {
   const joints = new Joints(REST);
   const arm = REST.upper_arm_left.distanceTo(REST.lower_arm_left) + REST.lower_arm_left.distanceTo(REST.hand_left);
   const leg = REST.thigh_left.distanceTo(REST.shin_left) + REST.shin_left.distanceTo(REST.foot_left);
-  for (const { standing, barAngle } of everyPose) {
-    joints.solve(poseAt(standing, barAngle));
+  for (const { standing, barAngle, lean } of everyPose) {
+    joints.solve(poseAt(standing, barAngle, lean));
     for (const side of SIDES) {
       const { position } = joints;
       expect(position[`upper_arm_${side}`].distanceTo(position[`hand_${side}`])).toBeLessThan(arm * 0.985);
@@ -73,6 +74,37 @@ test("standing up and steering move every joint in small steps", () => {
       expect(joints.position[name].distanceTo(before), `${name} step ${step}`).toBeLessThan(0.02);
     }
   }
+});
+
+const forward = (turn: THREE.Quaternion) => at(0, 0, -1).applyQuaternion(turn);
+const upward = (turn: THREE.Quaternion) => at(0, 1, 0).applyQuaternion(turn);
+
+test("a seated rider hangs into the bend and opens the inner knee", () => {
+  const joints = new Joints(REST);
+  for (const [lean, inner, outer] of [[0.7, "right", "left"], [-0.7, "left", "right"]] as const) {
+    const inside = Math.sign(lean);
+    joints.solve(poseAt(0, 0, lean));
+    const { position } = joints;
+    expect(position.torso.x * inside).toBeGreaterThan(0.03);
+    expect(position.head.x * inside).toBeGreaterThan(position.torso.x * inside + 0.08);
+    expect(Math.abs(position[`shin_${inner}`].x)).toBeGreaterThan(Math.abs(position[`shin_${outer}`].x) + 0.05);
+  }
+});
+
+test("a standing rider stays upright while the bike leans under them", () => {
+  const joints = new Joints(REST);
+  joints.solve(poseAt(1, 0, 0.7));
+  expect(joints.position.head.x).toBeLessThan(-0.08);
+});
+
+test("the head turns towards the bend and stays closer to level than the bike", () => {
+  const joints = new Joints(REST);
+  joints.solve(poseAt(0, 0, 0.7, 0.5));
+  expect(forward(joints.turn.head).x).toBeGreaterThan(0.4);
+  const bikeRoll = new THREE.Quaternion().setFromAxisAngle(at(0, 0, 1), -0.7);
+  joints.solve(poseAt(0, 0, 0.7));
+  const headInWorld = upward(bikeRoll.clone().multiply(joints.turn.head));
+  expect(headInWorld.x).toBeLessThan(upward(bikeRoll).x * 0.6);
 });
 
 test("both sides mirror each other when riding straight", () => {
