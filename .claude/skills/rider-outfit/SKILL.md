@@ -27,12 +27,12 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | Slot | File | Groups it must have | Most triangles |
 |---|---|---|---|
 | Jacket | `jaket_<id>` | `torso`, `upper_arm_*`, `lower_arm_*` | 2,850 |
-| Helmet | `helm_<id>` | `head`, with its own neck | 4,800 |
+| Helmet | `helm_<id>` | `head`, with its own neck | 5,800 |
 | Gloves | `sarung_<id>` | `hand_*` | 2,600 |
 | Hair | `rambut_<id>` | `head` | 250 |
 | Legs and boots | `pengendara` | `thigh_*`, `shin_*`, `foot_*` | 1,400 |
 
-`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 11,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
+`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 12,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
@@ -92,10 +92,15 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 
 ## A smooth helmet
 
-Start from `helm_racing`, or `helm_classic` for an open face. `SIDE` and `BACK` are the two outlines of the shell. Everything else is placed on it by `on_shell`, as a turn from the front, a percentage of the way to the crown and a height above the shell.
+Look at helmets that people wear in Indonesia: a full face, a half face with a clear shield and a dark sun visor inside, a retro one with a short bent visor, and an adventure one with a peak. Shops that show a helmet from all sides give the best photos.
+
+Measure the outline from the side and rear photos instead of guessing. A real full face is about 35 cm long and 26 cm wide. Its forehead already sits 6 cm behind the chin, its highest point is near the middle, and the back narrows towards the neck. Straight sides and a flat top look like a bucket.
+
+Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are the two outlines of the shell. Everything else is placed on it by `on_shell`, as a turn from the front, a percentage of the way to the crown and a height above the shell.
 
 - Lay visors, seals, stripes and vents on the shell with `patch` and `stripe`. Cutting the shell with a polygon gives sharp corners, and a box for a vent looks glued on.
-- Give a visor long, round ends that taper towards the temple, and a thin dark seal around it.
+- End a full-face visor at the temple, not halfway along the head, with a thin dark seal and a cover in the shell's colour behind it.
+- Make a peak one wide shell from pivot to pivot, not a board with arms.
 - Let vents and spoilers grow out of the shell with a low `soft`, and put a slim dark slot in them.
 - Make the nape wide enough to cover the jacket's collar, on the scooter and on the adventure bike.
 - Look from the front. Two dark vents over a curved chin slot read as a smiling face, and one round vent reads as a nose.
