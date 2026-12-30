@@ -9,6 +9,7 @@
   { "name": "matic-sport-cockpit", "s": 82, "speed": 12, "bike": "matic-sport", "keys": ["KeyC"] },
   { "name": "footrest-sparks", "s": 205, "speed": 15, "thumbSteer": -200, "frames": 10 },
   { "name": "bend-cockpit", "s": 205, "speed": 14, "thumbSteer": -200, "keys": ["KeyC"] },
+  { "name": "photographer", "s": 198, "speed": 13, "frames": 8 },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
