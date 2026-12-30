@@ -4,7 +4,7 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
-import { forkAngle, holdGrips, placeDashboard, restingRider } from "./contacts";
+import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { createMirrorGlass } from "./mirror-glass";
 import { TextPanel } from "./text-panel";
 
@@ -192,6 +192,8 @@ export class BikeView {
     placeDashboard(this.dashboard.mesh, this.fit, this.fork.rotation.y);
     holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
     this.riderPose.standing = pose.standing;
+    this.riderPose.lean = pose.lean * (1 - this.fallenShare);
+    this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed) * (1 - this.fallenShare);
     this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
 
