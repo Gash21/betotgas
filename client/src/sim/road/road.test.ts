@@ -54,6 +54,14 @@ test("the cliff and the valley can change sides", () => {
   expect([cliffShareAt(400, -1), cliffShareAt(400, 1)]).toEqual([0, 0]);
 });
 
+test("tea and mist grow from the ends of their stretch", () => {
+  expect([road.teaShareAt(500), road.mistAt(500)]).toEqual([0, 0]);
+  const { teaShareAt, mistAt } = createRoad({ ...road.route, tea: [{ start: 100, end: 400 }], mist: [{ start: 100, end: 900 }] });
+  expect([teaShareAt(99), teaShareAt(250), teaShareAt(401)]).toEqual([0, 1, 0]);
+  expect([mistAt(99), mistAt(500), mistAt(901)]).toEqual([0, 1, 0]);
+  expect(mistAt(250)).toBeCloseTo(0.5);
+});
+
 test("bumps, rain and the verge change the surface", () => {
   expect(road.bumpHeight(road.route.speedBumps[0]!)).toBeCloseTo(0.06);
   expect(road.bumpHeight(100)).toBe(0);
