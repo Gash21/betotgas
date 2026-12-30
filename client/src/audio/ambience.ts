@@ -9,12 +9,12 @@ import { output } from "./sound";
 const SAMPLE_RATE = 24_000;
 const NOISE_SECONDS = 4;
 
-const WIND_LEVEL = 0.25;
-const HISS_LEVEL = 0.12;
-const DROPS_LEVEL = 0.21;
+const WIND_LEVEL = 0.175;
+const HISS_LEVEL = 0.085;
+const DROPS_LEVEL = 0.15;
 const INSECTS_LEVEL = 0.09;
 const BIRDS_LEVEL = 0.2;
-const FRIEND_LEVEL = 0.4;
+const FRIEND_LEVEL = 0.28;
 
 /** The same as the rain on screen. */
 const RAIN_FADE_LENGTH = 40;
