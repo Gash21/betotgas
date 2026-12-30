@@ -14,6 +14,7 @@ const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 /** Measured from the neck of the seated body, so shorter riders see the road from lower down. */
 const SEATED_EYE = new THREE.Vector3(0, -0.015, 0.075);
 const STANDING_EYE = new THREE.Vector3(0, 0.205, -0.155);
+const PRINT_PLACE = new THREE.Vector3(0, 0.385, 0.093);
 /** Less than the whole way, so the dashboard stays in view in a bend. */
 const EYE_FOLLOWS_HEAD = 0.5;
 
