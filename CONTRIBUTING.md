@@ -1,10 +1,10 @@
 # Contributing
 
 1. Pick an issue labelled `ready` and comment on it, so two people do not do the same work. Take one area at a time: if someone is already working in that area, pick another.
-2. Fork the repository, then branch from `main` as `area/short-name`, for example `ride/rear-brake`.
+2. Fork the repository, unless you are a maintainer, then branch from `main` as `area/short-name`, for example `ride/rear-brake`.
 3. Keep the pull request to one area from the table in `CLAUDE.md`.
 4. Run that area's checks, then open the pull request with the problem first and the solution second.
-5. The owner reviews and merges. A merge goes live within minutes, so say in the pull request if something needs a closer look.
+5. A maintainer reviews and merges. A merge goes live within minutes, so say in the pull request if something needs a closer look.
 
 If you use a coding agent, it should read `CLAUDE.md` first. The skills in `.claude/skills` cover models, ride feel and multiplayer.
 
