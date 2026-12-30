@@ -5,6 +5,7 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { Controls } from "../input/controls";
 import type { FriendPose } from "../net/friend-motion";
+import { Progress } from "../net/progress";
 import { Atmosphere } from "../render/atmosphere";
 import { CameraRig } from "../render/camera-rig";
 import { Stage } from "../render/stage";
@@ -40,6 +41,8 @@ export class Game {
   readonly controls = new Controls();
   readonly events = new Events<GameEvents>();
   readonly roomMessages = new RoomMessages();
+  /** What the rider keeps between rides. Each feature has its own part, under its own name. */
+  readonly progress = new Progress();
   readonly rig: CameraRig;
   /** The first view that claims a frame wins. The chase camera is the fallback. */
   readonly cameraViews: CameraView[] = [];
@@ -126,6 +129,7 @@ export class Game {
   run(): void {
     this.rig.snapTo(poseOf(this.ride, this.input));
     this.show("menu");
+    this.progress.start();
     this.stage.renderer.setAnimationLoop(() => this.frame());
   }
 
