@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/road/road";
+import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankHeight, type Terrain } from "./terrain";
 
@@ -22,18 +23,23 @@ interface PlantingRule {
   nearest: number;
   farthest: number;
   size: readonly [number, number];
+  /** Grows everywhere without it. */
+  climate?: RouteSpec["climate"];
+  /** The part that is left between rows of tea. */
+  amongTea: number;
 }
 
 const PLANTING: readonly PlantingRule[] = [
-  { kind: "grass", cliff: 190, valley: 170, nearest: 5.1, farthest: 10, size: [0.7, 1.4] },
-  { kind: "fern", cliff: 65, valley: 53, nearest: 5.6, farthest: 13, size: [0.7, 1.5] },
-  { kind: "taro", cliff: 15, valley: 20, nearest: 5.7, farthest: 11, size: [0.8, 1.5] },
-  { kind: "bush", cliff: 95, valley: 55, nearest: 6.4, farthest: 24, size: [0.8, 2.1] },
-  { kind: "tree", cliff: 13, valley: 9, nearest: 9.5, farthest: 60, size: [0.8, 1.5] },
-  { kind: "treeFern", cliff: 7, valley: 5, nearest: 6.8, farthest: 20, size: [0.8, 1.4] },
-  { kind: "banana", cliff: 11, valley: 13, nearest: 6.6, farthest: 18, size: [0.8, 1.4] },
-  { kind: "palm", cliff: 3, valley: 5, nearest: 7, farthest: 30, size: [0.9, 1.3] },
-  { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3] },
+  { kind: "grass", cliff: 190, valley: 170, nearest: 5.1, farthest: 10, size: [0.7, 1.4], amongTea: 0.35 },
+  { kind: "fern", cliff: 65, valley: 53, nearest: 5.6, farthest: 13, size: [0.7, 1.5], amongTea: 0.1 },
+  { kind: "taro", cliff: 15, valley: 20, nearest: 5.7, farthest: 11, size: [0.8, 1.5], amongTea: 0 },
+  { kind: "bush", cliff: 95, valley: 55, nearest: 6.4, farthest: 24, size: [0.8, 2.1], amongTea: 0 },
+  { kind: "tree", cliff: 13, valley: 9, nearest: 9.5, farthest: 60, size: [0.8, 1.5], amongTea: 0.15 },
+  { kind: "treeFern", cliff: 7, valley: 5, nearest: 6.8, farthest: 20, size: [0.8, 1.4], amongTea: 0.1 },
+  { kind: "banana", cliff: 11, valley: 13, nearest: 6.6, farthest: 18, size: [0.8, 1.4], climate: "lowland", amongTea: 0 },
+  { kind: "palm", cliff: 3, valley: 5, nearest: 7, farthest: 30, size: [0.9, 1.3], climate: "lowland", amongTea: 0 },
+  { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3], amongTea: 0 },
+  { kind: "pine", cliff: 16, valley: 14, nearest: 9, farthest: 55, size: [0.75, 1.35], climate: "highland", amongTea: 0.06 },
 ];
 
 function seededRandom(seed: number): () => number {
@@ -93,13 +99,15 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const random = seededRandom(7);
   const placement = new THREE.Object3D();
   const middle = new THREE.Vector3();
-  const rules = PLANTING.map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
+  const { climate = "lowland" } = road.route;
+  const growing = PLANTING.filter((rule) => !rule.climate || rule.climate === climate);
+  const rules = growing.map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
   for (let start = 0; start < road.length; start += CHUNK_LENGTH) {
     const length = Math.min(CHUNK_LENGTH, road.length - start);
     const isCliff = (side: number) => road.cliffShareAt(start + length / 2, side) > 0.5;
     const { x, y, z } = road.at(start + length / 2);
     middle.set(x, y, z);
-    for (const { plant, height, radius, cliff, valley, nearest, farthest, size } of rules) {
+    for (const { plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of rules) {
       const countOn = (side: number) => Math.round(((isCliff(side) ? cliff : valley) * length) / CHUNK_LENGTH);
       const onRight = countOn(1);
       const count = onRight + countOn(-1);
@@ -118,6 +126,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         const isOnPad = road.route.stops.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
+        const tea = road.teaShareAt(s);
+        if (tea > 0 && random() > 1 - tea * (1 - amongTea)) continue;
         if (!isLow && distance - leafReach < sightLine(road, s, side)) continue;
         const { x, y, z } = road.toWorld(s, side * distance);
         if (distance > 16 && terrain.distanceToRoad(x, z) < nearest) continue;

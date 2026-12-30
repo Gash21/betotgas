@@ -88,3 +88,22 @@ test("the ends of the route are not crowded", () => {
     plants.filter(({ matrix }) => -matrix.elements[14]! > from && -matrix.elements[14]! <= to).length;
   expect(between(140, 151)).toBeLessThan(between(120, 130) * 1.5);
 });
+
+test("rows of tea leave little room for other plants", () => {
+  const amongTea = createRoad({ ...straight.route, tea: [{ start: 0, end: 200 }] });
+  expect(plantsOn(amongTea).length).toBeLessThan(plantsOn(straight).length * 0.35);
+});
+
+test("pines grow only in the highland, and bananas and palms only in the lowland", () => {
+  const heights = (climate: RouteSpec["climate"]) => {
+    const road = createRoad({ ...straight.route, climate });
+    return new Set(plantsOn(road).map(({ geometry }) => geometry.boundingBox!.max.y));
+  };
+  const { pine, banana, palm } = createPlants();
+  const [pineHeight, ...lowland] = [pine, banana, palm].map(({ geometry }) => {
+    geometry.computeBoundingBox();
+    return geometry.boundingBox!.max.y;
+  });
+  expect([heights("lowland").has(pineHeight!), heights("highland").has(pineHeight!)]).toEqual([false, true]);
+  for (const height of lowland) expect([heights("lowland").has(height), heights("highland").has(height)]).toEqual([true, false]);
+});

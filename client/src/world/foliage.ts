@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export type PlantKind = "grass" | "fern" | "taro" | "bush" | "tree" | "treeFern" | "banana" | "palm" | "bamboo";
+export type PlantKind = "grass" | "fern" | "taro" | "bush" | "tree" | "treeFern" | "banana" | "palm" | "bamboo" | "pine";
 
 export interface Plant {
   geometry: THREE.BufferGeometry;
@@ -139,6 +139,29 @@ const drawPalmFrond: Draw = (context, size) => {
   }
   context.fillStyle = green(62, 38);
   context.fillRect(middle - 3, 0, 6, size);
+};
+
+/** Tufts of long needles along drooping twigs. */
+const drawNeedles: Draw = (context, size) => {
+  context.fillStyle = "#b9b2a6";
+  context.fillRect(size * 0.43, size * 0.88, size * 0.14, size * 0.12);
+  context.lineCap = "round";
+  for (let tuft = 0; tuft < 26; tuft++) {
+    const turn = Math.random() * Math.PI * 2;
+    const radius = Math.sqrt(Math.random()) * size * 0.34;
+    const x = size / 2 + Math.cos(turn) * radius;
+    const y = size / 2 + Math.sin(turn) * radius * 0.8;
+    for (let needle = 0; needle < 34; needle++) {
+      const angle = Math.random() * Math.PI * 2;
+      const length = between(0.09, 0.17) * size;
+      context.strokeStyle = `hsl(${between(88, 118)} 30% ${between(17, 25) + (tuft / 26) * 15}%)`;
+      context.lineWidth = between(2, 4);
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length + length * 0.25);
+      context.stroke();
+    }
+  }
 };
 
 const drawTaroLeaf: Draw = (context, size) => {
@@ -423,5 +446,16 @@ export function createPlants(): Record<PlantKind, Plant> {
     banana: plant(leafTexture(drawBananaLeaf), banana([2, 4], 6), { far: { geometry: banana(FAR_CUT, 3), from: 35 }, goneAt: 170 }),
     palm: plant(leafTexture(drawPalmFrond), palm([2, 4], 6), { far: { geometry: palm(FAR_CUT, 3), from: 45 } }),
     bamboo: plant(leafTexture(drawBamboo), bamboo(false), { far: { geometry: bamboo(true), from: 45 } }),
+    pine: plant(
+      leafTexture(drawNeedles),
+      shape([
+        trunk(0.17, 11, 0x9a7f68, 0.05),
+        ...leafBall(7, 1.5, 2.2, 5.2, 0.5),
+        ...leafBall(7, 1.2, 2.1, 6.9, 0.6),
+        ...leafBall(6, 0.9, 1.9, 8.4, 0.7),
+        ...leafBall(4, 0.5, 1.7, 9.8, 0.9),
+        ...leafBall(2, 0.1, 1.3, 11, 1),
+      ], 6.5, 0.0006),
+    ),
   };
 }
