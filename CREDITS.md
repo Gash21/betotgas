@@ -6,6 +6,11 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 |---|---|---|---|---|
 | Barlow and Barlow Condensed fonts | The Barlow Project Authors | <https://github.com/jpt/barlow> | SIL OFL 1.1 | None |
 | Exhaust loops, `client/src/audio/recordings/single-cylinder.mp3` | richwise | [Single Cylinder Motorcycle](https://freesound.org/s/361407/), from the preview file | CC0 1.0 | Single firings cut out, filtered and rebuilt into ten loops at five engine speeds |
+| Weight of a falling bike, `client/src/audio/recordings/crash.mp3` | mickyman5000 | [Car_Door_Hit](https://freesound.org/s/340539/), from the preview file | CC0 1.0 | Slowed down and mixed with the four below and a synthesized thump |
+| Crunch, in the same file | squareal | [Car Crash](https://freesound.org/s/237375/), from the preview file | CC0 1.0 | The hit cut out, slowed down and filtered |
+| Plastic bodywork, in the same file | adr1911 | [Helmet drop Impact](https://freesound.org/s/550295/), from the preview file | CC0 1.0 | Single knocks cut out, slowed down and filtered |
+| Metal grit, in the same file | BehanSean | [metal scrape 2](https://freesound.org/s/422437/), from the preview file | CC0 1.0 | Filtered, evened out and built into a loop |
+| Slide over the road, in the same file | dslrguide | [Scraping Stone](https://freesound.org/s/321488/), from the preview file | CC0 1.0 | Filtered and built into a loop |
 | Crickets, `client/src/audio/recordings/cricket.mp3` | TRP | [200906 Cricket, single close loud](https://freesound.org/s/568820/), from the preview file | CC0 1.0 | Two parts cut out, low sounds filtered away, mixed to mono |
 | Road shapes, `client/src/content/routes/shapes` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0, which also covers the files in that folder | One section cut out, smoothed and turned into bends |
 | Place of the landmarks and of Masjid Atta'awun in `client/src/content/routes/puncak.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The model is our own, sized after the outline |

@@ -38,7 +38,7 @@ export const SINGLE_CYLINDER: { url: string; pulling: LoopSpan[]; coasting: Loop
   ],
 };
 
-export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, { start, seconds }: LoopSpan): Float32Array<ArrayBuffer> {
+export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, { start, seconds }: Omit<LoopSpan, "rpm">): Float32Array<ArrayBuffer> {
   const first = Math.round(start * sampleRate);
   return samples.slice(first, first + Math.round(seconds * sampleRate));
 }

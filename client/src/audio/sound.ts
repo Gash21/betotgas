@@ -1,7 +1,10 @@
 import type { EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
+import { loadCrashRecording } from "./crash-recording";
 import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
+import { KnockVoice } from "./knock-voice";
+import { SlideVoice } from "./slide-voice";
 import { TyreVoice } from "./tyre-voice";
 
 export interface SoundState {
@@ -20,10 +23,12 @@ export let output: Output | null = null;
 
 interface Voices extends Output {
   tyres: TyreVoice;
+  knocks: KnockVoice;
+  slide: SlideVoice;
   hornGain: GainNode;
 }
 
-/** Every sound is synthesized, except the crickets, and the exhaust of a single cylinder engine once its recording has loaded. */
+/** Every sound is synthesized, except the crickets, and a single cylinder exhaust and a crash once their recordings have loaded. */
 export class Sound {
   private voices: Voices | null = null;
   private engine: EngineVoice | null = null;
@@ -36,6 +41,7 @@ export class Sound {
       ignoreSilentSwitch();
       this.voices = output = createVoices();
       this.setMuted(this.isMuted);
+      void this.addCrashRecording(this.voices);
     }
     if (engineSound !== this.engineSound) {
       this.engine?.stop();
@@ -44,6 +50,16 @@ export class Sound {
       void this.addRecording(this.engine, this.voices.context, engineSound);
     }
     this.resume();
+  }
+
+  private async addCrashRecording({ context, knocks, slide }: Voices): Promise<void> {
+    try {
+      const recording = await loadCrashRecording(context);
+      knocks.replaceCrashes(recording.impacts);
+      slide.replaceLoop(recording.slide);
+    } catch (error) {
+      console.warn("Falling on with the synthesized crash", error);
+    }
   }
 
   private async addRecording(engine: EngineVoice, context: AudioContext, engineSound: EngineSound): Promise<void> {
@@ -64,11 +80,13 @@ export class Sound {
 
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
-    const { context, tyres, hornGain } = this.voices;
+    const { context, tyres, knocks, slide, hornGain } = this.voices;
     const glide = (parameter: AudioParam, value: number, seconds: number) =>
       parameter.setTargetAtTime(value, context.currentTime, seconds);
     this.engine?.update(telemetry, isRiding);
     tyres.update(telemetry, isRiding);
+    knocks.update(telemetry, isRiding);
+    slide.update(telemetry, isRiding);
     glide(hornGain.gain, isHonking ? 0.14 : 0, 0.01);
   }
 
@@ -99,6 +117,8 @@ function createVoices(): Voices {
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
   const tyres = new TyreVoice(context, master, noise);
+  const knocks = new KnockVoice(context, master, noise);
+  const slide = new SlideVoice(context, master);
 
   const hornGain = silent();
   const horn = [410, 516].map((frequency) => new OscillatorNode(context, { type: "square", frequency }));
@@ -107,5 +127,5 @@ function createVoices(): Voices {
   for (const oscillator of horn) oscillator.connect(hornFilter);
 
   for (const source of [noise, ...horn]) source.start();
-  return { context, master, tyres, hornGain };
+  return { context, master, tyres, knocks, slide, hornGain };
 }
