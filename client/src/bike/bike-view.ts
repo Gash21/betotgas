@@ -85,7 +85,7 @@ export class BikeView {
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.24, metalness: 0.15 });
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.17, metalness: 0.15 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
     });

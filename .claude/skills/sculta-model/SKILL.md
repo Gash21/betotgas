@@ -21,7 +21,7 @@ Sources are `models/src/<name>.sculta`. GLB files are build output, so change th
 - The origin is on the ground at the centre. A bike's origin is the ground point midway between the axles.
 - A bike has the groups `fork`, `fork/wheel_front` and `wheel_rear`, because the client animates them by name. Everything else is body.
 - The brake light uses the material `brake`.
-- Use at most 8 materials per model. The part that takes the player's colour uses the material `paint`.
+- Use at most 9 materials per model. Mirror faces use the material `mirror`. The part that takes the player's colour uses the material `paint`.
 
 ## Triangle budgets
 
