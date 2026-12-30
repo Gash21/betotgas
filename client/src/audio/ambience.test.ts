@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BIKES, ROUTES } from "../content/catalog";
 import { createRoad } from "../sim/road/road";
 import {
-  Ambience, birdSong, closenessOf, dropsLoop, gustAt, insectLoop, natureLevel, panOf, passingPitch, rainLevel, windHertz, windLevel,
+  Ambience, birdSong, closenessOf, dropsLoop, gustAt, liceLoop, natureLevel, panOf, passingPitch, rainLevel, windHertz, windLevel,
   type FriendBike,
 } from "./ambience";
 import { Sound } from "./sound";
@@ -109,7 +109,7 @@ test("rain fades over 40 m on both sides of the wet zone", () => {
   expect(rainLevel(660, wetZone)).toBeLessThan(rainLevel(680, wetZone));
 });
 
-test("birds and insects are heard at low speed, and not at high speed or in the rain", () => {
+test("birds and lice are heard at low speed, and not at high speed or in the rain", () => {
   expect(natureLevel(0, 0)).toBe(1);
   expect(natureLevel(10 * KMH, 0)).toBe(1);
   expect(natureLevel(35 * KMH, 0)).toBeLessThan(natureLevel(25 * KMH, 0));
@@ -130,8 +130,8 @@ test("a bird sings short notes in its own range, and never the same song twice",
   expect(new Set(songs.map((song) => JSON.stringify(song))).size).toBe(songs.length);
 });
 
-test("rain and insect loops stay in range and repeat without a click", () => {
-  for (const loop of [dropsLoop(6, seeded(3)), insectLoop(4.7, 4300, 4, seeded(3)), insectLoop(7.9, 5200, 26, seeded(3))]) {
+test("rain and lice loops stay in range and repeat without a click", () => {
+  for (const loop of [dropsLoop(6, seeded(3)), liceLoop(4.7, seeded(3)), liceLoop(7.9, seeded(3))]) {
     const loudest = loop.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
     expect(loudest).toBeGreaterThan(0.3);
     expect(loudest).toBeLessThanOrEqual(1);

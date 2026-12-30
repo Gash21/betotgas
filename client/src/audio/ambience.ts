@@ -5,14 +5,14 @@ import type { RouteSpec } from "../sim/road/route";
 import { engineLoop } from "./engine-loop";
 import { output } from "./sound";
 
-/** Enough for wind, rain and insects, at half the work of the usual 44100 or 48000. */
+/** Enough for wind, rain and ticks, at half the work of the usual 44100 or 48000. */
 const SAMPLE_RATE = 24_000;
 const NOISE_SECONDS = 4;
 
 const WIND_LEVEL = 0.175;
 const HISS_LEVEL = 0.085;
 const DROPS_LEVEL = 0.15;
-const INSECTS_LEVEL = 0.09;
+const LICE_LEVEL = 0.05;
 const BIRDS_LEVEL = 0.2;
 const FRIEND_LEVEL = 0.28;
 
@@ -47,7 +47,7 @@ export const gustAt = (seconds: number) =>
 export const rainLevel = (s: number, { start, end }: RouteSpec["wetZone"]) =>
   smoothstep(s, start - RAIN_FADE_LENGTH, start) * (1 - smoothstep(s, end, end + RAIN_FADE_LENGTH));
 
-/** Wind covers the birds and insects at speed, and they hide from the rain. */
+/** Wind covers the birds and lice at speed, and they hide from the rain. */
 export const natureLevel = (speed: number, rain: number) =>
   (1 - smoothstep(speed, NATURE_FADE_START, NATURE_FADE_END)) * (1 - rain) ** 2;
 
@@ -113,18 +113,21 @@ export function dropsLoop(seconds: number, random: Random = Math.random): Float3
   return loop.map((sample) => Math.tanh(sample));
 }
 
-/** An insect calls in bursts of short pulses, with uneven rests. */
-export function insectLoop(seconds: number, hertz: number, pulses: number, random: Random = Math.random): Float32Array<ArrayBuffer> {
+/** Lice in the helmet, a joke that replaced the crickets: little runs of dry ticks, and now and then a short scratch. */
+export function liceLoop(seconds: number, random: Random = Math.random): Float32Array<ArrayBuffer> {
   const loop = new Float32Array(Math.round(seconds * SAMPLE_RATE));
-  const pulseSeconds = 0.016;
-  const burstSeconds = pulses * pulseSeconds * 1.8;
-  for (let start = 0; start + burstSeconds < seconds; start += burstSeconds * (1.6 + random() * 1.8) + 0.12) {
-    const burstPitch = hertz * (0.985 + random() * 0.03);
-    const strength = 0.55 + random() * 0.45;
-    for (let pulse = 0; pulse < pulses; pulse++) {
-      const swell = Math.sin((Math.PI * (pulse + 0.7)) / (pulses + 0.4));
-      addTo(loop, start + pulse * pulseSeconds * 1.8, pulseSeconds, (time) =>
-        Math.sin(2 * Math.PI * burstPitch * time) * Math.sin((Math.PI * time) / pulseSeconds) ** 2 * swell * strength);
+  const tick = (start: number, length: number, strength: number) =>
+    addTo(loop, start, length, (time) => (random() * 2 - 1) * Math.sin((Math.PI * time) / length) ** 2 * strength);
+  for (let start = 0.2; start + 0.6 < seconds; start += 0.8 + random() * 1.6) {
+    if (random() < 0.25) {
+      for (let stroke = 0; stroke < 3; stroke++) tick(start + stroke * 0.11, 0.05, 0.2 + random() * 0.15);
+      continue;
+    }
+    let at = start;
+    const steps = 3 + Math.floor(random() * 6);
+    for (let step = 0; step < steps; step++) {
+      tick(at, 0.003, 0.5 + random() * 0.5);
+      at += 0.03 + random() * 0.05;
     }
   }
   return loop;
@@ -324,9 +327,9 @@ function createLayers(context: BaseAudioContext, destination: AudioNode): Layers
     .connect(new GainNode(context, { gain: DROPS_LEVEL })).connect(rain);
 
   // Two lengths that rarely line up, so the pair takes minutes to repeat.
-  for (const [seconds, hertz, pulses, pan] of [[4.7, 4300, 4, -0.6], [7.9, 5200, 26, 0.7]] as const) {
-    playLoop(context, bufferOf(context, insectLoop(seconds, hertz, pulses)))
-      .connect(new GainNode(context, { gain: INSECTS_LEVEL }))
+  for (const [seconds, pan] of [[4.7, -0.6], [7.9, 0.7]] as const) {
+    playLoop(context, bufferOf(context, liceLoop(seconds)))
+      .connect(new GainNode(context, { gain: LICE_LEVEL }))
       .connect(new StereoPannerNode(context, { pan })).connect(nature);
   }
   const songs = new GainNode(context, { gain: BIRDS_LEVEL });
