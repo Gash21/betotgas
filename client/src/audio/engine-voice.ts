@@ -8,6 +8,9 @@ import { mufflerInto } from "./muffler";
 /** Share of the way from idle to the limiter at which each loop was made. */
 const LAYERS = [0, 0.18, 0.4, 0.68, 1];
 const GLIDE_SECONDS = 0.05;
+/** Share of the loudness that is left when the throttle shuts on an engine that turns faster than this. An idle keeps its own. */
+const SHUT_LEVEL = 0.45;
+const SHUTS_ABOVE = 0.2;
 const POP_LEVEL = 0.45;
 /** Enough for every tone of an engine, at half the work of the usual 44100 or 48000. */
 const LOOP_SAMPLE_RATE = 24_000;
@@ -20,6 +23,12 @@ export function layerGains(engineSpeed: number): number[] {
     const nearness = engineSpeed < layer ? (engineSpeed - below) / (layer - below) : (above - engineSpeed) / (above - layer);
     return Math.sin((Math.min(Math.max(nearness, 0), 1) * Math.PI) / 2);
   });
+}
+
+/** How much of the pulling and of the coasting loops is heard, and how loud the engine is, for a throttle from 0 to 1. */
+export function throttleMix(load: number, engineSpeed: number): { pull: number; coast: number; level: number } {
+  const quieter = (1 - SHUT_LEVEL) * Math.min(engineSpeed / SHUTS_ABOVE, 1);
+  return { pull: load, coast: Math.sqrt(1 - load ** 2), level: (0.75 + engineSpeed * 0.35) * (1 - (1 - load) * quieter) };
 }
 
 interface Layer {
@@ -67,8 +76,7 @@ export class EngineVoice {
     const { engineSpeed, engineLoad, engineBraking, speed } = telemetry;
     const rpm = this.rpmAt(engineSpeed);
     const gains = layerGains(engineSpeed);
-    const pull = Math.sin((engineLoad * Math.PI) / 2);
-    const coast = Math.cos((engineLoad * Math.PI) / 2);
+    const { pull, coast, level } = throttleMix(engineLoad, engineSpeed);
     gains.forEach((gain, index) => {
       for (const [layers, share] of [[this.pulling, pull], [this.coasting, coast]] as const) {
         const layer = layers[index]!;
@@ -76,7 +84,7 @@ export class EngineVoice {
         this.glide(layer.gain.gain, gain * share);
       }
     });
-    this.glide(this.popGain.gain, coast * POP_LEVEL);
+    this.glide(this.popGain.gain, (coast * POP_LEVEL) / SHUT_LEVEL);
     for (const { delaySeconds, strength } of this.popTrigger.update(telemetry, this.context.currentTime)) {
       const source = new AudioBufferSourceNode(this.context, { buffer: this.pop, playbackRate: 0.85 + strength * 0.3 });
       source.connect(new GainNode(this.context, { gain: strength })).connect(this.popGain);
@@ -84,7 +92,7 @@ export class EngineVoice {
     }
     this.glide(this.whine.frequency, 160 + speed * 38);
     this.glide(this.whineGain.gain, Math.min(speed / 12, 1) * (0.006 + engineBraking * 0.05) * this.sound.beltWhine);
-    this.glide(this.output.gain, isRunning ? 0.75 + engineSpeed * 0.35 : 0);
+    this.glide(this.output.gain, isRunning ? level : 0);
   }
 
   stop(): void {
