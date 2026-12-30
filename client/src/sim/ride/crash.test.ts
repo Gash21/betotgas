@@ -93,6 +93,13 @@ test("the barrier throws the bike back onto the road", () => {
   for (const { d } of states) expect(Math.abs(d)).toBeLessThanOrEqual(BARRIER_OFFSET);
 });
 
+test("a bike that lies towards the barrier stays on this side of it", () => {
+  const towards = slideToRest(down(kmh(40), { d: 4.5, heading: 0.1, lean: 0.6 })).at(-1)!;
+  const away = slideToRest(down(kmh(40), { d: 4.5, heading: 0.1, lean: -0.6 })).at(-1)!;
+  expect(towards.d).toBeLessThan(BARRIER_OFFSET - 0.7);
+  expect(away.d).toBeGreaterThan(towards.d);
+});
+
 test("a glancing touch scrapes along the barrier without a crash", () => {
   expect(hitBarrier(8).after).toMatchObject({ crashes: 0, scraping: true, fall: null });
 });
