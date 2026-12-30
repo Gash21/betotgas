@@ -1,5 +1,6 @@
 import type { EngineSound } from "../content/catalog";
 import type { Telemetry } from "../sim/ride/telemetry";
+import { loadRecording } from "./engine-recording";
 import { EngineVoice } from "./engine-voice";
 
 export interface SoundState {
@@ -16,7 +17,7 @@ interface Voices {
   hornGain: GainNode;
 }
 
-/** Every sound is synthesized, so there are no audio files to download. */
+/** Every sound is synthesized, except the exhaust of a single cylinder engine once its recording has loaded. */
 export class Sound {
   private voices: Voices | null = null;
   private engine: EngineVoice | null = null;
@@ -34,8 +35,17 @@ export class Sound {
       this.engine?.stop();
       this.engine = new EngineVoice(this.voices.context, this.voices.master, engineSound);
       this.engineSound = engineSound;
+      void this.addRecording(this.engine, this.voices.context, engineSound);
     }
     this.resume();
+  }
+
+  private async addRecording(engine: EngineVoice, context: AudioContext, engineSound: EngineSound): Promise<void> {
+    const loops = await loadRecording(context, engineSound).catch((error: unknown) => {
+      console.warn("Riding on with the synthesized engine", error);
+      return null;
+    });
+    if (loops && engine === this.engine) engine.replaceLoops(loops);
   }
 
   suspend(): void {
