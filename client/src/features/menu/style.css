@@ -46,6 +46,20 @@ body[data-screen="menu"] #join { display: grid; }
 .card b { font: 600 1.05rem/1.2 var(--display); }
 .card input:checked + span { box-shadow: inset 0 0 0 3px var(--marking); background: rgb(255 194 26 / 0.16); }
 .card input:focus-visible + span { outline: 3px solid var(--marking); outline-offset: 2px; }
+/* The new bike or clothes are still on their way. */
+#garage.is-downloading .card:has(img) input:checked + span { counter-reset: percent var(--percent); position: relative; }
+#garage.is-downloading .card:has(img) input:checked + span::after {
+  content: counter(percent) "%";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--marking);
+  color: var(--asphalt);
+  font: 600 1rem/1.25 var(--display);
+}
+#garage.is-downloading .card:has(img) input:checked + span img { opacity: 0.45; }
 #builds .card { --width: 66px; }
 #colors .card { --width: 62px; }
 .swatch { width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rim); }

@@ -1,0 +1,74 @@
+import { BIKES } from "../../content/catalog";
+import { build, find, slots } from "../../game/shell";
+import type { RosterEntry } from "../../net/room";
+import { nextStep, type Gathering } from "./gathering";
+
+interface LobbyState extends Omit<Gathering, "riders"> {
+  riders: readonly RosterEntry[];
+  ownShare: number;
+}
+
+interface LobbyEvents {
+  onStart(): void;
+  onInvite(): void;
+  onLeave(): void;
+}
+
+export interface Lobby {
+  open(roomCode: string, routeName: string): void;
+  show(state: LobbyState): void;
+}
+
+function riderRow({ id, name, color, bike }: RosterEntry, ownId: number | null): HTMLElement {
+  const row = build(`<li><i></i><span><b></b><small></small></span><em></em></li>`);
+  row.style.setProperty("--color", color);
+  find(row, "b").textContent = id === ownId ? `${name} (lo)` : name;
+  find(row, "small").textContent = BIKES.get(bike).name;
+  return row;
+}
+
+/** Where a room gathers before the ride. It shows how far every phone is with its downloads. */
+export function createLobby({ onStart, onInvite, onLeave }: LobbyEvents): Lobby {
+  const element = build(`
+    <section id="lobby" aria-label="Kumpul sebelum jalan">
+      <p id="lobby-room"><strong></strong><span></span></p>
+      <ol></ol>
+      <p id="lobby-status" role="status"></p>
+      <button type="button" id="lobby-start" class="primary">Gas</button>
+      <button type="button" id="lobby-invite">Ajak teman</button>
+      <button type="button" id="lobby-leave">Keluar</button>
+    </section>`);
+  slots.menu.append(element);
+  const list = find(element, "ol");
+  const status = find(element, "#lobby-status");
+  const start = find<HTMLButtonElement>(element, "#lobby-start");
+  start.addEventListener("click", onStart);
+  find(element, "#lobby-invite").addEventListener("click", onInvite);
+  find(element, "#lobby-leave").addEventListener("click", onLeave);
+  let listed = "";
+
+  return {
+    open(roomCode, routeName) {
+      find(element, "strong").textContent = roomCode;
+      find(element, "#lobby-room span").textContent = `Rute ${routeName}`;
+    },
+    show(state) {
+      const { riders, ownId, ownShare, shares, riding } = state;
+      const roster = JSON.stringify([riders, ownId]);
+      if (roster !== listed) {
+        list.replaceChildren(...riders.map((rider) => riderRow(rider, ownId)));
+        listed = roster;
+      }
+      riders.forEach(({ id }, index) => {
+        const row = list.children[index] as HTMLElement;
+        const share = id === ownId ? ownShare : riding.has(id) ? 1 : shares.get(id) ?? 0;
+        row.style.setProperty("--share", `${share * 100}%`);
+        row.classList.toggle("is-ready", share === 1);
+        find(row, "em").textContent = riding.has(id) ? "Di jalan" : share === 1 ? "Siap" : `${Math.round(share * 100)}%`;
+      });
+      const { canStart, text } = nextStep(state);
+      if (status.textContent !== text) status.textContent = text;
+      start.disabled = !canStart;
+    },
+  };
+}

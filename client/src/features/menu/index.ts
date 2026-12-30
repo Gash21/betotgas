@@ -36,7 +36,8 @@ export default {
       if (roomCode) history.replaceState(null, "", `#${roomCode}`);
       chooseRoute(id);
     };
-    find(form, "#ride-room").before(createGarage(game, openRoute));
+    const onLoadFailed = () => (message.textContent = "Gagal download. Cek koneksi, terus coba lagi.");
+    find(form, "#ride-room").before(createGarage(game, { openRoute, onLoadFailed }));
     name.value = game.profile.name;
     code.value = normalizeRoomCode(location.hash) ?? "";
 
@@ -45,6 +46,26 @@ export default {
     };
     nameRoomAction();
     code.addEventListener("input", nameRoomAction);
+
+    const alone = find<HTMLButtonElement>(form, "#ride-alone");
+    const { looks } = game.models;
+    const rideAlone = async () => {
+      if (!looks.has(game.profile)) {
+        const label = find(alone, "span");
+        const usual = label.textContent;
+        alone.disabled = true;
+        try {
+          await looks.add({ ...game.profile }, (share) => (label.textContent = `Download ${Math.round(share * 100)}%`));
+        } catch {
+          // The garage says so and puts the last bike back.
+          return;
+        } finally {
+          alone.disabled = false;
+          label.textContent = usual;
+        }
+      }
+      if (game.screen === "menu") game.start(null);
+    };
 
     const start = (roomCode: string | null) => {
       game.profile.name = name.value.trim();
@@ -55,7 +76,8 @@ export default {
       saveProfile(game.profile);
       (document.activeElement as HTMLElement | null)?.blur();
       message.textContent = "";
-      game.start(roomCode);
+      if (roomCode) game.start(roomCode);
+      else void rideAlone();
     };
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -64,7 +86,7 @@ export default {
       if (roomCode) start(roomCode);
       else message.textContent = "Kode room isinya 6 huruf atau angka, tanpa I, L, O, 0 dan 1.";
     });
-    find(form, "#ride-alone").addEventListener("click", () => start(null));
+    alone.addEventListener("click", () => start(null));
     game.events.on("leave", (text) => (message.textContent = text));
   },
 } satisfies Feature;

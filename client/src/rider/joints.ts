@@ -23,8 +23,10 @@ const STANDING_LEAN = THREE.MathUtils.degToRad(20);
 /** Seen from how the back is drawn. `curl` bends the chest forward at the waist, `stretch` is how straight the arms are. */
 const RELAXED = { lean: THREE.MathUtils.degToRad(-7), curl: THREE.MathUtils.degToRad(9), stretch: 0.87 };
 const TUCKED = { lean: THREE.MathUtils.degToRad(20), curl: THREE.MathUtils.degToRad(15), stretch: 0.8 };
+const HANGING_STRETCH = 0.96;
 const HIPS_FORWARD = 0.1;
 const HIPS_BACK = 0.09;
+const HANGING_HIPS_BACK = 0.16;
 /** The neck bends back as the chest goes down, so the head moves less than the collar. */
 const HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
 const LEAN_OF_HEAD_SHIFT = STANDING_LEAN - SEATED_LEAN;
@@ -158,7 +160,7 @@ export class Joints {
     if (posture) {
       position.torso.y += posture.lift * (1 - standing);
       leanTo(lean);
-      position.torso.z += this.slideToBars(armLength * sitting("stretch")) * (1 - standing);
+      position.torso.z += this.slideToBars(armLength * THREE.MathUtils.lerp(sitting("stretch"), HANGING_STRETCH, posture.hang), posture.hang) * (1 - standing);
     }
     this.lowerHipsToReachFeet();
     let extraLean = 0;
@@ -176,7 +178,7 @@ export class Joints {
       ? THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT)
       : standing;
     position.head.addScaledVector(HEAD_SHIFT, bowed);
-    turn.head.setFromEuler(this.angles.set(-NOD * bowed, -look, bikeLean * HEAD_STAYS_LEVEL));
+    turn.head.setFromEuler(this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look, bikeLean * HEAD_STAYS_LEVEL));
 
     for (const side of SIDES) {
       this.pole.lerpVectors(SEATED_ELBOW, TUCKED_ELBOW, tuck).lerp(STANDING_ELBOW, standing);
@@ -218,7 +220,7 @@ export class Joints {
   }
 
   /** Metres the hips move along the seat, positive to the back, until the arms span `wanted`. */
-  private slideToBars(wanted: number): number {
+  private slideToBars(wanted: number, hang: number): number {
     const { position } = this;
     let slide = 0;
     for (const side of SIDES) {
@@ -227,7 +229,7 @@ export class Joints {
       const beside = (shoulder.x - hand.x) ** 2 + (shoulder.y - hand.y) ** 2;
       slide += (hand.z + Math.sqrt(Math.max(wanted ** 2 - beside, 0)) - shoulder.z) / 2;
     }
-    return THREE.MathUtils.clamp(slide, -HIPS_FORWARD, HIPS_BACK);
+    return THREE.MathUtils.clamp(slide, -HIPS_FORWARD, THREE.MathUtils.lerp(HIPS_BACK, HANGING_HIPS_BACK, hang));
   }
 
   /** Moves a joint along with the chest. */

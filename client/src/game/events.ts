@@ -1,4 +1,5 @@
-export type Screen = "menu" | "ride" | "pause" | "finish";
+/** In the lobby a room gathers and downloads what it lacks, before the ride. */
+export type Screen = "menu" | "lobby" | "ride" | "pause" | "finish";
 
 export interface GameEvents {
   /** The screen that is now showing. */
