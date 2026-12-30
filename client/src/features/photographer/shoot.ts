@@ -1,17 +1,12 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import type { Game } from "../../game/game";
 import type { PhotographerFigure } from "./figure";
+import { frameBike, frameFall } from "./framing";
 
-/** How tall the picture is at the bike. */
-const FRAME_METRES = 3.6;
-const RUN_AHEAD = 2.5;
-const RUN_ACROSS = 3;
-const HELD_HIGH = 2.9;
-const WIDEST_VIEW = 40;
 const LONGEST_SIDE = 1500;
 const JPEG_QUALITY = 0.9;
 
-const camera = new PerspectiveCamera(WIDEST_VIEW, 1, 0.5, 340);
+const camera = new PerspectiveCamera(40, 1, 0.5, 340);
 const target = new Vector3();
 
 /** Draws the scene once from the lens and copies it off the canvas before the normal frame covers it. */
@@ -23,19 +18,14 @@ export function takePhoto({ stage, bike, ride, road }: Game, figure: Photographe
   const height = width / aspect;
 
   camera.aspect = canvas.width / canvas.height;
-  const hasFallen = ride.crashSecondsLeft > 0;
-  target.copy(bike.root.position).setY(bike.root.position.y + (hasFallen ? 0.5 : 0.95));
-  camera.position.copy(figure.lens);
-  if (hasFallen) {
-    // A sign can be in the way, and riders land behind the barrier, so the photographer comes running and holds it high.
-    const { x, y, z } = road.toWorld(ride.s + RUN_AHEAD, ride.d - Math.sign(ride.d) * RUN_ACROSS);
-    camera.position.set(x, y + HELD_HIGH, z);
-  }
-  const halfView = (FRAME_METRES / 2 / camera.position.distanceTo(target)) * Math.max(1.2 / aspect, 1);
-  const widest = Math.tan(MathUtils.degToRad(WIDEST_VIEW / 2));
-  camera.fov = MathUtils.radToDeg(2 * Math.atan((Math.min(halfView, widest) * canvas.height) / height));
+  const rider = bike.fallenRider;
+  target.copy(bike.root.position).setY(bike.root.position.y + (rider ? 0.5 : 0.95));
+  if (rider) frameFall(camera, road, { s: ride.s, d: ride.d, middle: target }, rider, aspect);
+  else frameBike(camera, figure.lens, target, aspect);
+  // The print is cut out of the middle of the canvas.
+  const halfView = Math.tan(MathUtils.degToRad(camera.fov / 2));
+  camera.fov = MathUtils.radToDeg(2 * Math.atan((halfView * canvas.height) / height));
   camera.updateProjectionMatrix();
-  camera.lookAt(target);
 
   const wasFromCockpit = bike.rearView !== null;
   const { autoUpdate } = renderer.shadowMap;
