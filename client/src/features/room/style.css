@@ -11,8 +11,49 @@
 
 #share { order: 1; }
 
+#lobby { display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 10px; }
+body[data-screen="lobby"] #lobby { display: grid; }
+body[data-screen="lobby"] #menu > :not(h1, #lobby) { display: none; }
+body[data-screen="lobby"] #hud { display: block; }
+body[data-screen="lobby"] #hud > :not(#notice) { display: none; }
+#lobby > :is(p, ol), #lobby-start { grid-column: 1 / -1; }
+#lobby-room { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#lobby-room strong { font: 600 2rem/1 var(--display); letter-spacing: 0.08em; color: var(--marking); user-select: text; -webkit-user-select: text; }
+#lobby ol { display: grid; gap: 6px; padding: 0; list-style: none; }
+#lobby li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--rim);
+  background: linear-gradient(rgb(255 194 26 / 0.2) 0 0) 0 0 / var(--share, 0%) 100% no-repeat, rgb(255 246 220 / 0.07);
+  background-clip: padding-box;
+  overflow: hidden;
+}
+#lobby li i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color); }
+#lobby li span { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+#lobby li b { max-width: 100%; overflow: hidden; font: 600 1.15rem/1.2 var(--display); text-overflow: ellipsis; white-space: nowrap; }
+#lobby li small { font-size: 0.8rem; opacity: 0.75; }
+#lobby li em { flex: none; font: 600 1.1rem/1 var(--display); }
+#lobby li.is-ready em { color: var(--marking); }
+#lobby button { padding-inline: 4px; white-space: nowrap; }
+#lobby button:disabled { opacity: 0.45; cursor: default; }
+/* A full room takes two columns, so the buttons stay on the screen. */
+#lobby ol:has(li:nth-child(5)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#lobby ol:has(li:nth-child(5)) small { display: none; }
+
 @media (max-height: 460px) {
   #riders { top: 58px; }
+  body[data-screen="lobby"] #menu > h1 { display: none; }
+  #lobby { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
+  #lobby ol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #lobby li { min-height: 34px; padding: 2px 9px; }
+  #lobby li small { display: none; }
+  #lobby > #lobby-start { grid-column: span 2; }
+  #lobby button { font-size: 0.92rem; }
 }
 @media (max-width: 480px) {
   #share { padding: 0; }

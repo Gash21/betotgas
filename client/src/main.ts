@@ -14,13 +14,14 @@ import { startingState } from "./sim/ride/bike";
 
 async function start(): Promise<void> {
   const stage = new Stage(document.querySelector<HTMLCanvasElement>("#view")!);
+  const profile = loadProfile();
   const models = await loadModels((share) => {
     const percent = String(Math.round(share * 100));
     document.querySelector("#loading-share")!.textContent = percent;
     document.querySelector<HTMLElement>("#loading-road")!.style.setProperty("--loaded", `${percent}%`);
-  }, chosenRoute());
+  }, chosenRoute(), profile);
   await document.fonts.load("italic 800 40px 'Barlow Condensed'").catch(() => []);
-  const game = new Game(stage, models, loadProfile());
+  const game = new Game(stage, models, profile);
   preventZoom();
   clickWithEveryFinger();
   mountFeatures(game);

@@ -6,9 +6,14 @@ import { build, find, icon, showNotice, slots } from "../../game/shell";
 import { RideFlag } from "../../net/codec";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
+import { nextStep } from "./gathering";
+import { createLobby } from "./lobby";
+import { Preparation } from "./preparation";
 import { checkRoute, rejoinAfterLoading, takeRejoin } from "./room-route";
 
 const SEND_INTERVAL_MS = 100;
+const SHARE_STEP = 0.05;
+const SHARE_REPEAT_MS = 2000;
 const INVITE = `<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c0-3.6 2.8-5.6 6.2-5.6s6.2 2 6.2 5.6M18.5 8v6M15.5 11h6"/>`;
 const REJECTIONS: Record<RejectReason, string> = {
   full: "Room ini udah penuh, maksimal 8 motor.",
@@ -68,18 +73,71 @@ export default {
     slots.tools.append(share);
     share.addEventListener("click", () => invite(game.roomCode, game.road.route.id));
 
-    const friends = new Friends(game);
+    const { looks } = game.models;
+    const preparation = new Preparation(looks, () => {
+      friends.dress();
+      refreshLobby();
+    });
+    const friends = new Friends(game, preparation);
     let room: Room | null = null;
+    let roster: RosterEntry[] = [];
+    let ownId: number | null = null;
+    const shares = new Map<number, number>();
+    const riding = new Set<number>();
+    let sentShare = -1;
+    let sentAt = 0;
+
+    const lobby = createLobby({
+      onStart: () => game.setOff(),
+      onInvite: () => void invite(game.roomCode, game.road.route.id),
+      onLeave: () => game.leave(),
+    });
+    const refreshLobby = () => {
+      if (game.screen !== "lobby") return;
+      const gathering = { riders: roster, ownId, shares, riding, isReady: preparation.isReady && looks.has(game.profile) };
+      if (nextStep(gathering).mustFollow) game.setOff();
+      else lobby.show({ ...gathering, ownShare: preparation.share });
+    };
+    const setRoster = (players: RosterEntry[], id: number | null) => {
+      roster = players;
+      ownId = id;
+      for (const known of [shares, riding]) {
+        for (const rider of known.keys()) if (!players.some((player) => player.id === rider)) known.delete(rider);
+      }
+      riders.replaceChildren(...players.map((player) => riderRow(player, id ?? -1)));
+      friends.setRoster(players.filter((player) => player.id !== id));
+      preparation.prepare(players.length > 0 ? [{ ...game.profile }, ...players] : []);
+      sentShare = -1;
+      refreshLobby();
+    };
+    /** Repeated now and then, because a message can be lost and the server drops a phone that stays silent. */
+    const sendShare = () => {
+      const { share } = preparation;
+      const now = performance.now();
+      const isNews = share !== sentShare && (share === 1 || sentShare < 0 || Math.abs(share - sentShare) >= SHARE_STEP);
+      if (!isNews && now - sentAt < SHARE_REPEAT_MS) return;
+      sentShare = share;
+      sentAt = now;
+      game.roomMessages.send("room.share", share);
+    };
+    game.roomMessages.on("room.share", (share, from) => {
+      if (typeof share !== "number" || !(share >= 0 && share <= 1)) return;
+      shares.set(from, share);
+      refreshLobby();
+    });
+    game.events.on("screen", refreshLobby);
 
     game.events.on("start", (code) => {
       if (!code) return;
       let wasConnected = false;
+      lobby.open(code, game.road.route.name);
       room = new Room(code, { ...game.profile }, game.road.route.id, {
-        onRoster(players, ownId) {
-          riders.replaceChildren(...players.map((player) => riderRow(player, ownId)));
-          friends.setRoster(players.filter(({ id }) => id !== ownId));
+        onRoster: setRoster,
+        onStates(states) {
+          friends.receive(states);
+          for (const { id } of states) if (id !== ownId) riding.add(id);
+          refreshLobby();
         },
-        onStates: (states) => friends.receive(states),
         onConnectionChange(isConnected, roomRoute) {
           const check = isConnected ? checkRoute(roomRoute, game.road.route, wasConnected) : "same";
           if (check === "unknown" || check === "moved") return game.leave(ROUTE_PROBLEMS[check]);
@@ -89,9 +147,9 @@ export default {
             visitRoute(roomRoute!);
             return;
           }
-          if (isConnected) showNotice(wasConnected ? "Nyambung lagi" : `Room ${code}, rute ${game.road.route.name}`);
+          if (isConnected) showNotice(wasConnected ? "Nyambung lagi" : "");
           else {
-            friends.clear();
+            setRoster([], null);
             showNotice("Koneksi putus, nyoba lagi...", true);
           }
           wasConnected ||= isConnected;
@@ -109,8 +167,7 @@ export default {
       room?.leave();
       game.roomMessages.connect(null);
       room = null;
-      friends.clear();
-      riders.replaceChildren();
+      setRoster([], null);
       share.hidden = true;
       showNotice("");
       history.replaceState(null, "", location.pathname + location.search);
@@ -123,6 +180,7 @@ export default {
     game.onFrame((seconds, now) => friends.update(seconds, now));
     setInterval(() => {
       if (room && game.isPlaying) sendRide(room, game);
+      if (game.screen === "lobby") sendShare();
     }, SEND_INTERVAL_MS);
   },
 } satisfies Feature;

@@ -18,14 +18,43 @@ const ICONS = {
   helmet: `<path d="M20 11.500A8.500 8.500 0 0 0 3.500 13v3.500a3 3 0 0 0 3 3h8.500l5-3.500zM20 11.500h-7.500a2 2 0 0 0-2 2v.5a2 2 0 0 0 2 2H20" />`,
 };
 
-export function createGarage(game: Game, openRoute: (id: string) => void): HTMLElement {
-  const { profile, road } = game;
+interface GarageEvents {
+  openRoute(id: string): void;
+  /** What was chosen did not arrive, and the rider keeps what they had. */
+  onLoadFailed(): void;
+}
+
+export function createGarage(game: Game, { openRoute, onLoadFailed }: GarageEvents): HTMLElement {
+  const { profile, road, models: { looks } } = game;
   const worn = () => dressedAs(profile);
-  const change = (choice: Partial<RiderProfile>) => {
+  let latestChange = 0;
+  let shown = { ...profile };
+  const change = async (choice: Partial<RiderProfile>) => {
+    const thisChange = ++latestChange;
+    const isLatest = () => thisChange === latestChange;
     Object.assign(profile, choice);
+    const showShare = (share: number | null) => {
+      if (!isLatest()) return;
+      garage.element.classList.toggle("is-downloading", share !== null);
+      garage.element.style.setProperty("--percent", String(Math.round((share ?? 0) * 100)));
+    };
+    if (!looks.has(profile)) {
+      showShare(looks.shareOf([profile]));
+      try {
+        await looks.add({ ...profile }, showShare);
+      } catch {
+        if (!isLatest()) return;
+        Object.assign(profile, shown, { name: profile.name });
+        garage.refresh();
+        onLoadFailed();
+      }
+    }
+    if (!isLatest()) return;
+    showShare(null);
+    shown = { ...profile };
     game.rebuildBike();
   };
-  return createTabs([
+  const garage = createTabs([
     { id: "route", name: "Rute", iconPaths: ICONS.route, rows: [
       createChoices({ id: "routes", title: "Rute", shows: "route", choices: ROUTES.all, current: () => road.route.id, choose: openRoute }),
       createRouteNote(road.route, road.length),
@@ -50,4 +79,5 @@ export function createGarage(game: Game, openRoute: (id: string) => void): HTMLE
       createChoices({ id: "helmets", title: "Helm", shows: "helmet", choices: HELMETS, current: () => worn().helmet, choose: (helmet) => change({ helmet }) }),
     ] },
   ]);
+  return garage.element;
 }
