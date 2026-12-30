@@ -1,0 +1,20 @@
+#riders {
+  position: absolute;
+  top: calc(var(--top) + 64px);
+  left: var(--left);
+  padding: 0;
+  list-style: none;
+  font: 600 1rem/1.3 var(--display);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.75);
+}
+#riders i { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; background: var(--color); }
+
+#share { order: 1; }
+
+@media (max-height: 460px) {
+  #riders { top: 58px; }
+}
+@media (max-width: 480px) {
+  #share { padding: 0; }
+  #share span { display: none; }
+}

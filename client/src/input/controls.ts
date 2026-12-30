@@ -1,4 +1,4 @@
-import type { RideInput } from "../ride/bike";
+import type { RideInput } from "../sim/ride/bike";
 import { steerFromTilt } from "./tilt";
 
 const FULL_STEER_PIXELS = 70;
@@ -27,11 +27,12 @@ export class Controls {
   private readonly heldPointers = new Map<number, HeldControl>();
   isTiltSteering = false;
   isStanding = false;
+  private steerPad: HTMLElement | null = null;
   private tiltSteer = 0;
   private steerPointer: { id: number; startX: number; steer: number } | null = null;
   private readonly input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 
-  constructor(private readonly steerPad: HTMLElement, buttons: Record<HeldControl, HTMLElement>) {
+  constructor() {
     window.addEventListener("keydown", (event) => {
       if (event.target instanceof HTMLInputElement) return;
       if (event.code in KEY_CONTROLS || event.code in KEY_STEER) event.preventDefault();
@@ -42,7 +43,9 @@ export class Controls {
       if (beta !== null && gamma !== null) this.tiltSteer = steerFromTilt(beta, gamma, screen.orientation?.angle ?? 0);
     });
     window.addEventListener("blur", () => this.releaseAll());
+  }
 
+  bindButtons(buttons: Record<HeldControl, HTMLElement>): void {
     for (const [control, button] of Object.entries(buttons) as [HeldControl, HTMLElement][]) {
       button.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -57,7 +60,10 @@ export class Controls {
       button.addEventListener("pointerup", release);
       button.addEventListener("pointercancel", release);
     }
+  }
 
+  bindSteerPad(steerPad: HTMLElement): void {
+    this.steerPad = steerPad;
     steerPad.addEventListener("pointerdown", (event) => {
       if (this.steerPointer) return;
       event.preventDefault();
@@ -129,8 +135,8 @@ export class Controls {
   }
 
   private showSteer(originX: number, steer: number): void {
-    this.steerPad.classList.add("held");
-    this.steerPad.style.setProperty("--origin", `${originX}px`);
-    this.steerPad.style.setProperty("--steer", `${steer * FULL_STEER_PIXELS}px`);
+    this.steerPad?.classList.add("held");
+    this.steerPad?.style.setProperty("--origin", `${originX}px`);
+    this.steerPad?.style.setProperty("--steer", `${steer * FULL_STEER_PIXELS}px`);
   }
 }

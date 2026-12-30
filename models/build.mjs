@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const outputDir = join(here, "out");
-const clientDir = join(here, "../client/src/scene/models");
+const clientDir = join(here, "../client/src/content/models");
 const sculta = join(here, "node_modules/sculta-3d/bin/sculta.mjs");
 
 const MAX_TRIANGLES = {

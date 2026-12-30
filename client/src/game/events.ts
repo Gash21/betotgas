@@ -1,0 +1,25 @@
+export type Screen = "menu" | "ride" | "pause" | "finish";
+
+export interface GameEvents {
+  /** The screen that is now showing. */
+  screen: Screen;
+  /** A rider pressed start. The value is the room code, or null when riding alone. */
+  start: string | null;
+  /** The ride ended and the menu is back, with a message to show or an empty text. */
+  leave: string;
+  crash: undefined;
+}
+
+type Listener<Value> = (value: Value) => void;
+
+export class Events<Map> {
+  private readonly listeners: { [Name in keyof Map]?: Listener<Map[Name]>[] } = {};
+
+  on<Name extends keyof Map>(name: Name, listener: Listener<Map[Name]>): void {
+    (this.listeners[name] ??= []).push(listener);
+  }
+
+  emit<Name extends keyof Map>(name: Name, value: Map[Name]): void {
+    this.listeners[name]?.forEach((listener) => listener(value));
+  }
+}

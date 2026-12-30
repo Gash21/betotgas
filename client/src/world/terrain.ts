@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BARRIER_OFFSET, SPEED_BUMPS, TARMAC_HALF_WIDTH, WET_ZONE, type Road, type RoadPoint } from "../road/road";
+import { BARRIER_OFFSET, SPEED_BUMPS, TARMAC_HALF_WIDTH, WET_ZONE, type Road, type RoadPoint } from "../sim/road/road";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;

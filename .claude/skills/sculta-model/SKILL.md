@@ -11,7 +11,7 @@ Sources are `models/src/<name>.sculta`. GLB files are build output, so change th
 
 1. Read the language: `npx sculta spec`, run inside `models`.
 2. Write or edit the source. Keep each moving part as its own named part.
-3. Build and render: `npm run build -- <name>`. It writes a preview PNG to `models/out`, checks the triangle budget and copies the GLB to `client/src/scene/models`. Commit that GLB with the source.
+3. Build and render: `npm run build -- <name>`. It writes a preview PNG to `models/out`, checks the triangle budget and copies the GLB to `client/src/content/models`. Commit that GLB with the source.
 4. Open the preview and compare it with the real object. Passing the watertight check does not mean it looks right.
 5. Put the preview in the pull request.
 

@@ -6,18 +6,38 @@ Several people and agents work here at once. Stay inside one area per branch, an
 
 ## Areas
 
+One ticket changes one area. Each area is a folder, so people do not meet in the same file.
+
 | Path | Owns | Must not |
 |---|---|---|
-| `client/src/road` | Road spline, `s`/`d` coordinates, surface grip | Import Three.js |
-| `client/src/ride` | Bike physics | Import Three.js, read the clock, use `Math.random` |
-| `client/src/scene` | Three.js scene, models, scenery, camera, quality scaling | Change ride state |
+| `client/src/sim/road` | Road spline, `s`/`d` coordinates, surface grip | Import Three.js |
+| `client/src/sim/ride` | Bike physics | Import Three.js, read the clock, use `Math.random` |
+| `client/src/render` | Renderer, resolution, sky, light, fog, cameras | Know about features |
+| `client/src/world` | Terrain, road surface, plants, props, rain, spray | Know about features |
+| `client/src/bike` | One bike on screen: wheels, fork, lights, dashboard | Run physics |
+| `client/src/rider` | The rider's body, clothes, poses and gestures | Run physics |
+| `client/src/audio` | Every sound | Touch the DOM |
+| `client/src/input` | Touch, keys and tilt, turned into a ride input | Run physics |
 | `client/src/net` | WebSocket, binary codec, friend prediction | Touch the DOM |
-| `client/src/ui` | Input, HUD, room screens, audio | Run physics |
+| `client/src/content` | Loaded models and data files | Hold hand-edited GLB files |
+| `client/src/features/<name>` | One feature: its logic, markup and styles | Import another feature |
+| `client/src/game` | The ride loop, events, slots and shared styles | Import a feature |
 | `server` | Rooms, relay, static files (Rust, axum) | Simulate bikes |
-| `models` | `.sculta` sources and the GLB build into `client/src/scene/models` | Hold hand-edited GLB files |
+| `models` | `.sculta` sources and the GLB build into `client/src/content/models` | |
+
+## Adding a feature
+
+Create `client/src/features/<name>/index.ts` with a default export that has `mount(game)`. It is found by itself, so there is no list to edit.
+
+- Add elements to a place in `slots` from `game/shell.ts`, and keep the styles in the feature's own `style.css`.
+- Read `game.ride`, `game.input` and `game.friends`. Listen with `game.events.on` and `game.onFrame`.
+- Add a camera with `game.cameraViews`, and a pause menu entry with `slots.settings`.
+- Set `isOffByDefault: true` while it is unfinished, and open the game with `?with=<name>` to try it.
+- If a feature needs something `Game` does not offer, change `Game` in its own pull request first.
 
 ## Contracts
 
+- `Game` in `client/src/game/game.ts` is what features build on.
 - Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right.
 - Physics runs at a fixed 120 Hz.
 - The wire format is `docs/PROTOCOL.md`. Client and server both test against `docs/protocol-fixtures.json`.

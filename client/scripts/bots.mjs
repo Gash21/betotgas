@@ -5,10 +5,10 @@ const BOT_COLORS = ["#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6"];
 const SEND_INTERVAL_MS = 100;
 
 const vite = await createServer({ server: { middlewareMode: true, watch: null }, appType: "custom", logLevel: "error" });
-const { createRoad } = await vite.ssrLoadModule("/src/road/road.ts");
-const { startingState, step, STEP_SECONDS } = await vite.ssrLoadModule("/src/ride/bike.ts");
-const { autopilotInput } = await vite.ssrLoadModule("/src/ride/autopilot.ts");
-const { MATIC } = await vite.ssrLoadModule("/src/ride/tuning.ts");
+const { createRoad } = await vite.ssrLoadModule("/src/sim/road/road.ts");
+const { startingState, step, STEP_SECONDS } = await vite.ssrLoadModule("/src/sim/ride/bike.ts");
+const { autopilotInput } = await vite.ssrLoadModule("/src/sim/ride/autopilot.ts");
+const { MATIC } = await vite.ssrLoadModule("/src/sim/ride/tuning.ts");
 const { encodeRideState, decodeSnapshot } = await vite.ssrLoadModule("/src/net/codec.ts");
 const road = createRoad();
 

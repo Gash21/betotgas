@@ -21,7 +21,7 @@ The bike lives in road coordinates: `s`, `d`, heading, speed and lean. There is 
 
 ## Must stay true
 
-- The same inputs give the same ride. No clock and no randomness in `client/src/ride`.
+- The same inputs give the same ride. No clock and no randomness in `client/src/sim/ride`.
 - Results do not depend on frame rate. Only the fixed 120 Hz step moves the bike.
 - Braking and cornering share one grip limit per tyre.
 - Speed never goes negative, and no input produces `NaN`.
