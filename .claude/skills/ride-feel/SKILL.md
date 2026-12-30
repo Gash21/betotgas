@@ -27,4 +27,6 @@ The bike lives in road coordinates: `s`, `d`, heading, speed and lean. There is 
 - A fallen bike slides the way it was going and stops by friction. Its heading is that direction, and `spin` is how far the bike has turned from it.
 - The squeal starts before the slide. A rider always hears the limit before falling.
 - `maxLean` is where the footrest touches down. Low `maxLean` scrapes before it slides, and low `tyreGrip` slides before it scrapes.
+- Bumps hit harder with speed. The road only pushes, so a wheel that is thrown up has less grip until it lands.
+- No bump or pothole on a route makes a rider fall who just rides over it.
 - Speed never goes negative, and no input produces `NaN`.

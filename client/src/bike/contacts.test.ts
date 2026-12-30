@@ -69,7 +69,7 @@ test("a dashboard on the bars keeps its distance to the grips, and one on the bo
 
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const DRAWN_JOINTS: RestJoints = {
-  torso: at(0, 0.87, 0.32), head: at(0, 1.575, 0.135),
+  torso: at(0, 0.87, 0.32), chest: at(0, 1.11, 0.278), head: at(0, 1.575, 0.135),
   upper_arm_left: at(-0.2, 1.355, 0.225), upper_arm_right: at(0.2, 1.355, 0.225),
   lower_arm_left: at(-0.335, 1.13, 0.05), lower_arm_right: at(0.335, 1.13, 0.05),
   hand_left: at(-0.315, 1.095, -0.245), hand_right: at(0.315, 1.095, -0.245),

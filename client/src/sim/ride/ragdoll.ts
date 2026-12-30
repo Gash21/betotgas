@@ -3,8 +3,9 @@ import { GRAVITY, type Fall } from "./crash";
 
 /** Kilograms and the radius of the flesh around each joint. */
 const BODY = {
-  pelvis: { mass: 14, radius: 0.12 },
-  neck: { mass: 7, radius: 0.09 },
+  pelvis: { mass: 10, radius: 0.12 },
+  waist: { mass: 6, radius: 0.12 },
+  neck: { mass: 5, radius: 0.09 },
   crown: { mass: 6, radius: 0.14 },
   shoulder_left: { mass: 8, radius: 0.1 },
   elbow_left: { mass: 2.5, radius: 0.05 },
@@ -24,7 +25,9 @@ export const BODY_POINTS = Object.keys(BODY) as BodyPoint[];
 export type Vector = [x: number, y: number, z: number];
 
 const at = (name: BodyPoint) => BODY_POINTS.indexOf(name);
-const TORSO: BodyPoint[] = ["pelvis", "neck", "shoulder_left", "shoulder_right", "hip_left", "hip_right"];
+/** Two stiff halves that share the waist, where the back bends and twists. */
+const HALVES: BodyPoint[][] = [["pelvis", "waist", "hip_left", "hip_right"], ["waist", "neck", "shoulder_left", "shoulder_right"]];
+const SPINE: [BodyPoint, BodyPoint][] = [["waist", "pelvis"], ["neck", "waist"]];
 const SIDES = ["left", "right"] as const;
 /** Each limb end with the joint it hangs from. */
 const HANGS_FROM = [
@@ -42,16 +45,22 @@ const GROUND_FRICTION = 0.6;
 /** Boots and gloves skid, and limp limbs carry little weight. */
 const LIMB_FRICTION = 0.35;
 const LIMBS_SLIDE = new Set(BODY_POINTS.flatMap((name, point) => (/^(elbow|hand|knee|foot)/.test(name) ? [point] : [])));
-const BODY_MASS = Object.values(BODY).reduce((sum, { mass }) => sum + mass, 0);
+const MASSES = BODY_POINTS.map((name) => BODY[name].mass);
+const BODY_MASS = MASSES.reduce((sum, mass) => sum + mass, 0);
 /** Per second. */
 const CONTACT_DAMPING = 10;
 const RAIL_FRICTION = 0.4;
 const RAIL_GAP = 0.3;
 /** Per second. Muscles keep a limb from swinging like a rope. */
 const MUSCLE_DAMPING = 5;
+const BACK_DAMPING = 10;
 const TIGHTEST_ELBOW = 0.45;
 const TIGHTEST_KNEE = 0.5;
 const NECK_GIVES = 0.12;
+/** The back folds about 60 degrees. Rods from the shoulders to the hips stop it, since they push both ends alike. */
+const TIGHTEST_BACK = 0.88;
+const FLANK_GIVES = [0.82, 1.12] as const;
+const ACROSS_GIVES = [0.88, 1.1] as const;
 const KNEES_APART = 0.16;
 const LEG_BACK = 0.25;
 const LEG_UP = 0.6;
@@ -75,13 +84,13 @@ export interface Launch {
   fall?: Fall | null;
 }
 
-/** Extra metres per second. `tip` is added per metre above the hips, so the body starts to turn over. */
+/** Extra metres per second. `tip` is added per metre above the hips, and below zero it keeps the head from diving. */
 const KICK: Record<Fall, { up: number; sideways: number; forward: number; tipForward: number; tipSideways: number }> = {
   front: { up: 0, sideways: 0.3, forward: 0, tipForward: 0, tipSideways: 0.6 },
   rear: { up: 0, sideways: 0.3, forward: 0, tipForward: 0, tipSideways: 0.6 },
-  highside: { up: 2, sideways: 1.4, forward: 0.3, tipForward: 0.2, tipSideways: 0.9 },
+  highside: { up: 1.8, sideways: 1.6, forward: -0.6, tipForward: -1.2, tipSideways: 0.6 },
   flip: { up: 0.2, sideways: 0.2, forward: -1.5, tipForward: -1, tipSideways: 0 },
-  barrier: { up: 0.6, sideways: 0, forward: 1.5, tipForward: 1.6, tipSideways: 0 },
+  barrier: { up: 0.2, sideways: 0, forward: 0.4, tipForward: -1, tipSideways: 0.3 },
 };
 
 /** A limp body made of weights on rods. It falls, slides and folds by itself, and only feeds the picture. */
@@ -121,10 +130,15 @@ export class Ragdoll {
       }
     });
 
-    for (const [index, a] of TORSO.entries()) for (const b of TORSO.slice(index + 1)) this.link(a, b);
+    for (const half of HALVES) for (const [index, a] of half.entries()) for (const b of half.slice(index + 1)) this.link(a, b);
     for (const [end, joint] of HANGS_FROM) this.link(end, joint);
     for (const shoulder of ["shoulder_left", "shoulder_right"] as const) this.link("crown", shoulder, 1 - NECK_GIVES, 1 + NECK_GIVES);
-    this.link("crown", "pelvis", 1 - NECK_GIVES, 1 + NECK_GIVES);
+    this.link("crown", "waist", 1 - NECK_GIVES, 1 + NECK_GIVES);
+    this.link("neck", "pelvis", TIGHTEST_BACK, Infinity);
+    for (const [side, other] of [["left", "right"], ["right", "left"]] as const) {
+      this.link(`shoulder_${side}`, `hip_${side}`, ...FLANK_GIVES);
+      this.link(`shoulder_${side}`, `hip_${other}`, ...ACROSS_GIVES);
+    }
     this.upperArm = this.distance(at("shoulder_left"), at("elbow_left"));
     this.thigh = this.distance(at("hip_left"), at("knee_left"));
     const forearm = this.distance(at("elbow_left"), at("hand_left"));
@@ -145,6 +159,11 @@ export class Ragdoll {
     return [this.positions[index]!, this.positions[index + 1]!, this.positions[index + 2]!];
   }
 
+  /** Where the hips are on the road. */
+  get place(): { s: number; d: number } {
+    return { s: this.s, d: this.along(this.frame.right, 0) };
+  }
+
   advance(road: Road, seconds: number, bike?: Obstacle): void {
     if (bike) this.followBike(bike, seconds);
     this.leftover += seconds;
@@ -158,19 +177,44 @@ export class Ragdoll {
   private step(road: Road, bike?: Obstacle): void {
     const { positions, before } = this;
     this.followRoad(road);
-    for (const [end, joint] of HANGS_FROM) this.calm(at(end) * 3, at(joint) * 3);
+    for (const [end, joint] of SPINE) this.calm(at(end) * 3, at(joint) * 3, BACK_DAMPING);
+    for (const [end, joint] of HANGS_FROM) this.calm(at(end) * 3, at(joint) * 3, MUSCLE_DAMPING);
     this.soakUpTurning();
     for (let index = 0; index < positions.length; index++) {
       const moved = positions[index]! - before[index]!;
       before[index] = positions[index]!;
       positions[index] = positions[index]! + moved - (index % 3 === 1 ? GRAVITY * STEP * STEP : 0);
     }
+    const rising = this.rise();
     for (let round = 0; round < ITERATIONS; round++) {
       for (const link of this.links) this.holdLink(link);
       this.holdJoints();
       if (bike) this.pushOffBike(bike);
       for (let point = 0; point < BODY_POINTS.length; point++) this.touchRoad(point);
     }
+    this.stopBounce(this.rise() - Math.max(rising, 0));
+  }
+
+  /** How far the whole body moves away from the road in one step. */
+  private rise(): number {
+    const { up } = this.frame;
+    return up[0] * this.meanMove(0) + up[1] * this.meanMove(1) + up[2] * this.meanMove(2);
+  }
+
+  private meanMove(axis: number): number {
+    const { positions, before } = this;
+    let sum = 0;
+    for (let point = 0; point < BODY_POINTS.length; point++) {
+      sum += (positions[point * 3 + axis]! - before[point * 3 + axis]!) * MASSES[point]!;
+    }
+    return sum / BODY_MASS;
+  }
+
+  /** A body does not bounce. Being squeezed between the bike and the road must not throw it up. */
+  private stopBounce(gained: number): void {
+    if (gained <= 0) return;
+    const { before, frame: { up } } = this;
+    for (let index = 0; index < before.length; index++) before[index] = before[index]! + up[index % 3]! * gained;
   }
 
   /** The road beside the body, seen as flat over the length of one body. */
@@ -201,11 +245,11 @@ export class Ragdoll {
       (positions[index + 2]! - origin[2]) * direction[2];
   }
 
-  private calm(end: number, joint: number): void {
+  private calm(end: number, joint: number, damping: number): void {
     const { positions, before } = this;
     for (let axis = 0; axis < 3; axis++) {
       const relative = positions[end + axis]! - before[end + axis]! - (positions[joint + axis]! - before[joint + axis]!);
-      before[end + axis] = before[end + axis]! + relative * MUSCLE_DAMPING * STEP;
+      before[end + axis] = before[end + axis]! + relative * damping * STEP;
     }
   }
 
@@ -216,9 +260,7 @@ export class Ragdoll {
     this.isTouching = false;
     if (calmed === 0) return;
     for (let axis = 0; axis < 3; axis++) {
-      let middle = 0;
-      BODY_POINTS.forEach((name, point) => (middle += (positions[point * 3 + axis]! - before[point * 3 + axis]!) * BODY[name].mass));
-      middle /= BODY_MASS;
+      const middle = this.meanMove(axis);
       for (let index = axis; index < positions.length; index += 3) {
         before[index] = before[index]! + (positions[index]! - before[index]! - middle) * calmed;
       }
@@ -325,19 +367,25 @@ export class Ragdoll {
 
   /** Knees and elbows bend one way only, and hips and shoulders stop where a body does. */
   private holdJoints(): void {
-    const up = this.unitBetween(at("pelvis"), at("neck"));
-    const right = this.unitBetween(at("shoulder_left"), at("shoulder_right"));
+    const hips = this.facing("pelvis", "waist", "hip_left", "hip_right");
+    const chest = this.facing("waist", "neck", "shoulder_left", "shoulder_right");
+    for (const side of SIDES) {
+      const outward = side === "left" ? -1 : 1;
+      this.bendTowards(at(`hip_${side}`), at(`knee_${side}`), at(`foot_${side}`), hips.front, 1);
+      this.bendTowards(at(`shoulder_${side}`), at(`elbow_${side}`), at(`hand_${side}`), chest.front, -1);
+      this.keepAhead(at(`hip_${side}`), at(`knee_${side}`), hips.front, 1, -LEG_BACK * this.thigh);
+      this.keepAhead(at(`hip_${side}`), at(`knee_${side}`), hips.up, -1, -LEG_UP * this.thigh);
+      this.keepAhead(at(`shoulder_${side}`), at(`elbow_${side}`), chest.right, outward, -ARM_ACROSS * this.upperArm);
+    }
+  }
+
+  private facing(bottom: BodyPoint, top: BodyPoint, leftPoint: BodyPoint, rightPoint: BodyPoint): Record<"up" | "right" | "front", Vector> {
+    const up = this.unitBetween(at(bottom), at(top));
+    const right = this.unitBetween(at(leftPoint), at(rightPoint));
     const front: Vector = [
       up[1] * right[2] - up[2] * right[1], up[2] * right[0] - up[0] * right[2], up[0] * right[1] - up[1] * right[0],
     ];
-    for (const side of SIDES) {
-      const outward = side === "left" ? -1 : 1;
-      this.bendTowards(at(`hip_${side}`), at(`knee_${side}`), at(`foot_${side}`), front, 1);
-      this.bendTowards(at(`shoulder_${side}`), at(`elbow_${side}`), at(`hand_${side}`), front, -1);
-      this.keepAhead(at(`hip_${side}`), at(`knee_${side}`), front, 1, -LEG_BACK * this.thigh);
-      this.keepAhead(at(`hip_${side}`), at(`knee_${side}`), up, -1, -LEG_UP * this.thigh);
-      this.keepAhead(at(`shoulder_${side}`), at(`elbow_${side}`), right, outward, -ARM_ACROSS * this.upperArm);
-    }
+    return { up, right, front };
   }
 
   private unitBetween(a: number, b: number): Vector {

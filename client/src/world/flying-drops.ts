@@ -20,12 +20,19 @@ export class FlyingDrops {
     this.secondsLeft = new Float32Array(count);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3).fill(BELOW_THE_WORLD), 3));
-    this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ ...look, transparent: true, depthWrite: false }));
+    const material = new THREE.PointsMaterial({ ...look, transparent: true, depthWrite: false });
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "vec4 diffuseColor = vec4( diffuse, opacity );",
+        "vec4 diffuseColor = vec4( diffuse, opacity * smoothstep( 0.5, 0.3, length( gl_PointCoord - 0.5 ) ) );",
+      );
+    };
+    this.points = new THREE.Points(geometry, material);
     this.points.frustumCulled = false;
   }
 
   /** Throws one drop back and to the side of something that moves along the heading. */
-  throwFrom({ x, y, z }: THREE.Vector3, heading: number, back: number, side: number, up: number): void {
+  throwFrom({ x, y, z }: { x: number; y: number; z: number },heading: number, back: number, side: number, up: number): void {
     const drop = this.nextDrop++ % this.count;
     this.positions.setXYZ(drop, x, y, z);
     this.velocities[drop]!.set(

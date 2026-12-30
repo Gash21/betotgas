@@ -36,6 +36,7 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
+- The jacket folds at the waist, 24 cm above the hips, when the rider falls. `body.ts` splits it there, so give `torso` a ring of points every 9 cm or less around that height.
 - Keep the pivots of the existing pieces, or the arms and legs come apart:
 
 | Group | Pivot |
