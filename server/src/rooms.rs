@@ -169,6 +169,9 @@ mod tests {
                 bike: "matic".into(),
                 outfit: "touring".into(),
                 plate: String::new(),
+                body: String::new(),
+                helmet: String::new(),
+                build: String::new(),
             },
         }
     }
