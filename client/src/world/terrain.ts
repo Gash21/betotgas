@@ -153,7 +153,7 @@ export function createTerrain(road: Road): Terrain {
       const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
       if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
       const s = index * ROAD_SAMPLE_SPACING + along;
-      const bank = bankHeight(road.route.stops, s, d);
+      const bank = bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d));
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
     });
     return height;

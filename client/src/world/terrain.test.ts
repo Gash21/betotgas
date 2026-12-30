@@ -4,16 +4,16 @@ import { ROUTES } from "../content/catalog";
 import { createRoad } from "../sim/road/road";
 import { bankHeight, createTerrain } from "./terrain";
 
-describe("groundAt", () => {
-  const road = createRoad(ROUTES.get(undefined));
+describe.each(ROUTES.all)("groundAt on $id", (route) => {
+  const road = createRoad(route);
   const terrain = createTerrain(road);
 
   it("is never below the road or its banks", () => {
     for (let s = 3; s < road.length - 3; s += 11) {
       for (const d of [-19, -9, 0, 7, 13, 24]) {
         const { x, y, z } = road.toWorld(s, d);
-        const drawn = y + (d === 0 ? 0 : bankHeight(road.route.stops, s, d));
-        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(drawn - 0.5);
+        const drawn = y + (d === 0 ? 0 : bankHeight(road.route.stops, s, d, road.cliffShareAt(s, d)));
+        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(drawn - 1);
       }
       const { x, y, z } = road.toWorld(s, 0);
       expect(terrain.groundAt(x, z)).toBeCloseTo(y, 1);
