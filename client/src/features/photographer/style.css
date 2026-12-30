@@ -1,8 +1,9 @@
 #photo-preview {
   position: absolute;
-  top: calc(var(--top) + 76px);
-  left: var(--left);
-  width: 178px;
+  top: calc(var(--top) + 52px);
+  /* Beside the map. */
+  left: calc(var(--left) + 136px);
+  width: 150px;
   padding: 5px 5px 4px;
   background: var(--paper);
   color: var(--asphalt);
@@ -12,9 +13,9 @@
 }
 #photo-preview img { display: block; width: 100%; }
 #photo-preview figcaption { padding-top: 4px; text-align: center; font: 600 1rem/1.1 var(--display); }
-/* Below the notice, which is as wide as the screen here. */
+/* Below the map and the notice, which leave no room beside them here. */
 @media (max-width: 480px) {
-  #photo-preview { top: calc(24% + 72px); }
+  #photo-preview { top: calc(24% + 72px); left: var(--left); }
 }
 @keyframes photo-drop { from { translate: 0 -20px; opacity: 0; } }
 
