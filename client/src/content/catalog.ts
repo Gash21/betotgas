@@ -22,7 +22,8 @@ export interface BikeFit {
   wheelRadius: number;
   rightGrip: Point;
   rightFootrest: Point;
-  dashboard: { position: Point; tilt: number };
+  /** Set `turnsWithBars` when the model's instruments sit on the handlebar instead of the body. */
+  dashboard: { position: Point; tilt: number; turnsWithBars?: boolean };
   plate: { position: Point; tilt: number };
 }
 
