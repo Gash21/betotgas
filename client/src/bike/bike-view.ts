@@ -3,14 +3,17 @@ import { BIKES, OUTFITS, type BikeFit } from "../content/catalog";
 import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
+import type { Fall } from "../sim/ride/crash";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { createMirrorGlass } from "./mirror-glass";
 import { TextPanel } from "./text-panel";
+import { Thrown } from "./thrown";
 
 const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
+const GETS_UP_PER_SECOND = 8;
 /** From the middle of the boot to the tip of the footrest. */
 const FOOTREST_REACH = 0.06;
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
@@ -29,6 +32,13 @@ export interface BikePose {
   standing: number;
   isBraking: boolean;
   isFallen: boolean;
+  /** How hard the last bump hit each wheel, from 0 to 1. Only known for the rider's own bike. */
+  frontJolt?: number;
+  rearJolt?: number;
+  /** Only known for the rider's own bike. */
+  fall?: Fall | null;
+  /** Radians a fallen bike has turned from the way it slides. */
+  spin?: number;
 }
 
 function shadowTexture(): THREE.CanvasTexture {
@@ -91,7 +101,8 @@ export class BikeView {
   /** Looks back from behind the tail, so the bike itself is out of the picture. */
   private readonly rearViewPoint = new THREE.Object3D();
   private isCockpit = false;
-  private fallenShare = 0;
+  private leftoverLean = 0;
+  private readonly thrown: Thrown;
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
@@ -158,6 +169,7 @@ export class BikeView {
       facingForward(this.near, this.far), this.rider.root, this.plate.mesh, this.dashboard.mesh,
       this.rearViewPoint,
     );
+    this.thrown = new Thrown(this.rider, bike);
     this.pitching.position.set(0, wheelRadius, WHEELBASE / 2);
     this.pitching.add(bike);
     this.leaning.add(this.pitching);
@@ -177,24 +189,22 @@ export class BikeView {
     const point = road.at(pose.s);
     const { x, y, z } = road.toWorld(pose.s, pose.d);
     this.root.position.set(x, y, z);
-    this.root.rotation.set(Math.atan(point.grade), -(point.heading + pose.heading), 0);
+    this.root.rotation.set(Math.atan(point.grade), -(point.heading + pose.heading + (pose.spin ?? 0)), 0);
 
-    const fallSpeed = pose.isFallen ? 4 : 8;
-    this.fallenShare += ((pose.isFallen ? 1 : 0) - this.fallenShare) * Math.min(seconds * fallSpeed, 1);
-    const fallenSide = pose.lean < 0 ? -1 : 1;
-    const lean = THREE.MathUtils.lerp(pose.lean, fallenSide * FALLEN_LEAN, this.fallenShare);
+    this.leftoverLean = pose.isFallen ? pose.lean : this.leftoverLean * Math.max(1 - seconds * GETS_UP_PER_SECOND, 0);
+    const lean = pose.isFallen ? pose.lean : pose.lean + this.leftoverLean;
     this.leaning.rotation.z = -lean;
     this.leaning.rotation.x = (pose.frontHeight - pose.rearHeight) / WHEELBASE;
-    this.leaning.position.y = (pose.frontHeight + pose.rearHeight) / 2 + this.fallenShare * 0.15;
+    this.leaning.position.y = (pose.frontHeight + pose.rearHeight) / 2 + Math.abs(this.leftoverLean / FALLEN_LEAN) * 0.15;
 
     this.pitching.rotation.x = pose.wheelie;
     this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
     placeDashboard(this.dashboard.mesh, this.fit, this.fork.rotation.y);
     holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
     this.riderPose.standing = pose.standing;
-    this.riderPose.lean = pose.lean * (1 - this.fallenShare);
-    this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed) * (1 - this.fallenShare);
-    this.rider.update(this.riderPose);
+    this.riderPose.lean = pose.lean;
+    this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
+    if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
 
     const isNear = this.root.position.distanceTo(camera) < FAR_DISTANCE;
@@ -205,9 +215,9 @@ export class BikeView {
       this.frontWheel.rotation.x += roll;
       this.rearWheel.rotation.x += roll;
       this.frontWheel.position.y =
-        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2) - pose.frontHeight;
+        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2, pose.d) - pose.frontHeight;
       this.rearWheel.position.y =
-        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2) - pose.rearHeight;
+        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2, pose.d) - pose.rearHeight;
     }
     this.brakeLight.emissiveIntensity = pose.isBraking ? 2.5 : 0.4;
   }

@@ -22,10 +22,19 @@ export interface Telemetry {
   gripUse: number;
   /** How hard the footrest is dragged over the road. */
   pegScrape: number;
+  /** How hard the last bump or pothole hit each wheel. It fades within a fifth of a second. */
+  frontJolt: number;
+  rearJolt: number;
+  /** How hard the bike rubs along the barrier. */
+  barrierScrape: number;
+  /** Whether the bike is on its side. */
+  isDown: boolean;
   surface: Surface;
 }
 
-const share = (value: number) => Math.min(Math.max(value, 0), 1);
+const HARD_SCRAPE_SPEED = 12;
+
+const share =(value: number) => Math.min(Math.max(value, 0), 1);
 
 export function telemetryOf(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): Telemetry {
   const { speed } = state;
@@ -43,6 +52,10 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
     rearSlip: state.rearSlide,
     gripUse: share(Math.max(state.frontGripUse, state.rearGripUse)),
     pegScrape: isRiding ? pegScrape(state.lean, tuning) : 0,
+    frontJolt: isRiding ? state.frontJolt : 0,
+    rearJolt: isRiding ? state.rearJolt : 0,
+    barrierScrape: isRiding && state.scraping ? share(speed / HARD_SCRAPE_SPEED) : 0,
+    isDown: !isRiding,
     surface: road.surfaceAt(state.s, state.d),
   };
 }
