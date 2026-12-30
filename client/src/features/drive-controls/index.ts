@@ -14,7 +14,7 @@ const ICONS = {
 export default {
   mount(game) {
     const { controls } = game;
-    const pad = build(`<div id="steer-pad"><span>Geser buat belok</span></div>`);
+    const pad = build(`<div id="steer-pad"><span>Belok</span></div>`);
     const rearBrake = build(`<button type="button" id="rear-brake" aria-label="Rem belakang">${icon(ICONS.brake)}Belakang</button>`);
     const stand = build(`<button type="button" id="stand" aria-pressed="false">${icon(ICONS.stand)}Berdiri</button>`);
     const lift = build(`<button type="button" id="lift">${icon(ICONS.lift)}Angkat</button>`);
@@ -22,7 +22,8 @@ export default {
     const frontBrake = build(`<button type="button" id="front-brake" aria-label="Rem depan">${icon(ICONS.brake)}Depan</button>`);
     const throttle = build(`<button type="button" id="throttle">${icon(ICONS.gas)}Gas</button>`);
     slots.controls.append(pad, rearBrake, stand, lift, horn, frontBrake, throttle);
-    controls.bindSteerPad(pad);
+    controls.bindSteerPad(pad, find(pad, "span"));
+    game.events.on("screen", () => controls.releaseTouches());
     controls.bindButtons({ throttle, frontBrake, rearBrake, horn, lift });
 
     const toggleStanding = () => {

@@ -1,7 +1,7 @@
 import type { RideInput } from "../sim/ride/bike";
+import { SteerTouch } from "./steer-touch";
 import { steerFromTilt } from "./tilt";
 
-const FULL_STEER_PIXELS = 70;
 const LEVER_PRESS_PER_SECOND = 2;
 const LEVER_RELEASE_PER_SECOND = 6;
 const KEY_STEER_PER_SECOND = 3.5;
@@ -29,7 +29,8 @@ export class Controls {
   isStanding = false;
   private steerPad: HTMLElement | null = null;
   private tiltSteer = 0;
-  private steerPointer: { id: number; startX: number; steer: number } | null = null;
+  private steerTouch: SteerTouch | null = null;
+  private buttons: Partial<Record<HeldControl, HTMLElement>> = {};
   private readonly input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 
   constructor() {
@@ -43,48 +44,48 @@ export class Controls {
       if (beta !== null && gamma !== null) this.tiltSteer = steerFromTilt(beta, gamma, screen.orientation?.angle ?? 0);
     });
     window.addEventListener("blur", () => this.releaseAll());
-  }
-
-  bindButtons(buttons: Record<HeldControl, HTMLElement>): void {
-    for (const [control, button] of Object.entries(buttons) as [HeldControl, HTMLElement][]) {
-      button.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        this.heldPointers.set(event.pointerId, control);
-        button.classList.add("held");
-      });
-      const release = (event: PointerEvent) => {
-        this.heldPointers.delete(event.pointerId);
-        button.classList.remove("held");
-      };
-      button.addEventListener("pointerup", release);
-      button.addEventListener("pointercancel", release);
+    // Heard on the window, because a control that is hidden while it is held never hears the finger lift.
+    for (const end of ["pointerup", "pointercancel"] as const) {
+      window.addEventListener(end, ({ pointerId }) => this.release(pointerId), { capture: true });
+    }
+    for (const end of ["touchend", "touchcancel"] as const) {
+      window.addEventListener(end, ({ touches }) => {
+        if (touches.length === 0) this.releaseTouches();
+      }, { capture: true, passive: true });
     }
   }
 
-  bindSteerPad(steerPad: HTMLElement): void {
+  bindButtons(buttons: Record<HeldControl, HTMLElement>): void {
+    this.buttons = buttons;
+    for (const [control, button] of Object.entries(buttons) as [HeldControl, HTMLElement][]) {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        this.forgetLostTouches(event);
+        this.heldPointers.set(event.pointerId, control);
+        button.classList.add("held");
+      });
+    }
+  }
+
+  /** `arrows` steer when they are pressed. Anywhere else on the pad, a finger steers by sliding. */
+  bindSteerPad(steerPad: HTMLElement, arrows: HTMLElement): void {
     this.steerPad = steerPad;
     steerPad.addEventListener("pointerdown", (event) => {
-      if (this.steerPointer) return;
       event.preventDefault();
-      steerPad.setPointerCapture(event.pointerId);
-      this.steerPointer = { id: event.pointerId, startX: event.clientX, steer: 0 };
-      this.showSteer(event.clientX - steerPad.getBoundingClientRect().left, 0);
+      this.forgetLostTouches(event);
+      const pad = steerPad.getBoundingClientRect();
+      const box = arrows.getBoundingClientRect();
+      const isOnArrows = event.target instanceof Node && arrows.contains(event.target);
+      this.steerTouch = new SteerTouch(event.pointerId, event.clientX, isOnArrows ? box.left + box.width / 2 : null);
+      steerPad.style.setProperty("--height", `${(isOnArrows ? box.top + box.height / 2 : event.clientY) - pad.top}px`);
+      steerPad.classList.add("held");
+      this.showSteer();
     });
-    steerPad.addEventListener("pointermove", (event) => {
-      if (this.steerPointer?.id !== event.pointerId) return;
-      const { startX } = this.steerPointer;
-      const steer = Math.min(Math.max((event.clientX - startX) / FULL_STEER_PIXELS, -1), 1);
-      this.steerPointer.steer = steer;
-      this.showSteer(startX - steerPad.getBoundingClientRect().left, steer);
+    window.addEventListener("pointermove", (event) => {
+      if (this.steerTouch?.pointerId !== event.pointerId) return;
+      this.steerTouch.moveTo(event.clientX);
+      this.showSteer();
     });
-    const releaseSteer = (event: PointerEvent) => {
-      if (this.steerPointer?.id !== event.pointerId) return;
-      this.steerPointer = null;
-      steerPad.classList.remove("held");
-    };
-    steerPad.addEventListener("pointerup", releaseSteer);
-    steerPad.addEventListener("pointercancel", releaseSteer);
   }
 
   get isHonking(): boolean {
@@ -96,9 +97,9 @@ export class Controls {
     input.throttle = this.lever(input.throttle, this.isLiftTouched() ? "lift" : "throttle", 4, seconds);
     input.frontBrake = this.lever(input.frontBrake, "frontBrake", LEVER_PRESS_PER_SECOND, seconds);
     input.rearBrake = this.lever(input.rearBrake, "rearBrake", LEVER_PRESS_PER_SECOND, seconds);
-    if (this.steerPointer) {
-      const { steer } = this.steerPointer;
-      input.steer = Math.sign(steer) * Math.abs(steer) ** 1.4;
+    if (this.steerTouch) {
+      const { steer, steerPerSecond } = this.steerTouch;
+      input.steer = approach(input.steer, Math.sign(steer) * Math.abs(steer) ** 1.4, steerPerSecond * seconds);
     } else if (this.isTiltSteering) {
       input.steer = this.tiltSteer;
     } else {
@@ -127,16 +128,35 @@ export class Controls {
     return false;
   }
 
-  private releaseAll(): void {
-    this.heldKeys.clear();
-    this.heldPointers.clear();
-    this.steerPointer = null;
-    document.querySelectorAll(".held").forEach((element) => element.classList.remove("held"));
+  /** Lets go of every finger, for a screen without these controls. */
+  releaseTouches(): void {
+    for (const pointerId of [...this.heldPointers.keys()]) this.release(pointerId);
+    if (this.steerTouch) this.release(this.steerTouch.pointerId);
   }
 
-  private showSteer(originX: number, steer: number): void {
-    this.steerPad?.classList.add("held");
-    this.steerPad?.style.setProperty("--origin", `${originX}px`);
-    this.steerPad?.style.setProperty("--steer", `${steer * FULL_STEER_PIXELS}px`);
+  private release(pointerId: number): void {
+    const control = this.heldPointers.get(pointerId);
+    this.heldPointers.delete(pointerId);
+    if (control && ![...this.heldPointers.values()].includes(control)) this.buttons[control]?.classList.remove("held");
+    if (this.steerTouch?.pointerId !== pointerId) return;
+    this.steerTouch = null;
+    this.steerPad?.classList.remove("held");
+  }
+
+  /** A primary touch is the only one on the glass, so any other that is still held was lost. */
+  private forgetLostTouches({ isPrimary, pointerType }: PointerEvent): void {
+    if (isPrimary && pointerType === "touch") this.releaseTouches();
+  }
+
+  private releaseAll(): void {
+    this.heldKeys.clear();
+    this.releaseTouches();
+  }
+
+  private showSteer(): void {
+    if (!this.steerTouch || !this.steerPad) return;
+    const { left } = this.steerPad.getBoundingClientRect();
+    this.steerPad.style.setProperty("--origin", `${this.steerTouch.origin - left}px`);
+    this.steerPad.style.setProperty("--steer", String(this.steerTouch.steer));
   }
 }

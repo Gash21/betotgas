@@ -1,3 +1,4 @@
+import { buildOf, BUILDS } from "../../content/builds";
 import { OUTFITS } from "../../content/catalog";
 import { BODIES, dressedAs, HELMETS } from "../../content/rider-look";
 import type { Game } from "../../game/game";
@@ -20,11 +21,12 @@ export function createRiderPanel(game: Game): HTMLElement {
     createChoices({ id: "bodies", title: "Badan", choices: BODIES, current: () => worn().body, choose: (body) => change({ body }) }),
     createChoices({ id: "outfits", title: "Baju", choices: OUTFITS.all, current: () => worn().id, choose: (outfit) => change({ outfit }) }),
     createChoices({ id: "helmets", title: "Helm", choices: HELMETS, current: () => worn().helmet, choose: (helmet) => change({ helmet }) }),
+    createChoices({ id: "builds", title: "Postur", choices: BUILDS, current: () => buildOf(profile.build).id, choose: (build) => change({ build }) }),
   ];
   const refresh = () => {
     for (const row of rows) row.refresh();
-    const { body, name, helmet } = worn();
-    find(panel, "b").textContent = [nameOf(BODIES, body), name, `helm ${nameOf(HELMETS, helmet).toLowerCase()}`].join(", ");
+    const { body, name, helmet, build } = worn();
+    find(panel, "b").textContent = [`${nameOf(BODIES, body)} ${buildOf(build).name.toLowerCase()}`, name, `helm ${nameOf(HELMETS, helmet).toLowerCase()}`].join(", ");
   };
   panel.append(...rows.map(({ element }) => element));
   refresh();

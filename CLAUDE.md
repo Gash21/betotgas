@@ -77,6 +77,8 @@ Build the client, then start the server and open <http://127.0.0.1:8080>:
 
 `npm run dev` in `client` adds hot reload, and `jumpTo(700)` in its console moves the bike to 700 m. `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 7` fills a room with seven bots.
 
+`npm run phone` in `client` starts the game and its rooms for every phone on the same Wi-Fi and shows a QR code to scan. Add a query to open a route or feature, such as `npm run phone -- "?route=puncak"`. Use it on trusted networks only.
+
 ## Before a pull request
 
 Run the checks for the area you changed. CI runs all of them.
