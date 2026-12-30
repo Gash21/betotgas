@@ -7,6 +7,7 @@ import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
 import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
+import type { Posture } from "./poise";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
@@ -33,6 +34,8 @@ export interface RiderPose {
   look: number;
   /** Left out, the hands and feet rest. */
   hold?: ControlHold;
+  /** Left out, the back stays as it was drawn and the hips stay in place. */
+  posture?: Posture;
 }
 
 /** What the hands and feet do with the controls. */

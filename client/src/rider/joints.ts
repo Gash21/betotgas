@@ -20,8 +20,16 @@ export type RestJoints = Record<JointName, THREE.Vector3>;
 const STANDING_HIP_SHIFT = new THREE.Vector3(0, 0.2, -0.02);
 const SEATED_LEAN = THREE.MathUtils.degToRad(8);
 const STANDING_LEAN = THREE.MathUtils.degToRad(20);
-const STANDING_HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
-const STANDING_NOD = THREE.MathUtils.degToRad(8);
+/** Seen from how the back is drawn. `curl` bends the chest forward at the waist, `stretch` is how straight the arms are. */
+const RELAXED = { lean: THREE.MathUtils.degToRad(-7), curl: THREE.MathUtils.degToRad(9), stretch: 0.87 };
+const TUCKED = { lean: THREE.MathUtils.degToRad(20), curl: THREE.MathUtils.degToRad(15), stretch: 0.8 };
+const HIPS_FORWARD = 0.1;
+const HIPS_BACK = 0.09;
+/** The neck bends back as the chest goes down, so the head moves less than the collar. */
+const HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
+const LEAN_OF_HEAD_SHIFT = STANDING_LEAN - SEATED_LEAN;
+const MOST_HEAD_SHIFT = 1.7;
+const NOD = THREE.MathUtils.degToRad(8);
 const TORSO_TURN_SHARE = 0.6;
 const LONGEST_REACH = 0.97;
 const MOST_EXTRA_LEAN = 0.5;
@@ -29,6 +37,7 @@ const REACH_STEPS = 4;
 const ANKLE_HEIGHT = 0.12;
 const WRIST_FROM_GRIP = new THREE.Vector3(0.005, 0.023, 0.04);
 const SEATED_ELBOW = new THREE.Vector3(0.035, -0.12, 0.06);
+const TUCKED_ELBOW = new THREE.Vector3(0.075, -0.12, 0.03);
 const STANDING_ELBOW = new THREE.Vector3(0.127, 0, 0.04);
 const KNEE = new THREE.Vector3(0.06, 0.06, -0.16);
 /** Radians the bike leans when the rider hangs in as far as they go. */
@@ -112,7 +121,11 @@ export class Joints {
 
   solve(pose: RiderPose): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture } = pose;
+    const tuck = posture?.tuck ?? 0;
+    const sitting = (name: keyof typeof RELAXED) => THREE.MathUtils.lerp(RELAXED[name], TUCKED[name], tuck);
+    const seatedLean = posture ? sitting("lean") + posture.sway : SEATED_LEAN;
+    const curl = posture ? sitting("curl") * (1 - standing) : 0;
     const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
     const bend = THREE.MathUtils.clamp(bikeLean / FULL_LEAN, -1, 1);
     const toRight = bend * THREE.MathUtils.lerp(1, STANDING_HANGS_OUT, standing);
@@ -131,30 +144,42 @@ export class Joints {
       position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
       turn[`foot_${side}`].setFromEuler(this.angles.set(hold[`${side}Toe`], 0, 0));
     }
-    this.lowerHipsToReachFeet();
 
-    const longestArm = (this.armLength.upper + this.armLength.lower) * LONGEST_REACH;
+    const armLength = this.armLength.upper + this.armLength.lower;
+    const longestArm = armLength * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
-    const lean = THREE.MathUtils.lerp(SEATED_LEAN, STANDING_LEAN, standing);
+    const lean = THREE.MathUtils.lerp(seatedLean, STANDING_LEAN, standing);
+    const leanTo = (angle: number) => {
+      turn.torso.setFromEuler(this.angles.set(-angle, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
+      turn.chest.setFromEuler(this.angles.set(-angle - curl, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
+      this.carry("chest", turn.torso);
+      for (const side of SIDES) this.carryWithChest(`upper_arm_${side}`);
+    };
+    if (posture) {
+      position.torso.y += posture.lift * (1 - standing);
+      leanTo(lean);
+      position.torso.z += this.slideToBars(armLength * sitting("stretch")) * (1 - standing);
+    }
+    this.lowerHipsToReachFeet();
     let extraLean = 0;
     for (let step = 0; step < REACH_STEPS; step++) {
-      turn.torso.setFromEuler(this.angles.set(-lean - extraLean, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
+      leanTo(lean + extraLean);
       let missing = 0;
       for (const side of SIDES) {
-        this.carry(`upper_arm_${side}`, turn.torso);
         missing = Math.max(missing, position[`upper_arm_${side}`].distanceTo(position[`hand_${side}`]) - longestArm);
       }
       if (missing === 0) break;
       extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
     }
-    this.carry("chest", turn.torso);
-    turn.chest.copy(turn.torso);
-    this.carry("head", turn.torso);
-    position.head.addScaledVector(STANDING_HEAD_SHIFT, standing);
-    turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, -look, bikeLean * HEAD_STAYS_LEVEL));
+    this.carryWithChest("head");
+    const bowed = posture
+      ? THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT)
+      : standing;
+    position.head.addScaledVector(HEAD_SHIFT, bowed);
+    turn.head.setFromEuler(this.angles.set(-NOD * bowed, -look, bikeLean * HEAD_STAYS_LEVEL));
 
     for (const side of SIDES) {
-      this.pole.lerpVectors(SEATED_ELBOW, STANDING_ELBOW, standing);
+      this.pole.lerpVectors(SEATED_ELBOW, TUCKED_ELBOW, tuck).lerp(STANDING_ELBOW, standing);
       if (side === "right") this.pole.addScaledVector(THROTTLE_ELBOW, hold.throttle * (1 - standing));
       this.pole.x *= outward(side);
       this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
@@ -190,6 +215,24 @@ export class Joints {
     if (highestHip >= position.torso.y) return;
     position.torso.y = highestHip;
     for (const side of SIDES) this.carry(`thigh_${side}`);
+  }
+
+  /** Metres the hips move along the seat, positive to the back, until the arms span `wanted`. */
+  private slideToBars(wanted: number): number {
+    const { position } = this;
+    let slide = 0;
+    for (const side of SIDES) {
+      const shoulder = position[`upper_arm_${side}`];
+      const hand = position[`hand_${side}`];
+      const beside = (shoulder.x - hand.x) ** 2 + (shoulder.y - hand.y) ** 2;
+      slide += (hand.z + Math.sqrt(Math.max(wanted ** 2 - beside, 0)) - shoulder.z) / 2;
+    }
+    return THREE.MathUtils.clamp(slide, -HIPS_FORWARD, HIPS_BACK);
+  }
+
+  /** Moves a joint along with the chest. */
+  private carryWithChest(name: JointName): void {
+    this.position[name].copy(this.rest[name]).sub(this.rest.chest).applyQuaternion(this.turn.chest).add(this.position.chest);
   }
 
   /** Moves a joint along with the torso. */
