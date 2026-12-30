@@ -5,8 +5,10 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { Controls } from "../input/controls";
 import type { FriendPose } from "../net/friend-motion";
+import { Progress } from "../net/progress";
 import { Atmosphere } from "../render/atmosphere";
 import { CameraRig } from "../render/camera-rig";
+import { Mirrors } from "../render/mirrors";
 import { Stage } from "../render/stage";
 import { autopilotInput } from "../sim/ride/autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "../sim/ride/bike";
@@ -40,6 +42,8 @@ export class Game {
   readonly controls = new Controls();
   readonly events = new Events<GameEvents>();
   readonly roomMessages = new RoomMessages();
+  /** What the rider keeps between rides. Each feature has its own part, under its own name. */
+  readonly progress = new Progress();
   readonly rig: CameraRig;
   /** The first view that claims a frame wins. The chase camera is the fallback. */
   readonly cameraViews: CameraView[] = [];
@@ -58,6 +62,7 @@ export class Game {
 
   private readonly world: World;
   private readonly atmosphere: Atmosphere;
+  private readonly mirrors: Mirrors;
   private readonly frameListeners: FrameListener[] = [];
   private readonly rearWheel = new Vector3();
   private leftoverSeconds = 0;
@@ -66,7 +71,11 @@ export class Game {
   constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
     this.rig = new CameraRig(stage.camera);
     this.atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
-    stage.onQuality((quality) => this.atmosphere.setQuality(quality));
+    this.mirrors = new Mirrors(stage.renderer, stage.scene);
+    stage.onQuality((quality) => {
+      this.atmosphere.setQuality(quality);
+      this.mirrors.setQuality(quality);
+    });
     this.world = new World(this.road, models);
     this.bikeSpec = BIKES.get(profile.bike);
     this.telemetry = this.readTelemetry();
@@ -126,6 +135,7 @@ export class Game {
   run(): void {
     this.rig.snapTo(poseOf(this.ride, this.input));
     this.show("menu");
+    this.progress.start();
     this.stage.renderer.setAnimationLoop(() => this.frame());
   }
 
@@ -156,6 +166,7 @@ export class Game {
     }, seconds);
     this.atmosphere.update(camera, bike.root.position);
     for (const listener of this.frameListeners) listener(seconds, now);
+    bike.showInMirrors(this.mirrors.update(bike.rearView));
     stage.render(frameSeconds);
   }
 
