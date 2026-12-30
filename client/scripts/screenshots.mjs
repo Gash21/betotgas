@@ -21,7 +21,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 
-for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "", steer, thumbSteer, frames = SETTLE_FRAMES, width = 844, height = 390 } of scenes) {
+for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "", feature = "", hold, steer, thumbSteer, frames = SETTLE_FRAMES, width = 844, height = 390 } of scenes) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.on("pageerror", ({ message }) => errors.push(`${name}: ${message}`));
   // A fixed clock and fixed random numbers make two runs of the same code look the same.
@@ -33,14 +33,14 @@ for (const { name, s, speed, keys = [], settings = {}, bike = "matic", route = "
     window.advanceClock = (milliseconds) => (clock += milliseconds);
   });
   await page.addInitScript((choices) => localStorage.setItem("betotgas-settings", JSON.stringify(choices)), settings);
-  await page.goto(`${address}?route=${route}`);
+  await page.goto(`${address}?route=${route}&with=${feature}`);
   await page.waitForFunction(() => document.body.dataset.screen === "menu", null, { timeout: 90_000 });
   await page.fill("#rider-name", "Aris");
   await page.click("#tab-bike");
   await page.check(`#bikes input[value="${bike}"]`, { force: true });
   await page.click("#ride-alone");
   for (const key of keys) await page.keyboard.press(key);
-  if (steer) await page.keyboard.down(steer);
+  for (const key of [hold, steer]) if (key) await page.keyboard.down(key);
   if (thumbSteer) {
     const pad = await page.locator("#steer-pad").boundingBox();
     const [x, y] = [pad.x + pad.width / 2, pad.y + pad.height / 2];
