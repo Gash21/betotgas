@@ -26,7 +26,39 @@ const CLIFF: readonly (readonly [number, number])[] = [[5.8, -0.1], [7.5, 0.7], 
 const VALLEY: readonly (readonly [number, number])[] = [[5.8, -0.1], [8, -0.9], [12, -4], [20, -9.5]];
 const PAD_HEIGHT = -0.12;
 
+const CLIFF_ROUGHNESS = 1.1;
+
 const smoothstep = THREE.MathUtils.smoothstep;
+
+function seededRandom(seed: number): () => number {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+function latticeValue(x: number, y: number): number {
+  let hash = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
+}
+
+/** Smooth noise from 0 to 1 with one bump per unit. It tiles after `period` units. */
+function noise(x: number, y: number, period = 65536): number {
+  const column = Math.floor(x);
+  const row = Math.floor(y);
+  const x1 = x - column;
+  const y1 = y - row;
+  const across = x1 * x1 * (3 - 2 * x1);
+  const along = y1 * y1 * (3 - 2 * y1);
+  const left = ((column % period) + period) % period;
+  const top = ((row % period) + period) % period;
+  const right = left + 1 === period ? 0 : left + 1;
+  const bottom = top + 1 === period ? 0 : top + 1;
+  const upper = latticeValue(left, top) * (1 - across) + latticeValue(right, top) * across;
+  const lower = latticeValue(left, bottom) * (1 - across) + latticeValue(right, bottom) * across;
+  return upper * (1 - along) + lower * along;
+}
 
 export interface Terrain {
   mesh: THREE.Mesh;
@@ -55,6 +87,10 @@ export function bankHeight(pads: readonly RoadsidePad[], s: number, d: number): 
     if (distance > to) continue;
     height = THREE.MathUtils.lerp(fromHeight, toHeight, Math.max((distance - from) / (to - from), 0));
     break;
+  }
+  if (side > 0) {
+    const roughShare = smoothstep(distance, 6, 9) * (1 - smoothstep(distance, 19, 25));
+    height += (noise(s / 9, distance / 6) - 0.5) * CLIFF_ROUGHNESS * roughShare;
   }
   const flat = distance < 13 ? padShare(pads, s, side) : padShare(pads, s, side) * (1 - smoothstep(distance, 13, 18));
   return THREE.MathUtils.lerp(height, PAD_HEIGHT, flat);
@@ -141,21 +177,36 @@ interface RibbonPoint {
   y: number;
 }
 
+interface RibbonOptions {
+  height?: (s: number, d: number) => number;
+  /** Red, green, blue and, for a see-through material, alpha. */
+  color?: (s: number, d: number) => number[];
+  /** Metres across and along by default, so a texture sets its own size with `repeat`. */
+  uv?: (s: number, across: number) => [number, number];
+}
+
 function ribbon(
   road: Road, points: RibbonPoint[], from: number, to: number, spacing: number,
-  extraHeight: (s: number, d: number) => number = () => 0,
+  { height = () => 0, color, uv = (s, across) => [across, s] }: RibbonOptions = {},
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
   const steps = Math.ceil((to - from) / spacing);
   const width = points.length;
   for (let step = 0; step <= steps; step++) {
     const s = Math.min(from + step * spacing, to);
+    let across = 0;
+    let previous: RibbonPoint | undefined;
     points.forEach(({ d, y }, index) => {
       const world = road.toWorld(s, d);
-      positions.push(world.x, world.y + y + extraHeight(s, d), world.z);
-      uvs.push(d / 4, s / 4);
+      const point = { d, y: y + height(s, d) };
+      if (previous) across += Math.hypot(point.d - previous.d, point.y - previous.y);
+      previous = point;
+      positions.push(world.x, world.y + point.y, world.z);
+      uvs.push(...uv(s, across));
+      if (color) colors.push(...color(s, d));
       if (step < steps && index + 1 < width) {
         const corner = step * width + index;
         indices.push(corner, corner + 1, corner + width, corner + 1, corner + width + 1, corner + width);
@@ -165,92 +216,368 @@ function ribbon(
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  if (color) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, (colors.length * 3) / positions.length));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
-function groundTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#4a4a2a";
-  context.fillRect(0, 0, 256, 256);
-  for (let blade = 0; blade < 5000; blade++) {
-    context.fillStyle = `hsl(${45 + Math.random() * 45} ${25 + Math.random() * 20}% ${14 + Math.random() * 22}% / 0.7)`;
-    context.fillRect(Math.random() * 256, Math.random() * 256, 2, 2 + Math.random() * 7);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
+type Paint = (context: CanvasRenderingContext2D, random: () => number) => void;
 
-function asphaltTexture(): THREE.CanvasTexture {
+function paintTexture(width: number, height: number, metres: readonly [number, number], paint: Paint): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#8b8d90";
-  context.fillRect(0, 0, 256, 256);
-  for (let grain = 0; grain < 9000; grain++) {
-    const shade = 95 + Math.random() * 90;
-    context.fillStyle = `rgba(${shade},${shade},${shade + 3},0.45)`;
-    context.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6);
-  }
+  canvas.width = width;
+  canvas.height = height;
+  paint(canvas.getContext("2d", { willReadFrequently: true })!, seededRandom(width + height));
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1 / metres[0], 1 / metres[1]);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
+/** Sets every pixel from a function of its place, where both sides run from 0 to 1. */
+function fillPixels(context: CanvasRenderingContext2D, pixel: (u: number, v: number) => readonly number[]): void {
+  const { width, height } = context.canvas;
+  const image = context.createImageData(width, height);
+  for (let index = 0; index < width * height; index++) {
+    const color = pixel((index % width) / width, Math.floor(index / width) / height);
+    image.data[index * 4] = color[0]!;
+    image.data[index * 4 + 1] = color[1]!;
+    image.data[index * 4 + 2] = color[2]!;
+    image.data[index * 4 + 3] = color[3] ?? 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+const GROUND_TILE = 4;
+
+function groundTexture(): THREE.CanvasTexture {
+  return paintTexture(512, 512, [GROUND_TILE, GROUND_TILE], (context, random) => {
+    fillPixels(context, (u, v) => {
+      const light = 0.75 + 0.5 * noise(u * 24, v * 24, 24);
+      return [78 * light, 74 * light, 45 * light];
+    });
+    for (let blade = 0; blade < 15000; blade++) {
+      context.fillStyle = `hsl(${45 + random() * 45} ${25 + random() * 20}% ${14 + random() * 24}% / 0.7)`;
+      context.fillRect(random() * 512, random() * 512, 2, 2 + random() * 9);
+    }
+  });
+}
+
+/** Red-brown mountain soil with layers of harder rock. */
+function cliffTexture(): THREE.CanvasTexture {
+  return paintTexture(512, 512, [GROUND_TILE, GROUND_TILE], (context) => {
+    fillPixels(context, (u, v) => {
+      const bend = noise(u * 4, v * 4, 4);
+      const layer = noise(u * 16 + bend * 3, v * 4, 16);
+      const lump = noise(u * 16, v * 16, 16);
+      const grit = noise(u * 128, v * 128, 128);
+      const crack = smoothstep(Math.abs(noise(u * 8 + 3, v * 8, 8) - 0.5), 0, 0.035);
+      const light = (0.45 + 0.4 * layer + 0.3 * lump + 0.3 * grit) * (0.62 + 0.38 * crack);
+      const rock = smoothstep(layer, 0.45, 0.7);
+      return [
+        THREE.MathUtils.lerp(132, 128, rock) * light,
+        THREE.MathUtils.lerp(102, 118, rock) * light,
+        THREE.MathUtils.lerp(74, 102, rock) * light,
+      ];
+    });
+  });
+}
+
+const ASPHALT_PIXELS = 512;
+const ASPHALT_TILE = 2;
+
+/** Stones in bitumen, small and even enough that the tile cannot be seen. */
+function asphaltTexture(): THREE.CanvasTexture {
+  return paintTexture(ASPHALT_PIXELS, ASPHALT_PIXELS, [ASPHALT_TILE, ASPHALT_TILE], (context, random) => {
+    context.fillStyle = "#77787a";
+    context.fillRect(0, 0, ASPHALT_PIXELS, ASPHALT_PIXELS);
+    for (let stone = 0; stone < 26000; stone++) {
+      const shade = 88 + random() * 100;
+      const size = 1.2 + random() * 2.2;
+      const x = random() * ASPHALT_PIXELS;
+      const y = random() * ASPHALT_PIXELS;
+      context.fillStyle = `rgba(${shade},${shade},${shade * (0.94 + random() * 0.08)},0.75)`;
+      for (const left of x + size > ASPHALT_PIXELS ? [x, x - ASPHALT_PIXELS] : [x]) {
+        for (const top of y + size > ASPHALT_PIXELS ? [y, y - ASPHALT_PIXELS] : [y]) context.fillRect(left, top, size, size);
+      }
+    }
+  });
+}
+
+/** Light stones stand up, dark bitumen lies deeper. */
+function reliefOf(source: THREE.CanvasTexture, strength: number): THREE.CanvasTexture {
+  const { width, height } = source.image;
+  const { data } = source.image.getContext("2d")!.getImageData(0, 0, width, height);
+  const heightAt = (x: number, y: number) => data[(((y + height) % height) * width + ((x + width) % width)) * 4]! / 255;
+  const relief = paintTexture(width, height, [1, 1], (context) => {
+    fillPixels(context, (u, v) => {
+      const x = Math.round(u * width);
+      const y = Math.round(v * height);
+      const right = (heightAt(x - 1, y) - heightAt(x + 1, y)) * strength;
+      const up = (heightAt(x, y + 1) - heightAt(x, y - 1)) * strength;
+      const length = Math.hypot(right, up, 1);
+      return [127.5 + (127.5 * right) / length, 127.5 + (127.5 * up) / length, 127.5 + 127.5 / length];
+    });
+  });
+  relief.repeat.copy(source.repeat);
+  relief.colorSpace = THREE.NoColorSpace;
+  return relief;
+}
+
+/** White paint, with holes where tyres and rain took it off. */
+function paintWearTexture(): THREE.CanvasTexture {
+  return paintTexture(256, 256, [1.85, 1.85], (context) => {
+    fillPixels(context, (u, v) => {
+      const patch = noise(u * 10, v * 10, 10);
+      const grit = noise(u * 85, v * 85, 85);
+      const left = smoothstep(patch * 0.55 + grit * 0.45, 0.24, 0.44);
+      const dirt = 205 + 45 * noise(u * 20, v * 20, 20);
+      return [dirt, dirt * 0.985, dirt * 0.93, 255 * left];
+    });
+  });
+}
+
+const DAMAGE_CELL = 512;
+
+/** Four kinds of damage in one picture: a long crack, crazed tarmac, a sealed crack and a repaired patch. */
+function damageTexture(): THREE.CanvasTexture {
+  const texture = paintTexture(DAMAGE_CELL * 2, DAMAGE_CELL * 2, [1, 1], (context, random) => {
+    const wander = (x: number, y: number, length: number, turn: number, width: number, branches: number) => {
+      let heading = Math.PI / 2 + (random() - 0.5) * 0.5;
+      for (let walked = 0; walked < length; walked += 9) {
+        const nextX = x + Math.cos(heading) * 9;
+        const nextY = y + Math.sin(heading) * 9;
+        context.lineWidth = width * (0.5 + random() * 0.8);
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(nextX, nextY);
+        context.stroke();
+        [x, y] = [nextX, nextY];
+        heading += (random() - 0.5) * turn + (Math.PI / 2 - heading) * 0.12;
+        if (random() < branches) wander(x, y, Math.min(length - walked, 90) * random(), turn * 1.6, width * 0.6, 0);
+      }
+    };
+    const inCell = (column: number, row: number, draw: () => void) => {
+      context.save();
+      context.translate(column * DAMAGE_CELL, row * DAMAGE_CELL);
+      context.beginPath();
+      context.rect(12, 12, DAMAGE_CELL - 24, DAMAGE_CELL - 24);
+      context.clip();
+      draw();
+      context.restore();
+    };
+    context.lineCap = "round";
+    inCell(0, 0, () => {
+      context.strokeStyle = "rgba(20,19,18,0.85)";
+      wander(250, 24, 450, 1.1, 4, 0.16);
+    });
+    inCell(1, 0, () => {
+      const cells = 11;
+      const knots = Array.from({ length: (cells + 1) ** 2 }, (_, index) => ({
+        x: 40 + ((index % (cells + 1)) + (random() - 0.5) * 0.8) * 39,
+        y: 40 + (Math.floor(index / (cells + 1)) + (random() - 0.5) * 0.8) * 39,
+      }));
+      knots.forEach((from, index) => {
+        const right = index % (cells + 1) < cells ? knots[index + 1] : undefined;
+        for (const to of [right, knots[index + cells + 1]]) {
+          if (!to) continue;
+          const fromCentre = Math.hypot(from.x - 256, from.y - 256) / 230 + (random() - 0.5) * 0.4;
+          if (fromCentre > 1) continue;
+          context.strokeStyle = `rgba(20,19,18,${0.85 * (1 - fromCentre * 0.7)})`;
+          context.lineWidth = 1.5 + random() * 2.5;
+          context.beginPath();
+          context.moveTo(from.x, from.y);
+          context.lineTo((from.x + to.x) / 2 + (random() - 0.5) * 12, (from.y + to.y) / 2 + (random() - 0.5) * 12);
+          context.lineTo(to.x, to.y);
+          context.stroke();
+        }
+      });
+    });
+    inCell(0, 1, () => {
+      context.strokeStyle = "rgba(24,23,23,0.9)";
+      wander(256, 24, 450, 0.5, 15, 0);
+    });
+    inCell(1, 1, () => {
+      context.fillStyle = "rgba(30,30,32,0.42)";
+      context.strokeStyle = "rgba(20,20,20,0.75)";
+      context.lineWidth = 7;
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(40, 46);
+      context.lineTo(468, 36);
+      context.lineTo(474, 470);
+      context.lineTo(34, 476);
+      context.closePath();
+      context.fill();
+      context.stroke();
+    });
+  });
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+const RAIL_PANEL = 4;
+const RAIL_PANELS_IN_TEXTURE = 4;
+const RAIL_GIRTH = 0.52;
+
+/** Zinc panels bolted together at every post, with rust that starts at the bolts and the lower edge. */
+function railTexture(): THREE.CanvasTexture {
+  const length = 2048;
+  const panel = length / RAIL_PANELS_IN_TEXTURE;
+  return paintTexture(64, length, [RAIL_GIRTH, RAIL_PANEL * RAIL_PANELS_IN_TEXTURE], (context) => {
+    fillPixels(context, (u, v) => {
+      const toJoint = Math.abs(((v * RAIL_PANELS_IN_TEXTURE + 0.5) % 1) - 0.5) * RAIL_PANEL;
+      const blotch = noise(u * 4, v * 128, 128) * 0.6 + noise(u * 16, v * 512, 512) * 0.4;
+      const nearSource = 0.2 * (1 - smoothstep(toJoint, 0, 0.5)) + 0.16 * (1 - smoothstep(u, 0, 0.3));
+      const rust = smoothstep(blotch + nearSource, 0.8, 0.98) * 0.7;
+      const zinc = 178 + 50 * noise(u * 8, v * 256, 256) - 45 * (1 - smoothstep(u, 0, 0.35));
+      return [
+        THREE.MathUtils.lerp(zinc, 122, rust),
+        THREE.MathUtils.lerp(zinc, 74, rust),
+        THREE.MathUtils.lerp(zinc * 0.98, 44, rust),
+      ];
+    });
+    for (let joint = 0; joint <= RAIL_PANELS_IN_TEXTURE; joint++) {
+      context.fillStyle = "rgba(45,42,38,0.8)";
+      context.fillRect(0, joint * panel + 18, 64, 2);
+      for (const across of [16, 46]) {
+        for (const along of [-10, 8]) {
+          context.beginPath();
+          context.arc(across, joint * panel + along, 2.4, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+    }
+  });
+}
+
+/** Dust at the edges, tyres polishing two tracks in each lane, and patches from many years. */
+function tarmacShade(s: number, d: number): number[] {
+  const track = Math.exp(-(((Math.abs(Math.abs(d) - 1.6) - 0.75) / 0.32) ** 2));
+  const edge = smoothstep(Math.abs(d) + noise(s / 3, d) * 0.5, 2.8, 3.5);
+  const light = 0.8 + 0.34 * noise(s / 17, d / 3 + 40) + 0.16 * noise(s / 5, d + 80) - 0.1 * track;
+  return [light + edge * 0.16, light + edge * 0.09, light - edge * 0.03];
+}
+
+function damageGeometry(road: Road): THREE.BufferGeometry {
+  const random = seededRandom(11);
+  const pieces: THREE.BufferGeometry[] = [];
+  for (let s = 6; s < road.length - 8; s += 3 + random() * 9) {
+    const kind = Math.floor(random() * 4);
+    const width = 1 + random() * 0.9;
+    const length = width * (1.6 + random() * 1.2);
+    const center = (random() - 0.5) * 2 * (TARMAC_HALF_WIDTH - 0.3 - width / 2);
+    const mirror = random() < 0.5;
+    const strength = 0.5 + random() * 0.45;
+    if (road.route.speedBumps.some((bump) => bump > s - 1 && bump < s + length + 1)) continue;
+    const points = [{ d: center - width / 2, y: 0.005 }, { d: center + width / 2, y: 0.005 }];
+    const start = s;
+    pieces.push(ribbon(road, points, s, s + length, 1, {
+      color: () => [1, 1, 1, strength],
+      uv: (at, across) => {
+        const u = mirror ? 1 - across / width : across / width;
+        return [((kind % 2) + u) / 2, (Math.floor(kind / 2) + (at - start) / length) / 2];
+      },
+    }));
+  }
+  return mergeGeometries(pieces);
+}
+
+/** Grass on gentle ground and bare rock on steep ground, in one draw call. */
+function vergeMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ map: groundTexture(), vertexColors: true });
+  const cliffMap = { value: cliffTexture() };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.cliffMap = cliffMap;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float rockShare;\nvarying float vRockShare;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRockShare = rockShare;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D cliffMap;\nvarying float vRockShare;")
+      .replace(
+        "#include <map_fragment>",
+        "diffuseColor.rgb *= mix(texture2D(map, vMapUv).rgb, texture2D(cliffMap, vMapUv).rgb, vRockShare);",
+      );
+  };
+  return material;
+}
+
+function bankGeometry(road: Road, offsets: number[]): THREE.BufferGeometry {
+  const { stops } = road.route;
+  const rockShares: number[] = [];
+  const geometry = ribbon(road, offsets.map((d) => ({ d, y: 0 })), 0, road.length, 2, {
+    height: (s, d) => bankHeight(stops, s, d),
+    color: (s, d) => {
+      const steepness = Math.abs(bankHeight(stops, s, d + 0.4) - bankHeight(stops, s, d - 0.4)) / 0.8;
+      rockShares.push(smoothstep(steepness + (noise(s / 7, d / 3) - 0.5) * 0.9, 0.5, 0.85));
+      const light = 0.75 + 0.5 * noise(s / 11, d / 5 + 20);
+      const dry = noise(s / 23, d / 9 + 60);
+      return [light * (0.9 + 0.25 * dry), light, light * (1 - 0.2 * dry)];
+    },
+  });
+  geometry.setAttribute("rockShare", new THREE.Float32BufferAttribute(rockShares, 1));
+  return geometry;
+}
+
 export function createRoadSurface(road: Road): THREE.Group {
-  const { speedBumps, stops, wetZone } = road.route;
+  const { speedBumps, wetZone } = road.route;
   const group = new THREE.Group();
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
     group.add(mesh);
+    return mesh;
   };
   const strip = (center: number, width: number, y: number): RibbonPoint[] => [
     { d: center - width / 2, y },
     { d: center + width / 2, y },
   ];
 
-  const asphalt = asphaltTexture();
-  const dry = new THREE.MeshStandardMaterial({ map: asphalt, color: 0x86827c, roughness: 0.55 });
-  const wet = new THREE.MeshStandardMaterial({ map: asphalt, color: 0x565452, roughness: 0.3, metalness: 0.15 });
-  const verge = new THREE.MeshLambertMaterial({ map: groundTexture() });
-  const paint = new THREE.MeshLambertMaterial({ color: 0xf1eee2, polygonOffset: true, polygonOffsetFactor: -2 });
-  const tarmac = strip(0, TARMAC_HALF_WIDTH * 2, 0);
-  add(ribbon(road, tarmac, 0, wetZone.start, 2), dry);
-  add(ribbon(road, tarmac, wetZone.start, wetZone.end, 2), wet);
-  add(ribbon(road, tarmac, wetZone.end, road.length, 2), dry);
-
-  const bank = (offsets: number[]) =>
-    ribbon(road, offsets.map((d) => ({ d, y: 0 })), 0, road.length, 3, (s, d) => bankHeight(stops, s, d));
-  add(bank([TARMAC_HALF_WIDTH, 5.8, 7.5, 10, 14, 19, 25]), verge);
-  add(bank([-20, -16, -12, -8, -5.8, -TARMAC_HALF_WIDTH]), verge);
-
-  for (const side of [-1, 1]) {
-    add(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), 0, road.length, 2), paint);
-  }
-  const dashes: THREE.BufferGeometry[] = [];
-  for (let s = 0; s + 3 < road.length; s += 8) dashes.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5));
-  add(mergeGeometries(dashes), paint);
-
-  const rail = new THREE.MeshStandardMaterial({
-    color: 0xc9ced1, metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide,
+  const map = asphaltTexture();
+  const normalMap = reliefOf(map, 1.6);
+  const tarmac = { map, normalMap, vertexColors: true };
+  const dry = new THREE.MeshStandardMaterial({ ...tarmac, color: 0x8d8982, roughness: 0.68 });
+  const wet = new THREE.MeshStandardMaterial({
+    ...tarmac, color: 0x565452, roughness: 0.3, metalness: 0.15, normalScale: new THREE.Vector2(0.35, 0.35),
   });
+  const lanes = [-3.2, -2.75, -2.35, -1.6, -0.85, 0, 0.85, 1.6, 2.35, 2.75, 3.2].map((d) => ({ d, y: 0 }));
+  const surface = { color: tarmacShade };
+  add(ribbon(road, lanes, 0, wetZone.start, 2, surface), dry);
+  add(ribbon(road, lanes, wetZone.start, wetZone.end, 2, surface), wet);
+  add(ribbon(road, lanes, wetZone.end, road.length, 2, surface), dry);
+
+  const verge = vergeMaterial();
+  add(bankGeometry(road, [TARMAC_HALF_WIDTH, 4.6, 5.8, 6.6, 7.5, 8.7, 10, 12, 14, 16.5, 19, 22, 25]), verge);
+  add(bankGeometry(road, [-20, -16, -12, -10, -8, -5.8, -4.6, -TARMAC_HALF_WIDTH]), verge);
+
+  // Drawn before other see-through things, so rain and spray stay in front of the road.
+  const flat = { transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true };
+  const damage = new THREE.MeshLambertMaterial({ ...flat, map: damageTexture(), polygonOffsetFactor: -1 });
+  add(damageGeometry(road), damage).renderOrder = -2;
+
+  const paint = new THREE.MeshLambertMaterial({ ...flat, map: paintWearTexture(), polygonOffsetFactor: -2 });
+  const worn = { color: (s: number, d: number) => [1, 1, 1, 0.55 + 0.45 * smoothstep(noise(s / 6, d + 100), 0.2, 0.6)] };
+  const lines: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
-    const profile = [
-      { d: side * RAIL_OFFSET, y: RAIL_BOTTOM },
-      { d: side * (RAIL_OFFSET - 0.06), y: (RAIL_BOTTOM + RAIL_TOP) / 2 },
-      { d: side * RAIL_OFFSET, y: RAIL_TOP },
-    ];
-    add(ribbon(road, profile, 0, road.length, 3), rail);
+    lines.push(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), 0, road.length, 2, worn));
   }
-  group.add(createRailPosts(road, rail));
+  for (let s = 0; s + 3 < road.length; s += 8) lines.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5, worn));
+  add(mergeGeometries(lines), paint).renderOrder = -1;
+
+  const zinc = { color: 0xd3d6d6, metalness: 0.35, roughness: 0.55 };
+  const rail = new THREE.MeshStandardMaterial({ ...zinc, map: railTexture(), side: THREE.DoubleSide });
+  const waves = [[0, 0], [0.12, 0.07], [0.3, 0.07], [0.44, 0.01], [0.56, 0.01], [0.7, 0.07], [0.88, 0.07], [1, 0]] as const;
+  for (const side of [-1, 1]) {
+    const profile = waves.map(([share, bulge]) => ({
+      d: side * (RAIL_OFFSET - bulge),
+      y: THREE.MathUtils.lerp(RAIL_BOTTOM, RAIL_TOP, share),
+    }));
+    add(ribbon(road, profile, 0, road.length, 2), rail);
+  }
+  group.add(createRailPosts(road, new THREE.MeshStandardMaterial({ ...zinc, color: 0x8f908d })));
 
   const yellow = new THREE.MeshLambertMaterial({ color: 0xf2b714 });
   const black = new THREE.MeshLambertMaterial({ color: 0x1b1c1e });
@@ -270,14 +597,14 @@ export function createRoadSurface(road: Road): THREE.Group {
 }
 
 function createRailPosts(road: Road, material: THREE.Material): THREE.InstancedMesh {
-  const spacing = 4;
-  const count = Math.floor(road.length / spacing) * 2;
+  const count = Math.floor(road.length / RAIL_PANEL) * 2;
   const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), material, count);
   const matrix = new THREE.Matrix4();
   for (let index = 0; index < count; index++) {
     const side = index % 2 ? 1 : -1;
-    const world = road.toWorld(Math.floor(index / 2) * spacing, side * (RAIL_OFFSET + 0.08));
-    posts.setMatrixAt(index, matrix.makeTranslation(world.x, world.y + 0.27, world.z));
+    const s = Math.floor(index / 2) * RAIL_PANEL;
+    const world = road.toWorld(s, side * (RAIL_OFFSET + 0.08));
+    posts.setMatrixAt(index, matrix.makeRotationY(-road.at(s).heading).setPosition(world.x, world.y + 0.27, world.z));
   }
   return posts;
 }
