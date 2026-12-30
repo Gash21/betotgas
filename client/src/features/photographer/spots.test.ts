@@ -35,14 +35,27 @@ describe("Judge", () => {
 
   it("remembers a mistake made on the way to the spot", () => {
     const at = (s: number, flaw: Partial<RideState>) => (now: number) => (Math.abs(now - s) < 1 ? flaw : {});
-    expect(ride(new Judge(spots), at(first.shotAt - 20, { rearSlide: 0.6 }))).toEqual(["slid"]);
+    expect(ride(new Judge(spots), at(first.shotAt - 20, { rearSlide: 0.8 }))).toEqual(["slid"]);
     expect(ride(new Judge(spots), at(first.shotAt - 20, { d: 4 }))).toEqual(["off-road"]);
-    expect(ride(new Judge(spots), at(first.shotAt - 20, { crashSecondsLeft: 1 }))).toEqual(["crashed"]);
     expect(ride(new Judge(spots), () => ({ speed: 5 }))).toEqual(["slow"]);
   });
 
+  it("does not care about a small slide", () => {
+    expect(ride(new Judge(spots), () => ({ rearSlide: 0.4 }))).toEqual(["clean"]);
+  });
+
+  it("takes one picture of a crash near the photographer, once the bike lies down", () => {
+    const fallAt = (from: number) => (s: number) => (s < from || s > from + 5 ? {} : { crashSecondsLeft: 2.2 - (s - from) * 0.4 });
+    for (const from of [first.shotAt - 15, first.shotAt - 2, first.shotAt + 5]) {
+      const verdicts = ride(new Judge(spots), fallAt(from));
+      expect(verdicts.filter((verdict) => verdict === "crashed")).toHaveLength(1);
+      expect(verdicts.at(-1)).toBe("crashed");
+    }
+    expect(ride(new Judge(spots), fallAt(first.shotAt - 60))).toEqual(["clean"]);
+  });
+
   it("forgets a mistake made long before the bend", () => {
-    expect(ride(new Judge(spots), (s) => (s < first.shotAt - 60 ? { rearSlide: 0.6 } : {}))).toEqual(["clean"]);
+    expect(ride(new Judge(spots), (s) => (s < first.shotAt - 60 ? { rearSlide: 0.8 } : {}))).toEqual(["clean"]);
   });
 
   it("takes the picture again after a restart, and none when the bike jumps", () => {

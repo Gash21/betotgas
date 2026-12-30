@@ -7,8 +7,12 @@ const SHORTEST_GAP = 150;
 const STAND_OFFSET = 5.4;
 const SHOT_DISTANCE = 10;
 const WATCHED_METRES = 35;
+/** How far on either side of the photographer a crash still makes a good picture. */
+const CRASH_REACH = 50;
+/** Once this much of the crash is left, the bike lies flat. */
+const LYING_SECONDS_LEFT = 1.5;
 const SLOWEST_SPEED = 9;
-const VISIBLE_SLIDE = 0.35;
+const VISIBLE_SLIDE = 0.6;
 const LONGEST_FRAME_METRES = 10;
 
 export interface Spot {
@@ -19,8 +23,9 @@ export interface Spot {
   shotAt: number;
 }
 
-export type Flaw = "crashed" | "slid" | "off-road" | "slow";
-export type Verdict = "clean" | Flaw;
+export type Verdict = "clean" | "slid" | "crashed" | "slow" | "off-road";
+
+export const isWorthAPhoto = (verdict: Verdict) => verdict !== "slow" && verdict !== "off-road";
 
 /** The outside of tight and dry bends, where a leaning bike comes straight at the lens. */
 export function spotsOn(road: Road): Spot[] {
@@ -43,32 +48,45 @@ export function nearestSpot(spots: readonly Spot[], s: number): Spot | undefined
   return spots.reduce<Spot | undefined>((best, spot) => (!best || Math.abs(spot.s - s) < Math.abs(best.s - s) ? spot : best), undefined);
 }
 
-/** Watches the bike come up to each spot and judges it once, when it is time for the picture. */
+/** Watches the bike near each spot and says when to take a picture, or why there is none. */
 export class Judge {
   private lastS = Infinity;
-  private flaw: Flaw | null = null;
+  private hasSlid = false;
+  private wasOffRoad = false;
+  /** Riding on after a fall is slow, which is not worth a remark. */
+  private crashSpot: Spot | null = null;
 
   constructor(private readonly spots: readonly Spot[]) {}
 
   watch({ s, d, speed, crashSecondsLeft, frontSlide, rearSlide }: RideState): Verdict | null {
-    const moved = s - this.lastS;
     const before = this.lastS;
     this.lastS = s;
-    if (moved < 0 || moved > LONGEST_FRAME_METRES) {
-      this.flaw = null;
+    if (s < before || s - before > LONGEST_FRAME_METRES) {
+      this.crashSpot = null;
+      this.forget();
       return null;
     }
-    const spot = this.spots.find(({ shotAt }) => shotAt > before && shotAt - WATCHED_METRES <= s);
-    if (!spot) {
-      this.flaw = null;
+    const spot = nearestSpot(this.spots, s);
+    if (!spot || spot === this.crashSpot) return null;
+    if (crashSecondsLeft > 0) {
+      if (crashSecondsLeft > LYING_SECONDS_LEFT || Math.abs(s - spot.s) > CRASH_REACH) return null;
+      this.crashSpot = spot;
+      this.forget();
+      return "crashed";
+    }
+    if (s < spot.shotAt - WATCHED_METRES || before >= spot.shotAt) {
+      this.forget();
       return null;
     }
-    if (crashSecondsLeft > 0) this.flaw = "crashed";
-    else if (Math.max(frontSlide, rearSlide) > VISIBLE_SLIDE) this.flaw ??= "slid";
-    else if (Math.abs(d) > TARMAC_HALF_WIDTH) this.flaw ??= "off-road";
+    this.hasSlid ||= Math.max(frontSlide, rearSlide) > VISIBLE_SLIDE;
+    this.wasOffRoad ||= Math.abs(d) > TARMAC_HALF_WIDTH;
     if (s < spot.shotAt) return null;
-    const verdict = this.flaw ?? (speed < SLOWEST_SPEED ? "slow" : "clean");
-    this.flaw = null;
+    const verdict = this.wasOffRoad ? "off-road" : speed < SLOWEST_SPEED ? "slow" : this.hasSlid ? "slid" : "clean";
+    this.forget();
     return verdict;
+  }
+
+  private forget(): void {
+    this.hasSlid = this.wasOffRoad = false;
   }
 }

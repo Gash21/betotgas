@@ -13,16 +13,16 @@ function save(photo: Photo, url: string): void {
 /** The photos on this phone. Only the share button sends one anywhere. */
 export function createAlbumScreen(album: Album): HTMLDialogElement {
   const screen = build<HTMLDialogElement>(`
-    <dialog id="album" aria-label="Album foto">
+    <dialog id="album" aria-label="Album pamer">
       <div id="album-photos"></div>
       <div id="album-large" hidden>
         <img alt="Foto pilihan" />
-        <button type="button" id="album-share" class="primary">Bagikan</button>
+        <button type="button" id="album-share" class="primary">Pamerin</button>
         <button type="button" id="album-save">Simpan</button>
         <button type="button" id="album-delete">Hapus</button>
         <button type="button" id="album-back">Kembali</button>
       </div>
-      <p>Foto cuma ada di HP ini, maksimal ${ALBUM_SIZE} yang terbaru.</p>
+      <p>Aib lo aman, cuma ada di HP ini. Muat ${ALBUM_SIZE} foto, yang paling jadul digusur.</p>
       <button type="button" id="album-close">Tutup</button>
     </dialog>`);
   const grid = find(screen, "#album-photos");
@@ -76,7 +76,7 @@ export function createAlbumScreen(album: Album): HTMLDialogElement {
   remove.addEventListener("click", () => {
     if (!chosen) return;
     if (remove.textContent === "Hapus") {
-      remove.textContent = "Yakin hapus?";
+      remove.textContent = "Yakin hapus? Kenangan lho";
       return;
     }
     album.remove(chosen.id);

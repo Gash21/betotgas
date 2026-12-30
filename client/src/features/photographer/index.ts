@@ -1,21 +1,15 @@
 import "./style.css";
 import type { Feature } from "../../game/feature";
-import { build, showNotice, slots } from "../../game/shell";
+import { build, find, showNotice, slots } from "../../game/shell";
 import { Album } from "./album";
 import { createAlbumScreen } from "./album-screen";
 import { PhotographerFigure } from "./figure";
+import { captionFor } from "./captions";
 import { takePhoto } from "./shoot";
-import { Judge, nearestSpot, spotsOn, type Flaw } from "./spots";
+import { isWorthAPhoto, Judge, nearestSpot, spotsOn } from "./spots";
 
 const VISIBLE_DISTANCE = 90;
-const PREVIEW_MS = 3000;
-
-/** A crash already has its own message. */
-const REASONS: Record<Exclude<Flaw, "crashed">, string> = {
-  slid: "Nggak jadi difoto: ban selip",
-  "off-road": "Nggak jadi difoto: keluar aspal",
-  slow: "Nggak jadi difoto: kepelanan",
-};
+const PREVIEW_MS = 3500;
 
 export default {
   mount(game) {
@@ -26,13 +20,14 @@ export default {
     const figure = new PhotographerFigure(game.models);
     stage.scene.add(figure.root);
 
-    const preview = build<HTMLImageElement>(`<img id="photo-preview" alt="Foto kamu di tikungan" hidden />`);
+    const preview = build(`<figure id="photo-preview" hidden><img alt="Foto lo di tikungan" /><figcaption></figcaption></figure>`);
+    const image = find<HTMLImageElement>(preview, "img");
     slots.hud.append(preview);
     let previewTimer: ReturnType<typeof setTimeout> | undefined;
     const hidePreview = () => {
       clearTimeout(previewTimer);
       preview.hidden = true;
-      URL.revokeObjectURL(preview.src);
+      URL.revokeObjectURL(image.src);
     };
 
     const screen = createAlbumScreen(album);
@@ -46,17 +41,18 @@ export default {
     album.watch(() => {
       for (const button of buttons) {
         button.hidden = album.photos.length === 0;
-        button.textContent = `Album foto (${album.photos.length})`;
+        button.textContent = `Album pamer (${album.photos.length})`;
       }
     });
 
-    const shoot = async () => {
+    const shoot = async (caption: string) => {
       figure.fire();
-      const picture = await takePhoto(game, figure);
+      const picture = await takePhoto(game, figure, caption);
       if (!picture) return;
       album.add(picture);
       hidePreview();
-      preview.src = URL.createObjectURL(picture);
+      image.src = URL.createObjectURL(picture);
+      find(preview, "figcaption").textContent = caption;
       preview.hidden = false;
       previewTimer = setTimeout(hidePreview, PREVIEW_MS);
     };
@@ -72,8 +68,9 @@ export default {
       figure.update(seconds);
       if (game.screen !== "ride") return;
       const verdict = judge.watch(game.ride);
-      if (verdict === "clean") void shoot();
-      else if (verdict && verdict !== "crashed") showNotice(REASONS[verdict]);
+      if (!verdict) return;
+      if (isWorthAPhoto(verdict)) void shoot(captionFor(verdict));
+      else showNotice(captionFor(verdict));
     });
   },
 } satisfies Feature;
