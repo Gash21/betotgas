@@ -10,6 +10,10 @@ export default {
   climate: "highland",
   tea: [{ start: 60, end: 2260 }, { start: 3380, end: 3980 }],
   mist: [{ start: 2200, end: 3500 }],
+  landmarks: [
+    { s: 225, name: "Letter S" }, { s: 760, name: "Masjid Atta'awun" }, { s: 1105, name: "Huruf Puncak" },
+    { s: 1764, name: "Letter U" }, { s: 3115, name: "Telaga Warna" }, { s: 3250, name: "Puncak Pass" },
+  ],
   speedBumps: [],
   wetZone: { start: 2640, end: 3060 },
   stops: [
