@@ -9,7 +9,7 @@ const query = process.argv[2] ?? "";
 const serverFolder = fileURLToPath(new URL("../../server", import.meta.url));
 
 const wifi = Object.entries(networkInterfaces())
-  .filter(([name]) => /^(en|eth|wl)/.test(name))
+  .filter(([name]) => /^(en|eth|wl|wi-?fi)/i.test(name))
   .flatMap(([, addresses]) => addresses)
   .find(({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."));
 if (!wifi) {
