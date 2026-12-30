@@ -4,9 +4,12 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Fall } from "../sim/ride/crash";
+import type { Rub } from "../sim/ride/rub";
+import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { createMirrorGlass } from "./mirror-glass";
+import { Rubs } from "./rubs";
 import { TextPanel } from "./text-panel";
 import { Thrown } from "./thrown";
 
@@ -15,7 +18,6 @@ const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
 const GETS_UP_PER_SECOND = 8;
 /** From the middle of the boot to the tip of the footrest. */
-const FOOTREST_REACH = 0.06;
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
 export const NAME_LAYER = 1;
 
@@ -103,6 +105,7 @@ export class BikeView {
   private isCockpit = false;
   private leftoverLean = 0;
   private readonly thrown: Thrown;
+  private readonly rubs: Rubs;
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
@@ -170,6 +173,7 @@ export class BikeView {
       this.rearViewPoint,
     );
     this.thrown = new Thrown(this.rider, bike);
+    this.rubs = new Rubs(this.root, this.leaning, this.fit, WHEELBASE / 2, this.thrown);
     this.pitching.position.set(0, wheelRadius, WHEELBASE / 2);
     this.pitching.add(bike);
     this.leaning.add(this.pitching);
@@ -246,13 +250,9 @@ export class BikeView {
     return target.set(0, 0, WHEELBASE / 2).applyMatrix4(this.root.matrixWorld);
   }
 
-  /** Where the footrest on the inside of the bend touches the road. */
-  lowFootrestPosition(target: THREE.Vector3): THREE.Vector3 {
-    const [x, y, z] = this.fit.rightFootrest;
-    const side = this.leaning.rotation.z > 0 ? -1 : 1;
-    target.set(side * (x + FOOTREST_REACH), y, z).applyMatrix4(this.leaning.matrixWorld);
-    target.y = this.root.position.y + 0.03;
-    return target;
+  /** Where the bike and its rider rub over the road or the barrier. Call once a frame, after `update`. */
+  rubsOf(pose: BikePose, telemetry: Telemetry, road: Road): Rub[] {
+    return this.rubs.read(pose, telemetry, road);
   }
 
   dispose(): void {

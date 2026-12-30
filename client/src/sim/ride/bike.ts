@@ -99,6 +99,8 @@ export interface RideState {
   crashSecondsLeft: number;
   crashes: number;
   scraping: boolean;
+  /** 1 while the bike touches the barrier. It fades, since a touch can be shorter than a frame. */
+  barrierTouch: number;
   finished: boolean;
 }
 
@@ -113,7 +115,7 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     frontPush: 0, rearPush: 0, frontJolt: 0, rearJolt: 0,
     wheelie: 0, wheelieRate: 0, standing: 0,
-    fall: null, spin: 0, spinRate: 0, crashSecondsLeft: 0, crashes: 0, scraping: false, finished: false,
+    fall: null, spin: 0, spinRate: 0, crashSecondsLeft: 0, crashes: 0, scraping: false, barrierTouch: 0, finished: false,
   };
 }
 
@@ -258,6 +260,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     frontJolt: nextJolt(state.frontJolt, frontPush), rearJolt: nextJolt(state.rearJolt, rearSpring.push),
     wheelie, wheelieRate, standing,
     scraping: false,
+    barrierTouch: Math.max(state.barrierTouch - JOLT_FADES_PER_SECOND * STEP_SECONDS, 0),
     finished: state.finished || s >= road.length - FINISH_MARGIN,
   };
 
@@ -278,6 +281,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     next.heading = -side * Math.min(Math.abs(heading) * 0.4, 0.06);
     next.speed *= 0.995;
     next.scraping = true;
+    next.barrierTouch = 1;
   }
   return next;
 }

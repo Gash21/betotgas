@@ -54,7 +54,7 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
     pegScrape: isRiding ? pegScrape(state.lean, tuning) : 0,
     frontJolt: isRiding ? state.frontJolt : 0,
     rearJolt: isRiding ? state.rearJolt : 0,
-    barrierScrape: isRiding && state.scraping ? share(speed / HARD_SCRAPE_SPEED) : 0,
+    barrierScrape: isRiding ? state.barrierTouch * share(speed / HARD_SCRAPE_SPEED) : 0,
     isDown: !isRiding,
     surface: road.surfaceAt(state.s, state.d),
   };

@@ -159,6 +159,11 @@ export class Ragdoll {
     return [this.positions[index]!, this.positions[index + 1]!, this.positions[index + 2]!];
   }
 
+  /** Where the hips are on the road. */
+  get place(): { s: number; d: number } {
+    return { s: this.s, d: this.along(this.frame.right, 0) };
+  }
+
   advance(road: Road, seconds: number, bike?: Obstacle): void {
     if (bike) this.followBike(bike, seconds);
     this.leftover += seconds;
