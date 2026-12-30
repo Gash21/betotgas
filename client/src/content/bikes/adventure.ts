@@ -1,0 +1,57 @@
+import far from "../models/adventure_far.glb?url";
+import near from "../models/adventure.glb?url";
+import type { BikeSpec } from "../catalog";
+
+export default {
+  id: "adventure",
+  name: "Adventure 150",
+  near,
+  far,
+  sound: {
+    cylinders: 1,
+    idleRpm: 1450,
+    limiterRpm: 10500,
+    exhaust: [
+      { hertz: 104, decaySeconds: 0.022, gain: 1 },
+      { hertz: 260, decaySeconds: 0.014, gain: 0.8 },
+      { hertz: 560, decaySeconds: 0.008, gain: 0.55 },
+      { hertz: 1120, decaySeconds: 0.004, gain: 0.3 },
+    ],
+    crackle: 0.45,
+    intake: 0.16,
+    valves: 0.16,
+    beltWhine: 0.15,
+  },
+  fit: {
+    wheelRadius: 0.3,
+    rightGrip: [0.32, 1.135, -0.112],
+    rightFootrest: [0.18, 0.384, 0.215],
+    dashboard: { position: [0, 1.107, -0.398], tilt: -0.56 },
+    plate: { position: [0, 0.705, 0.938], tilt: 0.49 },
+  },
+  tuning: {
+    maxDrive: 3.9,
+    power: 54,
+    airDrag: 0.0016,
+    rollingDrag: 0.15,
+    engineBrake: 2.8,
+    gearSpeeds: [12, 18.5, 24.5, 30, 35, 40],
+    hasSteplessGearbox: false,
+    idleShare: 0.138,
+    clutchSpeed: 3,
+    frontBrake: 6.9,
+    rearBrake: 3.2,
+    tyreGrip: 1.1,
+    maxLean: 0.76,
+    leanResponse: 7,
+    wheelbase: 1.32,
+    massHeightRatio: 0.48,
+    suspensionStiffness: 150,
+    suspensionDamping: 15,
+    suspensionTravel: 0.009,
+    wheelieRise: 0.6,
+    wheelieFall: 0.5,
+    wheelieLimit: 1.15,
+    bendAssist: 0.35,
+  },
+} satisfies BikeSpec;

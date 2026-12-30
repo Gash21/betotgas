@@ -1,6 +1,6 @@
 import type { Road, Surface } from "../road/road";
 import type { RideInput, RideState } from "./bike";
-import { engineBrakingShare } from "./engine";
+import { engineBrakingShare, isShiftingUp } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 /** What the bike is doing, for sound, effects and displays. Shares run from 0 to 1. */
@@ -27,11 +27,12 @@ export function telemetryOf(state: RideState, input: RideInput, road: Road, tuni
   const { speed } = state;
   const isRiding = state.crashSecondsLeft === 0;
   const throttle = isRiding && !state.finished ? share(input.throttle) : 0;
+  const isShifting = isShiftingUp(state.engineSpeed, state.gear, speed, tuning);
   return {
     speed,
     engineSpeed: state.engineSpeed,
-    engineLoad: throttle,
-    engineBraking: isRiding ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
+    engineLoad: isShifting ? 0 : throttle,
+    engineBraking: isRiding && !isShifting ? engineBrakingShare(state.engineSpeed, throttle, speed, tuning) : 0,
     frontBrake: share(input.frontBrake),
     rearBrake: share(input.rearBrake),
     frontSlip: state.frontSlide,

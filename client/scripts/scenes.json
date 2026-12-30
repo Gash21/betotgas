@@ -3,6 +3,8 @@
   { "name": "warung", "s": 82, "speed": 12 },
   { "name": "bend", "s": 205, "speed": 11, "steer": "ArrowLeft" },
   { "name": "cockpit", "s": 82, "speed": 12, "keys": ["KeyC"] },
+  { "name": "adventure", "s": 82, "speed": 12, "bike": "adventure" },
+  { "name": "adventure-cockpit", "s": 82, "speed": 12, "bike": "adventure", "keys": ["KeyC"] },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },

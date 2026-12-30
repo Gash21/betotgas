@@ -7,9 +7,12 @@ export interface BikeTuning {
   rollingDrag: number;
   /** Metres per second squared with the throttle shut at the limiter. */
   engineBrake: number;
-  /** Road speed at the limiter in the shortest and the longest ratio. */
-  shortGearSpeed: number;
-  longGearSpeed: number;
+  /** Road speed at the limiter in each gear, shortest first. */
+  gearSpeeds: readonly number[];
+  /** A scooter gearbox slides between its shortest and longest gear instead of shifting. */
+  hasSteplessGearbox: boolean;
+  /** Idle divided by the limiter, which ties engine speed to road speed in a gear. */
+  idleShare: number;
   /** Below this road speed the clutch opens. */
   clutchSpeed: number;
   /** Metres per second squared at full lever. */

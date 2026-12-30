@@ -18,7 +18,7 @@ export class CameraRig {
     const { heading, grade } = road.at(pose.s);
     const { heading: bendHeading } = road.at(pose.s + 6 + pose.speed * 0.6);
     const lookHeading = heading + pose.heading * 0.6 + (bendHeading - heading) * 0.45;
-    const lookPitch = Math.atan(grade) - 0.17 + pose.wheelie * 0.45;
+    const lookPitch = Math.atan(grade) - 0.27 + pose.wheelie * 0.45;
     this.camera.rotation.set(lookPitch, -lookHeading, -pose.lean * 0.6, "YXZ");
     this.zoomTo((this.camera.aspect < 1 ? 88 : 74) + speedShare * 8);
   }
