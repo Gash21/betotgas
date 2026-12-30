@@ -5,7 +5,8 @@ import { createRoad } from "../sim/road/road";
 import { bankHeight, createTerrain } from "./terrain";
 
 describe.each(ROUTES.all)("groundAt on $id", (route) => {
-  const road = createRoad(route);
+  // Tea only changes the colours, and its texture needs a browser.
+  const road = createRoad({ ...route, tea: [] });
   const terrain = createTerrain(road);
 
   it("is never below the road or its banks", () => {
