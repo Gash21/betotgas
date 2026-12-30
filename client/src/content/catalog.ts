@@ -34,6 +34,22 @@ export interface BikeFit {
   /** Set `turnsWithBars` when the model's instruments sit on the handlebar instead of the body. */
   dashboard: { position: Point; tilt: number; turnsWithBars?: boolean };
   plate: { position: Point; tilt: number };
+  suspension: SuspensionFit;
+}
+
+type SidePoint = readonly [y: number, z: number];
+
+/** How the springs of the detailed model move. Points are seen from the side in the model's own frame, where forward is +Z. */
+export interface SuspensionFit {
+  /** Radians the fork leans back. */
+  rake: number;
+  armPivot: SidePoint;
+  /** Names of the parts that swing with the rear wheel. On a scooter that includes the engine. */
+  armParts: readonly string[];
+  /** The end of the shock on the body and the one on the swing arm. */
+  shockTop: SidePoint;
+  shockFoot: SidePoint;
+  shockParts: readonly string[];
 }
 
 /** Ids are lowercase letters, digits and dashes, at most 24, because other phones receive them. */

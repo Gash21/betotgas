@@ -15,6 +15,8 @@ import { Dashboard } from "./dashboard";
 import { Lights } from "./lights";
 import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
+import { RunningGear } from "./running-gear";
+import { Suspension } from "./suspension";
 import { TextPanel } from "./text-panel";
 import { Thrown } from "./thrown";
 
@@ -106,10 +108,8 @@ export class BikeView {
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
   private readonly fork: THREE.Object3D;
-  private readonly frontWheel: THREE.Object3D;
-  private readonly rearWheel: THREE.Object3D;
-  private readonly frontWheelHeight: number;
-  private readonly rearWheelHeight: number;
+  private readonly runningGear: RunningGear;
+  private readonly suspension = new Suspension(WHEELBASE);
   private readonly ownMaterials: THREE.Material[] = [];
   private readonly brakeLight: THREE.MeshStandardMaterial;
   private readonly tag: THREE.Sprite | null;
@@ -146,25 +146,18 @@ export class BikeView {
       return copy;
     };
 
-    const bikeModels = models.bikes.get(look.bike) ?? [...models.bikes.values()][0]!;
+    const bikeModels = models.bikes.get(BIKES.get(look.bike).id) ?? [...models.bikes.values()][0]!;
     this.near = personalize(bikeModels.near);
     this.far = personalize(bikeModels.far);
-    const part = (partName: string) => {
-      const found = this.near.getObjectByName(partName);
-      if (!found) throw new Error(`The ${look.bike} model has no ${partName} group`);
-      return found;
-    };
     this.lights = new Lights(this.near);
     this.ownMaterials.push(...this.lights.materials);
     this.hasGears = !BIKES.get(look.bike).tuning.hasSteplessGearbox;
     this.controls = new ControlParts(this.near, !this.hasGears);
     this.riderPose.hold = this.controls.hold;
     this.riderPose.posture = this.poise.posture;
-    this.fork = part("fork");
-    this.frontWheel = part("wheel_front");
-    this.rearWheel = part("wheel_rear");
-    this.frontWheelHeight = this.frontWheel.position.y;
-    this.rearWheelHeight = this.rearWheel.position.y;
+    this.runningGear = new RunningGear(this.near, this.fit);
+    this.fork = this.runningGear.fork;
+    this.ownMaterials.push(...this.runningGear.materials);
 
     if (!isFriend) {
       this.mirrorGlass = createMirrorGlass(this.near);
@@ -218,8 +211,16 @@ export class BikeView {
     this.leftoverLean = pose.isFallen ? pose.lean : this.leftoverLean * Math.max(1 - seconds * GETS_UP_PER_SECOND, 0);
     const lean = pose.isFallen ? pose.lean : pose.lean + this.leftoverLean;
     this.leaning.rotation.z = -lean;
-    this.leaning.rotation.x = (pose.frontHeight - pose.rearHeight) / WHEELBASE;
-    this.leaning.position.y = (pose.frontHeight + pose.rearHeight) / 2 + Math.abs(this.leftoverLean / FALLEN_LEAN) * 0.15;
+    this.suspension.update({
+      frontHeight: pose.frontHeight, rearHeight: pose.rearHeight,
+      frontRoad: road.bumpHeight(pose.s + WHEELBASE / 2, pose.d), rearRoad: road.bumpHeight(pose.s - WHEELBASE / 2, pose.d),
+      wheelie: pose.wheelie, isFallen: pose.isFallen,
+    }, seconds);
+    const { travel } = this.suspension;
+    const frontHeight = pose.frontHeight + travel.frontBody;
+    const rearHeight = pose.rearHeight + travel.rearBody;
+    this.leaning.rotation.x = (frontHeight - rearHeight) / WHEELBASE;
+    this.leaning.position.y = (frontHeight + rearHeight) / 2 +Math.abs(this.leftoverLean / FALLEN_LEAN) * 0.15;
 
     this.pitching.rotation.x = pose.wheelie;
     this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
@@ -230,10 +231,11 @@ export class BikeView {
     this.riderPose.standing = pose.standing;
     this.riderPose.lean = pose.lean;
     this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
-    const { engineLoad, frontBrake, rearBrake } = pose.controls ?? friendControls;
+    const { engineLoad, clutch, frontBrake, rearBrake } = pose.controls ?? friendControls;
     this.poise.update({
       speed: pose.speed, throttle: engineLoad, brake: Math.max(frontBrake, rearBrake * 0.5),
       jolt: Math.max(pose.frontJolt ?? 0, pose.rearJolt ?? 0),
+      wheelie: pose.wheelie, windUp: clutch * engineLoad,
     }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.lights.update(pose.isFallen, seconds, camera);
@@ -250,13 +252,8 @@ export class BikeView {
     this.near.visible = isNear;
     this.far.visible = !isNear;
     if (isNear) {
-      const roll = (pose.speed * seconds) / this.fit.wheelRadius;
-      this.frontWheel.rotation.x += roll;
-      this.rearWheel.rotation.x += roll;
-      this.frontWheel.position.y =
-        this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2, pose.d) - pose.frontHeight;
-      this.rearWheel.position.y =
-        this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2, pose.d) - pose.rearHeight;
+      this.runningGear.roll((pose.speed * seconds) / this.fit.wheelRadius);
+      this.runningGear.move(travel, pose.wheelie);
     }
     this.brakeLight.emissiveIntensity = pose.isBraking ? 2.5 : 0.4;
   }

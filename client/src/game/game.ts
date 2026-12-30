@@ -95,7 +95,7 @@ export class Game {
   }
 
   get isPlaying(): boolean {
-    return this.screen !== "menu";
+    return this.screen !== "menu" && this.screen !== "lobby";
   }
 
   /** Height of the land, the road or the cliff at this place, whichever is highest. Plants and buildings do not count. */
@@ -119,10 +119,17 @@ export class Game {
     this.events.emit("screen", screen);
   }
 
+  /** A room gathers in the lobby first, and `setOff` ends that. Alone the ride starts at once. */
   start(roomCode: string | null): void {
     this.roomCode = roomCode;
     this.rebuildBike();
     this.events.emit("start", roomCode);
+    if (roomCode) this.show("lobby");
+    else this.restart();
+  }
+
+  setOff(): void {
+    this.rebuildBike();
     this.restart();
   }
 
@@ -141,8 +148,9 @@ export class Game {
     this.show("menu");
   }
 
-  /** Call after the rider changes how their bike looks. */
+  /** Call after the rider changes how their bike looks. Until `models.looks` has it all, the old bike stays. */
   rebuildBike(): void {
+    if (!this.models.looks.has(this.profile)) return;
     this.bike.dispose();
     this.bikeSpec = BIKES.get(this.profile.bike);
     this.bike = this.createBike();
@@ -207,7 +215,7 @@ export class Game {
     }
     if (this.screen === "ride" && this.ride.crashes > crashesBefore) this.events.emit("crash", undefined);
     if (!this.ride.finished) return;
-    if (this.screen === "menu") this.ride = startingState(MENU_START);
+    if (!this.isPlaying) this.ride = startingState(MENU_START);
     if (this.screen === "ride") this.show("finish");
   }
 

@@ -4,6 +4,7 @@ import { BUILDS } from "../content/builds";
 import { BIKES, ROUTES } from "../content/catalog";
 import { BODIES } from "../content/rider-look";
 import { Joints, SIDES, type RestJoints } from "../rider/joints";
+import type { Posture } from "../rider/poise";
 import { proportionsOf, shapeJoints } from "../rider/proportions";
 import { createRoad } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
@@ -83,7 +84,11 @@ const DRAWN_JOINTS: RestJoints = {
 
 const EVERY_BODY = BODIES.flatMap(({ id: body }) => BUILDS.map(({ id: build }) => ({ body, build })));
 
-const POSTURES = [undefined, { tuck: 0, sway: -0.12, lift: 0.04 }, { tuck: 0.5, sway: 0, lift: 0 }, { tuck: 1, sway: 0.12, lift: 0 }];
+const SEATED: Posture = { tuck: 0, sway: 0, lift: 0, hang: 0, nod: 0 };
+const POSTURES = [
+  undefined, { ...SEATED, sway: -0.12, lift: 0.04 }, { ...SEATED, tuck: 0.5 }, { ...SEATED, tuck: 1, sway: 0.12 },
+  { ...SEATED, hang: 1, sway: -0.2 }, { ...SEATED, hang: 1, sway: 0.3, nod: 0.5 },
+];
 
 test.each(EVERY_BODY)("a $build $body rider reaches the grips and footrests of every bike", (look) => {
   const rest = shapeJoints(DRAWN_JOINTS, proportionsOf(look));
@@ -110,7 +115,7 @@ test.each(EVERY_BODY)("a $build $body rider has loose arms on every bike, and bo
   const joints = new Joints(rest);
   const arm = rest.upper_arm_left.distanceTo(rest.lower_arm_left) + rest.lower_arm_left.distanceTo(rest.hand_left);
   const sit = (fit: (typeof BIKES.all)[number]["fit"], tuck: number) => {
-    joints.solve({ ...restingRider(fit), posture: { tuck, sway: 0, lift: 0 } });
+    joints.solve({ ...restingRider(fit), posture: { ...SEATED, tuck } });
     const { chest, head, upper_arm_left: shoulder, hand_left: hand } = joints.position;
     return { reach: shoulder.distanceTo(hand) / arm, bow: Math.atan2(chest.z - head.z, head.y - chest.y), headHeight: head.y };
   };

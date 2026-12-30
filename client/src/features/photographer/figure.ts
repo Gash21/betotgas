@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { OUTFITS } from "../../content/catalog";
+import { OUTFITS, type OutfitSpec } from "../../content/catalog";
 import type { Models } from "../../content/models";
 import { RiderView } from "../../rider/rider-view";
 
@@ -31,6 +31,18 @@ export class PhotographerFigure {
   private flashLeft = 0;
 
   constructor(models: Models) {
+    const { camera, flash } = createCamera();
+    camera.position.set(0, LENS_HEIGHT, -0.13);
+    this.flash = flash;
+    this.root.add(camera);
+    const outfit = OUTFITS.get("classic");
+    models.looks.addClothes(outfit).then(
+      () => this.addBody(models, outfit),
+      (error: unknown) => console.warn("The photographer's clothes did not load", error),
+    );
+  }
+
+  private addBody(models: Models, outfit: OutfitSpec): void {
     const shirt = new THREE.MeshStandardMaterial({ color: SHIRT, roughness: 0.9 });
     const dressed = (source: THREE.Object3D) => {
       const copy = source.clone(true);
@@ -39,7 +51,7 @@ export class PhotographerFigure {
       });
       return copy;
     };
-    const body = new RiderView(models, OUTFITS.get("classic"), dressed);
+    const body = new RiderView(models, outfit, dressed);
     // The seated pose with straight legs, because standing on the pegs is a deep crouch.
     body.update({
       leftHand: new THREE.Vector3(-0.09, 1.45, -0.16), rightHand: new THREE.Vector3(0.09, 1.45, -0.16),
@@ -47,10 +59,7 @@ export class PhotographerFigure {
       standing: 0, lean: 0, look: 0,
     });
     body.root.position.y = -SOLE_HEIGHT;
-    const { camera, flash } = createCamera();
-    camera.position.set(0, LENS_HEIGHT, -0.13);
-    this.flash = flash;
-    this.root.add(body.root, camera);
+    this.root.add(body.root);
   }
 
   place(x: number, y: number, z: number): void {
