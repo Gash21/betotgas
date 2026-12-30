@@ -94,11 +94,13 @@ interface Field {
   to: number;
 }
 
-function fieldsOf(run: RoadsidePad[]): Field[] {
+function fieldsOf(road: Road, run: RoadsidePad[]): (Field & { isUphill: boolean })[] {
   return ([-1, 1] as const).flatMap((side) => {
     const along = run.filter((stop) => stop.side === side).map(({ s }) => s);
     if (along.length === 0) return [];
-    return [{ side, from: Math.min(...along) - PLANT_CLEARANCE, to: Math.max(...along) + PLANT_CLEARANCE }];
+    const from = Math.min(...along) - PLANT_CLEARANCE;
+    const to = Math.max(...along) + PLANT_CLEARANCE;
+    return [{ side, from, to, isUphill: road.cliffShareAt((from + to) / 2, side) > 0.5 }];
   });
 }
 
@@ -218,7 +220,7 @@ const facingRoad = (side: number) => (side < 0 ? Math.PI / 2 : -Math.PI / 2);
 
 /** A painted board on two posts, outside the bend before the place, where a rider already looks. */
 function createBoard(road: Road, run: RoadsidePad[], title: string, line: string): THREE.Group {
-  const fields = fieldsOf(run);
+  const fields = fieldsOf(road, run);
   const outside = road.at(run[0]!.s - 20).curvature < 0 ? 1 : -1;
   const { side, from } = fields.find((field) => field.side === outside) ?? fields[0]!;
   const canvas = document.createElement("canvas");
@@ -264,11 +266,9 @@ const BUND = new THREE.Color(0xa3b04e);
 const SOIL = new THREE.Color(0x7d6946);
 const RICE_COLORS = [0xb4d450, 0xcbd658, 0xe6cf5c, 0x9ccb4c].map((hex) => new THREE.Color(hex));
 
-/** Stairs up the hill on the right. The left stays level, since a stop there ends at a steep drop. */
-const TERRACES = {
-  [1]: { levels: 5, rise: 0.5, back: 15.8 },
-  [-1]: { levels: 4, rise: 0, back: 13 },
-};
+/** Stairs up a hill. Above a valley they stay level, since a stop there ends at a steep drop. */
+const HILL_TERRACES = { levels: 5, rise: 0.5, back: 15.8 };
+const VALLEY_TERRACES = { levels: 4, rise: 0, back: 13 };
 
 function riceTuft(): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -297,9 +297,9 @@ function createRiceTerraces(road: Road, run: RoadsidePad[], models: Models): THR
   const tufts: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
   const placement = new THREE.Object3D();
 
-  for (const field of fieldsOf(run)) {
-    const { side, from, to } = field;
-    const { levels: levelCount, rise, back } = TERRACES[side];
+  for (const field of fieldsOf(road, run)) {
+    const { side, from, to, isUphill } = field;
+    const { levels: levelCount, rise, back } = isUphill ? HILL_TERRACES : VALLEY_TERRACES;
     const levels = Array.from({ length: levelCount }, (_, level) => level);
     const surface = (level: number) => 0.12 + level * rise;
     const edge = (level: number, s: number) =>
@@ -315,8 +315,7 @@ function createRiceTerraces(road: Road, run: RoadsidePad[], models: Models): THR
     }).concat({ distance: back, y: surface(levelCount - 1) - 0.05, color: SOIL })));
 
     const hutStop = (from + to) / 2;
-    const hasHut = side > 0;
-    if (hasHut) huts.push({ model: models.hut, s: hutStop, d: 10.5, y: surface(2) - 0.35, turn: facingRoad(side) });
+    if (isUphill) huts.push({ model: models.hut, s: hutStop, d: side * 10.5, y: surface(2) - 0.35, turn: facingRoad(side) });
     for (const level of levels) {
       const y = surface(level);
       water.push(sweep(road, field, 1.8, (s) => [
@@ -337,7 +336,7 @@ function createRiceTerraces(road: Road, run: RoadsidePad[], models: Models): THR
         for (let s = start + 0.45; s < end - 0.3; s += isFlooded ? 0.8 : 0.42) {
           const last = Math.min(edge(level + 1, s) - 0.1, back - 0.8);
           for (let distance = edge(level, s) + 0.62; distance < last; distance += 0.38) {
-            if (hasHut && Math.abs(s - hutStop) < 1.5 && Math.abs(distance - 10.5) < 1.4) continue;
+            if (isUphill &&Math.abs(s - hutStop) < 1.5 && Math.abs(distance - 10.5) < 1.4) continue;
             const world = road.toWorld(s + between(-0.07, 0.07), side * (distance + between(-0.05, 0.05)));
             placement.position.set(world.x, world.y + y - 0.03, world.z);
             placement.rotation.y = random() * Math.PI * 2;
@@ -374,21 +373,21 @@ const TEA_ROW_SPACING = 1.45;
 function createTeaField(road: Road, run: RoadsidePad[], models: Models): THREE.Object3D[] {
   const field: THREE.BufferGeometry[] = [];
   const huts: Item[] = [];
-  for (const { side, from, to } of fieldsOf(run)) {
+  for (const { side, from, to, isUphill } of fieldsOf(road, run)) {
     const ground = (s: number, distance: number) => {
-      const bank = bankHeight(road.route.stops, s, side * distance);
-      const slope = side > 0 ? 0.42 * Math.max(distance - 6.4, 0) - 0.1 : bank;
+      const bank = bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side));
+      const slope = isUphill ? 0.42 * Math.max(distance - 6.4, 0) - 0.1 : bank;
       return Math.max(slope, bank);
     };
-    if (side > 0) {
+    if (isUphill) {
       field.push(sweep(road, { side, from, to }, 2, (s) => [6.2, 8, 10, 12, 14, 16].map((distance) => (
         { distance, y: ground(s, distance) + (distance < 7 ? -0.2 : 0.02), color: SOIL }
       ))));
       for (const end of [from, to]) field.push(wallAcross(road, side, end, [9, 15], [-0.4, 1.2], SOIL));
     }
     const path = between(from + 14, to - 14);
-    if (side > 0) huts.push({ model: models.hut, s: path, d: 9.6, y: ground(path, 9.6) - 0.3, turn: facingRoad(side) });
-    const gap = side > 0 ? 2 : 0.7;
+    if (isUphill) huts.push({ model: models.hut, s: path, d: side * 9.6, y: ground(path, 9.6) - 0.3, turn: facingRoad(side) });
+    const gap = isUphill ? 2 : 0.7;
     for (let row = 0; row < 6; row++) {
       const middle = 6.95 + row * TEA_ROW_SPACING;
       for (const [start, end] of [[from + between(0, 0.8), path - gap], [path + gap, to - between(0, 0.8)]] as const) {
