@@ -1,6 +1,9 @@
+mod limits;
+mod progress;
 mod protocol;
 mod rooms;
 mod socket;
+mod store;
 
 use std::{
     path::Path,
@@ -14,7 +17,9 @@ use axum::{
     http::{HeaderName, HeaderValue, header},
     routing::get,
 };
+pub use progress::ProgressApi;
 use rooms::Rooms;
+pub use store::{StoreResult, restore};
 use tokio::time::MissedTickBehavior;
 use tower_http::{
     services::{ServeDir, ServeFile},
@@ -33,15 +38,20 @@ impl SharedRooms {
     }
 }
 
-pub fn app(client_dir: &Path, rooms: SharedRooms) -> Router {
+pub fn app(client_dir: &Path, rooms: SharedRooms, progress: ProgressApi) -> Router {
+    let is_storing = progress.is_storing();
     let hashed_assets = Router::new()
         .fallback_service(ServeDir::new(client_dir.join("assets")))
         .layer(static_header(header::CACHE_CONTROL, ONE_YEAR_CACHE));
     let pages = ServeDir::new(client_dir).fallback(ServeFile::new(client_dir.join("index.html")));
 
     Router::new()
-        .route("/healthz", get(health))
+        .route(
+            "/healthz",
+            get(move |rooms: State<SharedRooms>| health(rooms, is_storing)),
+        )
         .route("/ws/{code}", get(socket::open))
+        .nest("/api", progress::routes(progress))
         .nest("/assets", hashed_assets)
         .fallback_service(pages)
         .layer(static_header(header::CACHE_CONTROL, "no-cache"))
@@ -61,9 +71,9 @@ fn static_header(name: HeaderName, value: &'static str) -> SetResponseHeaderLaye
     SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value))
 }
 
-async fn health(State(rooms): State<SharedRooms>) -> Json<serde_json::Value> {
+async fn health(State(rooms): State<SharedRooms>, is_storing: bool) -> Json<serde_json::Value> {
     let (rooms, players) = rooms.lock().counts();
-    Json(serde_json::json!({ "rooms": rooms, "players": players }))
+    Json(serde_json::json!({ "rooms": rooms, "players": players, "storage": is_storing }))
 }
 
 pub async fn send_snapshots(rooms: SharedRooms) {

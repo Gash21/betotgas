@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 pub const PROTOCOL_VERSION: u32 = 2;
 pub const ROOM_CODE_LENGTH: usize = 6;
 pub const RIDE_STATE_BYTES: usize = 20;
-const ROOM_CODE_ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+pub const ROOM_CODE_ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const RIDE_STATE_TYPE: u8 = 1;
 const SNAPSHOT_TYPE: u8 = 2;
 const MAX_NAME_CHARS: usize = 12;
