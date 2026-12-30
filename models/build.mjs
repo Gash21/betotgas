@@ -13,11 +13,13 @@ const sculta = join(here, "node_modules/sculta-3d/bin/sculta.mjs");
 const MAX_TRIANGLES = {
   matic: 14000,
   matic_far: 2000,
-  pengendara: 7000,
+  pengendara: 1500,
   warung: 4000,
   gapura: 4000,
   rambu: 800,
 };
+/** Together with the body above, one of each makes a rider of at most 7,000. */
+const MAX_PIECE_TRIANGLES = { jaket: 2800, helm: 1900, sarung: 800 };
 
 async function countTriangles(glbPath) {
   const glb = await readFile(glbPath);
@@ -36,7 +38,7 @@ async function buildModel(name) {
     sculta, "eval", "--strict", "--scene", "--out", glb, "--render", preview, "--size", "1000", source,
   ]);
   const triangles = await countTriangles(glb);
-  const limit = MAX_TRIANGLES[name];
+  const limit = MAX_TRIANGLES[name] ?? MAX_PIECE_TRIANGLES[name.split("_")[0]];
   if (limit === undefined) throw new Error(`${name}: add a triangle budget to build.mjs`);
   if (triangles > limit) throw new Error(`${name}: ${triangles} triangles, budget is ${limit}`);
   await copyFile(glb, join(clientDir, `${name}.glb`));

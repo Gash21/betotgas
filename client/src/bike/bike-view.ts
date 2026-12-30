@@ -86,11 +86,12 @@ export class BikeView {
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
     const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.17, metalness: 0.15 });
+    const fabric = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
     });
     this.brakeLight = new THREE.MeshStandardMaterial({ color: 0x7a0808, emissive: 0xff1408 });
-    this.ownMaterials.push(paint, glass, this.brakeLight);
+    this.ownMaterials.push(paint, fabric, glass, this.brakeLight);
     const personalize = (source: THREE.Object3D) => {
       const copy = source.clone(true);
       copy.traverse((node) => {
@@ -98,6 +99,7 @@ export class BikeView {
         node.castShadow = node.material.name !== "glass";
         if (node.material.name === "glass") node.material = glass;
         if (node.material.name === "paint") node.material = paint;
+        if (node.material.name === "fabric") node.material = fabric;
         if (node.material.name === "brake") node.material = this.brakeLight;
       });
       return copy;
