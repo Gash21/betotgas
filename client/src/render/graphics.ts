@@ -1,0 +1,69 @@
+export type GraphicsLevel = "auto" | "realistic" | "light";
+
+/** Everything a graphics level decides. New effects add a field here and read it when it changes. */
+export interface Quality {
+  /** Pixels drawn per screen pixel, at most. */
+  pixelRatio: number;
+  /** Shadow map pixels along one side, or 0 for no cast shadows. */
+  shadowSize: number;
+  /** Metres around the bike that cast shadows. */
+  shadowReach: number;
+  /** Metres. */
+  drawDistance: number;
+}
+
+/** From the best picture to the fastest. Each step gives up one thing. */
+export const QUALITY_STEPS: readonly Quality[] = [
+  { pixelRatio: 2, shadowSize: 2048, shadowReach: 16, drawDistance: 340 },
+  { pixelRatio: 1.6, shadowSize: 2048, shadowReach: 16, drawDistance: 340 },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340 },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230 },
+  { pixelRatio: 1.25, shadowSize: 1024, shadowReach: 7, drawDistance: 230 },
+  { pixelRatio: 1.25, shadowSize: 0, shadowReach: 0, drawDistance: 230 },
+];
+const FASTEST = QUALITY_STEPS.length - 1;
+const AUTO_START = 2;
+const CHECK_FRAMES = 60;
+/** Slower than 30 FPS. A phone saving battery is held at exactly 30, which is fine. */
+const SLOW_FRAME_SECONDS = 1 / 28;
+const FAST_FRAME_SECONDS = 1 / 50;
+
+export class Graphics {
+  private level: GraphicsLevel = "auto";
+  private step = AUTO_START;
+  /** The best step this phone has not failed at. */
+  private bestStep = 0;
+  private hasRaised = false;
+  private frames: number[] = [];
+
+  get quality(): Quality {
+    return QUALITY_STEPS[this.step]!;
+  }
+
+  setLevel(level: GraphicsLevel): void {
+    this.level = level;
+    this.step = { auto: AUTO_START, realistic: 0, light: FASTEST }[level];
+    this.bestStep = 0;
+    this.hasRaised = false;
+    this.frames = [];
+  }
+
+  /** Returns true when the quality changed. */
+  measure(frameSeconds: number): boolean {
+    if (this.level !== "auto") return false;
+    this.frames.push(frameSeconds);
+    if (this.frames.length < CHECK_FRAMES) return false;
+    // The middle frame ignores single hitches, such as a model that is still loading.
+    const typical = this.frames.sort((a, b) => a - b)[CHECK_FRAMES / 2]!;
+    this.frames = [];
+    const before = this.step;
+    if (typical > SLOW_FRAME_SECONDS) {
+      this.step = Math.min(before + 1, FASTEST);
+      if (this.hasRaised) this.bestStep = this.step;
+    } else if (typical < FAST_FRAME_SECONDS && before > this.bestStep) {
+      this.step = before - 1;
+      this.hasRaised = true;
+    }
+    return this.step !== before;
+  }
+}

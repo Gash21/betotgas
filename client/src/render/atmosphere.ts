@@ -1,25 +1,41 @@
 import * as THREE from "three";
+import type { Quality } from "./graphics";
 import { createSky, HAZE, SUN_DIRECTION } from "./sky";
 
-const SHADOW_REACH = 7;
+const FOG_SHARE_OF_DRAW_DISTANCE = 0.62;
+/** The draw distance the sky was built for. */
+const SKY_DRAW_DISTANCE = 340;
 
 /** Sky, fog and light. */
 export class Atmosphere {
   private readonly sun = new THREE.DirectionalLight(0xffdca4, 3.2);
   private readonly sky = createSky();
+  private readonly fog = new THREE.Fog(HAZE, 14);
 
   constructor(scene: THREE.Scene, reflectionsOf: (sky: THREE.Object3D) => THREE.Texture) {
     scene.environment = reflectionsOf(createSky());
     scene.environmentIntensity = 0.55;
-    scene.fog = new THREE.Fog(HAZE, 14, 210);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(1024);
+    scene.fog = this.fog;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.intensity = 0.8;
-    Object.assign(this.sun.shadow.camera, {
-      left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 60,
-    });
     scene.add(new THREE.HemisphereLight(0xe9dfcf, 0x5d5a3c, 2.3), this.sun, this.sun.target, this.sky);
+  }
+
+  setQuality({ shadowSize, shadowReach, drawDistance }: Quality): void {
+    this.fog.far = drawDistance * FOG_SHARE_OF_DRAW_DISTANCE;
+    this.sky.scale.setScalar(drawDistance / SKY_DRAW_DISTANCE);
+    this.sun.castShadow = shadowSize > 0;
+    if (!this.sun.castShadow) return;
+    const { shadow } = this.sun;
+    if (shadow.mapSize.x !== shadowSize) {
+      shadow.mapSize.setScalar(shadowSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    Object.assign(shadow.camera, {
+      left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach, near: 1, far: 60,
+    });
+    shadow.camera.updateProjectionMatrix();
   }
 
   update(camera: THREE.Vector3, bike: THREE.Vector3): void {
