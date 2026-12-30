@@ -1,10 +1,12 @@
 import "./style.css";
+import { visitRoute } from "../../game/chosen-route";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { build, find, icon, showNotice, slots } from "../../game/shell";
 import { RideFlag } from "../../net/codec";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
+import { checkRoute, rejoinAfterLoading, takeRejoin } from "./room-route";
 
 const SEND_INTERVAL_MS = 100;
 const INVITE = `<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c0-3.6 2.8-5.6 6.2-5.6s6.2 2 6.2 5.6M18.5 8v6M15.5 11h6"/>`;
@@ -12,6 +14,10 @@ const REJECTIONS: Record<RejectReason, string> = {
   full: "Room ini udah penuh, maksimal 8 motor.",
   version: "Versi game berubah. Muat ulang halaman ini.",
   invalid: "Nama atau kode room ditolak server.",
+};
+const ROUTE_PROBLEMS = {
+  unknown: "Rute room ini belum ada di game lo. Muat ulang halaman ini.",
+  moved: "Room ini udah ganti rute. Masuk lagi buat ikut.",
 };
 
 function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game): void {
@@ -36,8 +42,10 @@ function riderRow({ id, name, color }: RosterEntry, ownId: number): HTMLElement 
   return row;
 }
 
-async function invite(roomCode: string | null): Promise<void> {
-  const url = location.href;
+async function invite(roomCode: string | null, route: string): Promise<void> {
+  const address = new URL(location.href);
+  address.searchParams.set("route", route);
+  const url = address.href;
   try {
     if (navigator.share) await navigator.share({ title: "Betot Gas", text: "Touring bareng yuk", url });
     else {
@@ -58,7 +66,7 @@ export default {
     );
     slots.hud.append(riders);
     slots.tools.append(share);
-    share.addEventListener("click", () => invite(game.roomCode));
+    share.addEventListener("click", () => invite(game.roomCode, game.road.route.id));
 
     const friends = new Friends(game);
     let room: Room | null = null;
@@ -72,8 +80,16 @@ export default {
           friends.setRoster(players.filter(({ id }) => id !== ownId));
         },
         onStates: (states) => friends.receive(states),
-        onConnectionChange(isConnected) {
-          if (isConnected) showNotice(wasConnected ? "Nyambung lagi" : `Room ${code}`);
+        onConnectionChange(isConnected, roomRoute) {
+          const check = isConnected ? checkRoute(roomRoute, game.road.route, wasConnected) : "same";
+          if (check === "unknown" || check === "moved") return game.leave(ROUTE_PROBLEMS[check]);
+          if (check === "follow") {
+            room?.leave();
+            rejoinAfterLoading(code);
+            visitRoute(roomRoute!);
+            return;
+          }
+          if (isConnected) showNotice(wasConnected ? "Nyambung lagi" : `Room ${code}, rute ${game.road.route.name}`);
           else {
             friends.clear();
             showNotice("Koneksi putus, nyoba lagi...", true);
@@ -99,6 +115,10 @@ export default {
       showNotice("");
       history.replaceState(null, "", location.pathname + location.search);
     });
+
+    const rejoinCode = takeRejoin();
+    // The game shows its menu right after the features are mounted, so this has to wait for that.
+    if (rejoinCode) queueMicrotask(() => game.start(rejoinCode));
 
     game.onFrame((seconds, now) => friends.update(seconds, now));
     setInterval(() => {

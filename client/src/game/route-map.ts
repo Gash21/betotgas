@@ -1,4 +1,4 @@
-import type { Road } from "../../sim/road/road";
+import type { Road } from "../sim/road/road";
 
 const SAMPLE_SPACING = 15;
 

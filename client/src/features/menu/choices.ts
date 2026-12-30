@@ -1,13 +1,14 @@
 import type { Choice } from "../../content/rider-look";
 import { build, find } from "../../game/shell";
 import { pictureOf, type PictureKind } from "./pictures";
+import { routeShape } from "./routes";
 
 interface Question {
   id: string;
   title: string;
   choices: readonly Choice[];
-  /** Shows the drawing of each choice, or its id as a colour. */
-  shows: PictureKind | "color";
+  /** Shows the drawing of each choice, its id as a colour, or the shape of the road. */
+  shows: PictureKind | "color" | "route";
   /** The id of the choice that is on now. */
   current(): string;
   choose(id: string): void;
@@ -25,6 +26,7 @@ function sampleOf(shows: Question["shows"], id: string): HTMLElement | null {
     swatch.style.background = id;
     return swatch;
   }
+  if (shows === "route") return routeShape(id);
   const address = pictureOf(shows, id);
   if (!address) return null;
   const picture = build<HTMLImageElement>(`<img alt="" draggable="false" />`);
