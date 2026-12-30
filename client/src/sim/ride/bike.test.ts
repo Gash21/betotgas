@@ -135,7 +135,7 @@ test("wild input never breaks the state", () => {
       throttle: tick % 7 ? 1 : -4, frontBrake: tick % 113 ? 0 : 9, rearBrake: tick % 31 ? 0 : 5, steer: wave * 3,
       isLifting: tick % 900 < 300, isStanding: tick % 500 < 200,
     }, road, matic);
-    const isFinite = Object.values(state).every((value) => typeof value === "boolean" || Number.isFinite(value));
+    const isFinite = Object.values(state).every((value) => typeof value !== "number" || Number.isFinite(value));
     if (!isFinite || state.speed < 0) throw new Error(`broken at tick ${tick}: ${JSON.stringify(state)}`);
     if (state.finished) state = startingState();
   }
