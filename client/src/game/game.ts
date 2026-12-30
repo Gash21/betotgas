@@ -7,6 +7,7 @@ import { Controls } from "../input/controls";
 import type { FriendPose } from "../net/friend-motion";
 import { Atmosphere } from "../render/atmosphere";
 import { CameraRig } from "../render/camera-rig";
+import { Mirrors } from "../render/mirrors";
 import { Stage } from "../render/stage";
 import { autopilotInput } from "../sim/ride/autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "../sim/ride/bike";
@@ -58,6 +59,7 @@ export class Game {
 
   private readonly world: World;
   private readonly atmosphere: Atmosphere;
+  private readonly mirrors: Mirrors;
   private readonly frameListeners: FrameListener[] = [];
   private readonly rearWheel = new Vector3();
   private leftoverSeconds = 0;
@@ -66,7 +68,11 @@ export class Game {
   constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
     this.rig = new CameraRig(stage.camera);
     this.atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
-    stage.onQuality((quality) => this.atmosphere.setQuality(quality));
+    this.mirrors = new Mirrors(stage.renderer, stage.scene);
+    stage.onQuality((quality) => {
+      this.atmosphere.setQuality(quality);
+      this.mirrors.setQuality(quality);
+    });
     this.world = new World(this.road, models);
     this.bikeSpec = BIKES.get(profile.bike);
     this.telemetry = this.readTelemetry();
@@ -156,6 +162,7 @@ export class Game {
     }, seconds);
     this.atmosphere.update(camera, bike.root.position);
     for (const listener of this.frameListeners) listener(seconds, now);
+    bike.showInMirrors(this.mirrors.update(bike.rearView));
     stage.render(frameSeconds);
   }
 
