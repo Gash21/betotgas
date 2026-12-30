@@ -85,7 +85,7 @@ export class BikeView {
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.17, metalness: 0.15 });
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.2 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
     });
@@ -125,7 +125,7 @@ export class BikeView {
     };
     this.rider = new RiderView(models, OUTFITS.get(look.outfit), personalize);
 
-    this.plate.mesh.position.set(0, 0.62, 1.038);
+    this.plate.mesh.position.set(0, 0.565, 1.002);
     this.plate.mesh.rotation.x = 0.28;
     this.plate.show(look.plate || name || "BETOT");
     this.dashboard.mesh.position.set(0, 1.127, -0.396);
