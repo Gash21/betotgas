@@ -1,8 +1,24 @@
 import { DoubleSide, Raycaster, Vector3, type MeshLambertMaterial } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../content/catalog";
 import { createRoad } from "../sim/road/road";
 import { bankHeight, createTerrain } from "./terrain";
+
+// A route with tea paints its texture on a canvas, which only a browser has. No test reads the pixels.
+vi.stubGlobal("document", {
+  createElement: () => {
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        canvas,
+        createImageData: (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+        putImageData() {},
+      }),
+    };
+    return canvas;
+  },
+});
 
 describe.each(ROUTES.all)("groundAt on $id", (route) => {
   const road = createRoad(route);
