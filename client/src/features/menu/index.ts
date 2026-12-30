@@ -1,65 +1,39 @@
 import "./style.css";
-import { BIKES } from "../../content/catalog";
 import type { Feature } from "../../game/feature";
-import type { Game } from "../../game/game";
-import { BIKE_COLORS, saveProfile } from "../../game/profile";
-import { build, find, slots } from "../../game/shell";
+import { saveProfile } from "../../game/profile";
+import { build, find, icon, slots } from "../../game/shell";
 import { createRoomCode, normalizeRoomCode } from "../../net/room";
-import { createChoices } from "./choices";
-import { createRiderPanel } from "./rider-panel";
+import { createGarage } from "./garage";
 
-function colorChoice(game: Game, color: string, index: number): HTMLElement {
-  const label = build(`<label><input type="radio" name="color" /><i></i></label>`);
-  const radio = find<HTMLInputElement>(label, "input");
-  radio.checked = color === game.profile.color;
-  radio.setAttribute("aria-label", `Warna ${index + 1}`);
-  find(label, "i").style.setProperty("--color", color);
-  radio.addEventListener("change", () => {
-    game.profile.color = color;
-    game.rebuildBike();
-  });
-  return label;
-}
-
-const createBikeChoices = (game: Game) => createChoices({
-  id: "bikes",
-  title: "Motor",
-  choices: BIKES.all,
-  current: () => game.profile.bike,
-  choose: (bike) => {
-    game.profile.bike = bike;
-    game.rebuildBike();
-  },
-}).element;
+const GROUP = icon(`<circle cx="9" cy="8" r="3.500" /><path d="M2.500 19.500c0-3.800 2.800-6.500 6.500-6.500s6.500 2.700 6.500 6.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 13.600c2.200 1 3.500 3.200 3.500 5.900" />`);
+const THROTTLE = icon(`<path d="M6 12l6-6 6 6M6 19l6-6 6 6" />`);
 
 export default {
   mount(game) {
     const form = build<HTMLFormElement>(`
       <form id="join" autocomplete="off">
-        <label for="rider-name">Nama</label>
-        <input id="rider-name" maxlength="12" required placeholder="Nama lo" />
-        <fieldset id="colors"><legend>Warna motor</legend></fieldset>
-        <button type="submit" id="ride-room" class="primary">Bikin room</button>
-        <button type="button" id="ride-alone">Gas sendiri</button>
-        <div class="code-row">
-          <label for="room-code">Punya kode room?</label>
+        <div class="field">
+          <label for="rider-name">Nama</label>
+          <input id="rider-name" maxlength="12" required placeholder="Nama lo" />
+        </div>
+        <div class="field">
+          <label for="room-code">Kode room (kalau ada)</label>
           <input id="room-code" maxlength="8" placeholder="ABC234" autocapitalize="characters" spellcheck="false" />
         </div>
+        <button type="submit" id="ride-room" class="primary">${GROUP}<span></span></button>
+        <button type="button" id="ride-alone">${THROTTLE}<span>Gas sendiri</span></button>
         <p id="menu-message" role="alert"></p>
       </form>`);
     slots.menu.append(form);
     const name = find<HTMLInputElement>(form, "#rider-name");
     const code = find<HTMLInputElement>(form, "#room-code");
     const message = find(form, "#menu-message");
-    const colors = find(form, "#colors");
-    colors.append(...BIKE_COLORS.map((color, index) => colorChoice(game, color, index)));
-    colors.before(createBikeChoices(game));
-    colors.after(createRiderPanel(game));
+    find(form, "#ride-room").before(createGarage(game));
     name.value = game.profile.name;
     code.value = normalizeRoomCode(location.hash) ?? "";
 
     const nameRoomAction = () => {
-      find(form, "#ride-room").textContent = code.value.trim() ? "Masuk room" : "Bikin room";
+      find(form, "#ride-room span").textContent = code.value.trim() ? "Masuk room" : "Bikin room";
     };
     nameRoomAction();
     code.addEventListener("input", nameRoomAction);

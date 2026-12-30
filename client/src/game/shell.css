@@ -56,8 +56,8 @@ input::placeholder { color: rgb(255 246 220 / 0.5); }
 #menu {
   position: fixed;
   inset: 0 auto 0 0;
-  width: min(100%, 410px);
-  padding: var(--top) 28px 20px max(28px, env(safe-area-inset-left));
+  width: min(100%, 440px);
+  padding: var(--top) 24px 20px max(24px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -105,6 +105,31 @@ h2 {
 .panel button { min-width: 250px; }
 .panel h2 { font-size: clamp(3rem, 11vw, 4.6rem); margin-bottom: 6px; }
 
+body[data-screen="loading"] #menu {
+  inset: 0;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  background:
+    linear-gradient(to top left, transparent 50%, #20272b 50.5%) 0 100% / 34% 30% no-repeat,
+    linear-gradient(to top right, transparent 50%, #20272b 50.5%) 34% 100% / 50% 30% no-repeat,
+    radial-gradient(circle at 50% 42%, rgb(255 194 26 / 0.13), transparent 60%),
+    var(--asphalt);
+}
+body[data-screen="loading"] h1 img { width: min(78vw, 460px); height: auto; }
+#loading { display: grid; justify-items: center; gap: 12px; text-align: center; }
+/* A road that fills with its yellow centre line. */
+#loading-road {
+  width: min(70vw, 340px);
+  height: 16px;
+  border-radius: 8px;
+  background:
+    linear-gradient(var(--marking), var(--marking)) 0 0 / var(--loaded, 0%) 100% no-repeat,
+    #2b3337;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 2px no-repeat, linear-gradient(#000 0 0) bottom / 100% 2px no-repeat, repeating-linear-gradient(90deg, #000 0 16px, transparent 16px 26px) center / 100% 4px no-repeat;
+  mask: linear-gradient(#000 0 0) top / 100% 2px no-repeat, linear-gradient(#000 0 0) bottom / 100% 2px no-repeat, repeating-linear-gradient(90deg, #000 0 16px, transparent 16px 26px) center / 100% 4px no-repeat;
+}
 body[data-screen="menu"] #loading { display: none; }
 body:is([data-screen="ride"], [data-screen="pause"], [data-screen="finish"]) #menu { display: none; }
 body:is([data-screen="ride"], [data-screen="pause"], [data-screen="finish"]) #hud { display: block; }
@@ -112,8 +137,33 @@ body[data-screen="ride"] #controls { display: block; }
 body:is([data-screen="pause"], [data-screen="finish"]) :is(#tools, #notice) { display: none; }
 
 @media (max-height: 460px) {
-  #menu { width: min(100%, 520px); gap: 10px; justify-content: flex-start; }
-  h1 img { width: auto; height: 43px; }
+  body[data-screen="menu"] #menu {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: safe center;
+    width: min(100%, 460px);
+    gap: 8px 14px;
+    padding-bottom: 12px;
+  }
+  body[data-screen="menu"] #menu > * { grid-column: 1 / -1; }
+  body[data-screen="menu"] #menu > h1 { grid-column: 1; }
+  body[data-screen="menu"] #menu > h1 + * { grid-column: 2; align-self: end; }
+  body[data-screen="menu"] h1 img { width: auto; height: 40px; }
   .panel { gap: 10px; }
   .panel h2 { font-size: 2.4rem; margin: 0; }
+}
+
+/* On a phone held upright the menu is a sheet at the bottom, with the bike above it. */
+@media (max-width: 600px) and (min-height: 461px) {
+  body[data-screen="menu"] #menu {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-height: calc(100% - 210px);
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 16px 16px var(--bottom);
+    border-radius: 18px 18px 0 0;
+    background: rgb(23 28 31 / 0.9);
+  }
+  body[data-screen="menu"] #menu > h1 { position: fixed; top: calc(var(--top) + 4px); left: 50%; translate: -50%; width: 210px; pointer-events: none; }
 }

@@ -10,6 +10,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "bike-studio": "node scripts/bike-studio.mjs",
     "outfit-studio": "node scripts/outfit-studio.mjs",
+    "menu-pictures": "node scripts/menu-pictures.mjs",
     "import-route": "node scripts/import-route.mjs"
   },
   "dependencies": {

@@ -1,28 +1,53 @@
 import type { Choice } from "../../content/rider-look";
 import { build, find } from "../../game/shell";
+import { pictureOf, type PictureKind } from "./pictures";
 
 interface Question {
   id: string;
   title: string;
   choices: readonly Choice[];
+  /** Shows the drawing of each choice, or its id as a colour. */
+  shows: PictureKind | "color";
   /** The id of the choice that is on now. */
   current(): string;
   choose(id: string): void;
 }
 
-/** A row of names to pick one from. Call `refresh` when something else can have changed the choice. */
-export function createChoices({ id: groupId, title, choices, current, choose }: Question): { element: HTMLElement; refresh(): void } {
+export interface Choices {
+  element: HTMLElement;
+  /** Call when something else can have changed the choice. */
+  refresh(): void;
+}
+
+function sampleOf(shows: Question["shows"], id: string): HTMLElement | null {
+  if (shows === "color") {
+    const swatch = build(`<i class="swatch"></i>`);
+    swatch.style.background = id;
+    return swatch;
+  }
+  const address = pictureOf(shows, id);
+  if (!address) return null;
+  const picture = build<HTMLImageElement>(`<img alt="" draggable="false" />`);
+  picture.src = address;
+  return picture;
+}
+
+/** A row of cards to pick one from. */
+export function createChoices({ id: groupId, title, choices, shows, current, choose }: Question): Choices {
   const element = build(`<fieldset class="choices"><legend></legend></fieldset>`);
   element.id = groupId;
   find(element, "legend").textContent = title;
   const radios = choices.map(({ id, name }) => {
-    const label = build(`<label><input type="radio" /><span></span></label>`);
-    const radio = find<HTMLInputElement>(label, "input");
+    const card = build(`<label class="card"><input type="radio" /><span><b></b></span></label>`);
+    const radio = find<HTMLInputElement>(card, "input");
     radio.name = groupId;
     radio.value = id;
-    find(label, "span").textContent = name;
+    const face = find(card, "span");
+    const sample = sampleOf(shows, id);
+    if (sample) face.prepend(sample);
+    find(face, "b").textContent = name;
     radio.addEventListener("change", () => choose(id));
-    element.append(label);
+    element.append(card);
     return radio;
   });
   const refresh = () => {
