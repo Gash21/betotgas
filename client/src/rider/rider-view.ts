@@ -6,13 +6,15 @@ import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
 import { makeCloth } from "./cloth";
 import { BONES, Joints } from "./joints";
 import { LimpBody } from "./limp-body";
+import { shapeTorsoPoint } from "./proportions";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
-const PRINT_FROM_HIPS = new THREE.Vector3(0, 0.385, 0.084);
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
-const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
-const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
+/** Measured from the neck of the seated body, so shorter riders see the road from lower down. */
+const SEATED_EYE = new THREE.Vector3(0, -0.015, 0.075);
+const STANDING_EYE = new THREE.Vector3(0, 0.205, -0.155);
+const PRINT_PLACE = new THREE.Vector3(0, 0.385, 0.093);
 /** Less than the whole way, so the dashboard stays in view in a bend. */
 const EYE_FOLLOWS_HEAD = 0.5;
 
@@ -54,6 +56,7 @@ let sharedPrint: THREE.Mesh | undefined;
 export class RiderView {
   readonly root = new THREE.Group();
   private readonly eye = new THREE.Object3D();
+  private readonly neck: THREE.Vector3;
   private readonly joints: Joints;
   private readonly head = new THREE.Group();
   private readonly bones = BONES.map(() => new THREE.Bone());
@@ -67,6 +70,7 @@ export class RiderView {
   constructor(models: Models, outfit: OutfitSpec, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
     const { rest } = plan;
+    this.neck = rest.head;
     this.joints = new Joints(rest);
     const materials = this.materialsFor(plan, outfit, personalize);
     for (const { geometry, material } of plan.head) {
@@ -77,7 +81,7 @@ export class RiderView {
 
     sharedPrint ??= jacketPrint();
     const print = sharedPrint.clone();
-    print.position.copy(PRINT_FROM_HIPS).add(rest.torso).sub(rest.chest);
+    shapeTorsoPoint(print.position.copy(PRINT_PLACE), outfit.body).add(rest.torso).sub(rest.chest);
     print.rotation.x = -0.26;
     this.bones[BONES.indexOf("chest")]!.add(print);
 
@@ -100,7 +104,7 @@ export class RiderView {
   update(pose: RiderPose): void {
     this.joints.solve(pose);
     this.showJoints();
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
+    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
     this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
   }
 

@@ -100,14 +100,20 @@ test("the left hand is on the rider's left", () => {
   expect(bodyPlanOf(models, outfit).rest.hand_left.x).toBeLessThan(-0.2);
 });
 
-test("a female body has narrower shoulders and arms as long as before", () => {
+test("a female body is narrower, shorter in the back and shorter in every limb", () => {
   const male = bodyPlanOf(models, outfit).rest;
   const female = bodyPlanOf(models, { ...outfit, body: "female" }).rest;
   expect(female.upper_arm_right.x).toBeLessThan(male.upper_arm_right.x);
   expect(female.upper_arm_left.x).toBeCloseTo(-female.upper_arm_right.x);
-  for (const [from, to] of [["upper_arm_left", "lower_arm_left"], ["lower_arm_left", "hand_left"], ["thigh_left", "shin_left"]] as const) {
-    expect(female[from].distanceTo(female[to])).toBeCloseTo(male[from].distanceTo(male[to]));
+  expect(female.head.y).toBeLessThan(male.head.y);
+  for (const [from, to] of [["upper_arm_left", "lower_arm_left"], ["lower_arm_left", "hand_left"], ["thigh_left", "shin_left"], ["shin_left", "foot_left"]] as const) {
+    expect(female[from].distanceTo(female[to])).toBeLessThan(male[from].distanceTo(male[to]));
   }
+});
+
+test.each(["male", "female"] as const)("the waist of a %s body stays at the same share of the back", (body) => {
+  const { torso, chest, head } = bodyPlanOf(models, { ...outfit, body }).rest;
+  expect((chest.y - torso.y) / (head.y - torso.y)).toBeCloseTo(0.24 / 0.75);
 });
 
 test("clothes that do not exist are named in the error", () => {
