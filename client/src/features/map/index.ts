@@ -1,8 +1,8 @@
 import "./style.css";
 import type { Feature } from "../../game/feature";
+import { createRouteMap, distanceText, whatIsAhead, type MapPoint } from "../../game/route-map";
 import { build, find, slots } from "../../game/shell";
 import { FINISH_MARGIN } from "../../sim/road/road";
-import { createRouteMap, distanceText, whatIsAhead, type MapPoint } from "./route-map";
 
 const SIZE = 120;
 const MARGIN = 10;
