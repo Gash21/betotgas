@@ -3,19 +3,28 @@ import type { RiderProfile } from "../content/rider-profile";
 
 export const BIKE_COLORS = ["#d8342b", "#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6", "#33363b"];
 const STORAGE_KEY = "betotgas-profile";
+const ID = /^[a-z0-9-]{1,24}$/;
+
+const idOrEmpty = (value: unknown) => (ID.test(String(value ?? "")) ? String(value) : "");
+
+export function profileFrom(saved: Partial<Record<keyof RiderProfile, unknown>>): RiderProfile {
+  return {
+    name: String(saved.name ?? ""),
+    color: BIKE_COLORS.find((color) => color === saved.color) ?? BIKE_COLORS[0]!,
+    bike: BIKES.get(String(saved.bike)).id,
+    outfit: OUTFITS.get(String(saved.outfit)).id,
+    plate: String(saved.plate ?? ""),
+    body: idOrEmpty(saved.body),
+    helmet: idOrEmpty(saved.helmet),
+    build: idOrEmpty(saved.build),
+  };
+}
 
 export function loadProfile(): RiderProfile {
   try {
-    const { name, color, bike, outfit, plate } = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    return {
-      name: String(name ?? ""),
-      color: BIKE_COLORS.includes(color) ? color : BIKE_COLORS[0]!,
-      bike: BIKES.get(bike).id,
-      outfit: OUTFITS.get(outfit).id,
-      plate: String(plate ?? ""),
-    };
+    return profileFrom(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}"));
   } catch {
-    return { name: "", color: BIKE_COLORS[0]!, bike: BIKES.get(undefined).id, outfit: OUTFITS.get(undefined).id, plate: "" };
+    return profileFrom({});
   }
 }
 

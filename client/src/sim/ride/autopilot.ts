@@ -1,5 +1,6 @@
 import { LANE_CENTER, type Road } from "../road/road";
-import { GRAVITY, type RideInput, type RideState } from "./bike";
+import type { RideInput, RideState } from "./bike";
+import { GRAVITY } from "./crash";
 import type { BikeTuning } from "./tuning";
 
 const COMFORTABLE_CORNERING = 3.6;

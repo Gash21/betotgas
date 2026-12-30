@@ -1,6 +1,16 @@
 /** What rises or falls beside the road. */
 export type Bank = "cliff" | "valley";
 
+/** A hole in the tarmac, in metres. The middle is at `s` and `d`. */
+export interface Pothole {
+  s: number;
+  d: number;
+  /** Along the road. */
+  length: number;
+  width: number;
+  depth: number;
+}
+
 export interface Stretch {
   start: number;
   end: number;
@@ -32,6 +42,7 @@ export interface RouteSpec {
   /** Known places and bends in the order they are passed. The map names them. */
   landmarks?: readonly { s: number; name: string }[];
   speedBumps: readonly number[];
+  potholes?: readonly Pothole[];
   wetZone: Stretch;
   /** Flat places beside the road, each with a warung. A side of 1 is right. */
   stops: readonly { s: number; side: -1 | 1 }[];

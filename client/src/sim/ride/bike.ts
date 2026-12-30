@@ -1,15 +1,16 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
+import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
 import { engineBrakingShare, isShiftingUp, nextEngineSpeed, nextGear } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 export const STEP_SECONDS = 1 / 120;
-export const GRAVITY = 9.81;
 
 const FRONT_WEIGHT_SHARE = 0.5;
-const CRASH_SECONDS = 2.2;
 const CRASH_MIN_SPEED = 5;
 const BARRIER_CRASH_SPEED = 4.5;
 const REAR_SLIDE_CRASH_LEAN = 0.3;
+/** A rear tyre this far gone that grips again at once throws the bike over. */
+const HIGHSIDE_SLIDE = 0.7;
 const VERGE_DRAG = 2.5;
 /** Share of the grip in use above which a tyre starts to slide. */
 const SLIDE_START = 0.97;
@@ -29,6 +30,17 @@ const WHEELIE_MIN_SPEED = 2;
 const WHEELIE_START_THROTTLE = 0.3;
 const WHEELIE_DROP_RATE = 2.4;
 const WHEELIE_RESPONSE = 7;
+/** Metres per second squared a damper adds at most, before its valve opens. */
+const DAMPER_LIMIT = 22;
+/** Pushes this small come from braking and driving, and change nothing about the grip. */
+const SMOOTH_PUSH = 4;
+/** Metres per second squared at which a hit is as hard as it gets. */
+const HARDEST_PUSH = 40;
+const JOLT_FADES_PER_SECOND = 5;
+/** Radians per second squared for each unit of sideways slope under the front wheel. */
+const EDGE_PULL = 25;
+const STEEPEST_EDGE = 0.5;
+const EDGE_REACH = 0.1;
 const STANDING_SECONDS = 0.45;
 const STANDING_AIR_DRAG = 1.25;
 const STANDING_VERGE_DRAG = 0.5;
@@ -68,14 +80,27 @@ export interface RideState {
   frontHeightRate: number;
   rearHeight: number;
   rearHeightRate: number;
+  /** Metres per second squared the road pushes each end up, or below zero while it drops away. */
+  frontPush: number;
+  rearPush: number;
+  /** How hard the last bump hit each wheel, from 0 to 1. It fades. */
+  frontJolt: number;
+  rearJolt: number;
   /** Radians the front wheel is up. */
   wheelie: number;
   wheelieRate: number;
   /** 0 is seated, 1 is up on the pegs. */
   standing: number;
+  /** What put the bike down, until the rider is up again. */
+  fall: Fall | null;
+  /** Radians the bike on the ground has turned away from the way it slides. */
+  spin: number;
+  spinRate: number;
   crashSecondsLeft: number;
   crashes: number;
   scraping: boolean;
+  /** 1 while the bike touches the barrier. It fades, since a touch can be shorter than a frame. */
+  barrierTouch: number;
   finished: boolean;
 }
 
@@ -88,27 +113,10 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
     s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, lean: 0, leanRate: 0,
     frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
+    frontPush: 0, rearPush: 0, frontJolt: 0, rearJolt: 0,
     wheelie: 0, wheelieRate: 0, standing: 0,
-    crashSecondsLeft: 0, crashes: 0, scraping: false, finished: false,
+    fall: null, spin: 0, spinRate: 0, crashSecondsLeft: 0, crashes: 0, scraping: false, barrierTouch: 0, finished: false,
   };
-}
-
-function crash(state: RideState): RideState {
-  return {
-    ...state,
-    acceleration: 0, engineSpeed: 0, gear: 0, frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
-    crashSecondsLeft: CRASH_SECONDS, crashes: state.crashes + 1,
-  };
-}
-
-function slideOnCrash(state: RideState): RideState {
-  const crashSecondsLeft = state.crashSecondsLeft - STEP_SECONDS;
-  if (crashSecondsLeft <= 0) {
-    return { ...startingState(state.s), crashes: state.crashes };
-  }
-  const speed = Math.max(0, state.speed - 9 * STEP_SECONDS);
-  const wheelie = Math.max(0, state.wheelie - 3 * STEP_SECONDS);
-  return { ...state, wheelie, crashSecondsLeft, speed, s: state.s + speed * STEP_SECONDS };
 }
 
 /** What a tyre gives of the asked braking or driving force, since cornering takes its share of the grip first. */
@@ -131,10 +139,22 @@ export function pegScrape(lean: number, tuning: BikeTuning): number {
   return clamp((Math.abs(lean) - tuning.maxLean) / PEG_CLEARANCE + 1, 0, 1);
 }
 
-function springStep(height: number, rate: number, target: number, tuning: BikeTuning) {
-  const nextRate =
-    rate + (tuning.suspensionStiffness * (target - height) - tuning.suspensionDamping * rate) * STEP_SECONDS;
-  return { height: height + nextRate * STEP_SECONDS, rate: nextRate };
+/** Moves one end of the bike on its spring. The road only pushes, so a bike that is thrown up falls back by gravity. */
+function springStep(height: number, rate: number, target: number, roadRate: number, tuning: BikeTuning) {
+  const damper = clamp(tuning.suspensionDamping * (roadRate - rate), -DAMPER_LIMIT, DAMPER_LIMIT);
+  const acceleration = Math.max(tuning.suspensionStiffness * (target - height) + damper, -GRAVITY);
+  const nextRate = rate + acceleration * STEP_SECONDS;
+  const push = Math.sign(acceleration) * Math.max(Math.abs(acceleration) - SMOOTH_PUSH, 0);
+  return { height: height + nextRate * STEP_SECONDS, rate: nextRate, push };
+}
+
+const nextJolt = (jolt: number, push: number) =>
+  Math.max(jolt - JOLT_FADES_PER_SECOND * STEP_SECONDS, Math.min(Math.max(push, 0) / HARDEST_PUSH, 1), 0);
+
+/** The edge of a pothole pulls the front wheel towards the middle of the hole. */
+function edgePull(road: Road, s: number, d: number, speed: number): number {
+  const slope = (road.bumpHeight(s, d + EDGE_REACH) - road.bumpHeight(s, d - EDGE_REACH)) / (2 * EDGE_REACH);
+  return -clamp(slope, -STEEPEST_EDGE, STEEPEST_EDGE) * EDGE_PULL * clamp(speed / 5, 0, 1);
 }
 
 function wheelieStep(state: RideState, input: RideInput, throttle: number, rearLever: number, tuning: BikeTuning) {
@@ -149,7 +169,10 @@ function wheelieStep(state: RideState, input: RideInput, throttle: number, rearL
 }
 
 export function step(state: RideState, input: RideInput, road: Road, tuning: BikeTuning): RideState {
-  if (state.crashSecondsLeft > 0) return slideOnCrash(state);
+  if (state.crashSecondsLeft > 0) {
+    const down = slideDown(state, road, STEP_SECONDS);
+    return down.crashSecondsLeft > 0 ? down : { ...startingState(down.s), crashes: down.crashes };
+  }
 
   const point = road.at(state.s);
   const grip = tuning.tyreGrip * road.gripAt(state.s, state.d);
@@ -164,7 +187,8 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const targetLean = steer * leanLimit * clamp(speed / 4, 0, 1) * (1 - 0.6 * clamp(state.wheelie / 0.4, 0, 1));
   const leanResponse = tuning.leanResponse * (1 - SPEED_SLOWS_LEAN * clamp(speed / TOP_SPEED, 0, 1));
   const leanAcceleration = leanResponse ** 2 * (targetLean - state.lean) - 1.9 * leanResponse * state.leanRate;
-  const leanRate = state.leanRate + leanAcceleration * STEP_SECONDS;
+  const pull = frontIsUp ? 0 : edgePull(road, state.s + tuning.wheelbase / 2, state.d, speed);
+  const leanRate = state.leanRate + (leanAcceleration + pull) * STEP_SECONDS;
   const lean = state.lean + leanRate * STEP_SECONDS;
 
   const assistedYaw = tuning.bendAssist * point.curvature * speed - 0.8 * state.heading * clamp(speed / 5, 0, 1);
@@ -177,8 +201,8 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const frontShare = frontIsUp ? 0 : FRONT_WEIGHT_SHARE;
   const loadShift = -tuning.massHeightRatio * state.acceleration;
-  const frontLoad = Math.max(GRAVITY * frontShare + loadShift, 0.3);
-  const rearLoad = Math.max(GRAVITY * (1 - frontShare) - loadShift, 0.3);
+  const frontLoad = Math.max((GRAVITY + state.frontPush) * frontShare + loadShift, 0.3);
+  const rearLoad = Math.max((GRAVITY + state.rearPush) * (1 - frontShare) - loadShift, 0.3);
   const gear = nextGear(state.gear, throttle, speed, tuning);
   const engineSpeed = nextEngineSpeed(state.engineSpeed, gear, throttle, speed, point.grade, tuning, STEP_SECONDS);
   const isShifting = isShiftingUp(engineSpeed, gear, speed, tuning);
@@ -209,14 +233,19 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const s = Math.min(state.s + progress * STEP_SECONDS, road.length - 1);
   const d = state.d + sideways * STEP_SECONDS;
 
+  const wheelOn = (shift: number) => {
+    const height = road.bumpHeight(s + shift, d);
+    return { height, rate: (height - road.bumpHeight(state.s + shift, state.d)) / STEP_SECONDS };
+  };
+  const frontRoad = wheelOn(tuning.wheelbase / 2);
+  const rearRoad = wheelOn(-tuning.wheelbase / 2);
   const frontSpring = springStep(
-    state.frontHeight, state.frontHeightRate,
-    road.bumpHeight(s + tuning.wheelbase / 2) - loadShift * tuning.suspensionTravel, tuning,
+    state.frontHeight, state.frontHeightRate, frontRoad.height - loadShift * tuning.suspensionTravel, frontRoad.rate, tuning,
   );
   const rearSpring = springStep(
-    state.rearHeight, state.rearHeightRate,
-    road.bumpHeight(s - tuning.wheelbase / 2) + loadShift * tuning.suspensionTravel, tuning,
+    state.rearHeight, state.rearHeightRate, rearRoad.height + loadShift * tuning.suspensionTravel, rearRoad.rate, tuning,
   );
+  const frontPush = frontIsUp ? 0 : frontSpring.push;
 
   const landingRate = frontIsUp && wheelie === 0 ? state.wheelieRate * 0.4 : 0;
 
@@ -227,23 +256,32 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
     rearHeight: rearSpring.height, rearHeightRate: rearSpring.rate,
+    frontPush, rearPush: rearSpring.push,
+    frontJolt: nextJolt(state.frontJolt, frontPush), rearJolt: nextJolt(state.rearJolt, rearSpring.push),
     wheelie, wheelieRate, standing,
     scraping: false,
+    barrierTouch: Math.max(state.barrierTouch - JOLT_FADES_PER_SECOND * STEP_SECONDS, 0),
     finished: state.finished || s >= road.length - FINISH_MARGIN,
   };
 
   const lostFront = frontSlide >= 1;
-  const lostRear = rearSlide >= 1 && Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
-  if (wheelie > tuning.wheelieLimit) return crash(next);
-  if ((lostFront || lostRear) && nextSpeed > CRASH_MIN_SPEED) return crash(next);
+  const isLeaning = Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
+  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rear.gripUse < SLIDE_START;
+  if (wheelie > tuning.wheelieLimit) return fallDown(next, "flip");
+  if (nextSpeed > CRASH_MIN_SPEED) {
+    if (lostFront) return fallDown(next, "front");
+    if (isLeaning && rearSlide >= 1) return fallDown(next, "rear");
+    if (isLeaning && hasSnappedBack) return fallDown(next, "highside");
+  }
 
   if (Math.abs(d) > BARRIER_OFFSET) {
     const side = Math.sign(d);
-    if (sideways * side > BARRIER_CRASH_SPEED) return crash({ ...next, d: side * BARRIER_OFFSET });
+    if (sideways * side > BARRIER_CRASH_SPEED) return bounceOffBarrier(fallDown(next, "barrier"));
     next.d = side * BARRIER_OFFSET;
     next.heading = -side * Math.min(Math.abs(heading) * 0.4, 0.06);
     next.speed *= 0.995;
     next.scraping = true;
+    next.barrierTouch = 1;
   }
   return next;
 }

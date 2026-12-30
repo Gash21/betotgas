@@ -6,8 +6,10 @@ export type Side = (typeof SIDES)[number];
 export const LIMB_PARTS = ["upper_arm", "lower_arm", "hand", "thigh", "shin", "foot"] as const;
 export type LimbPart = (typeof LIMB_PARTS)[number];
 export type LimbName = `${LimbPart}_${Side}`;
-export type JointName = "torso" | "head" | LimbName;
+/** The torso turns at the hips, and the chest bends away from it at the waist. */
+export type JointName = "torso" | "chest" | "head" | LimbName;
 export const LIMBS = SIDES.flatMap((side) => LIMB_PARTS.map((part) => `${part}_${side}` as const));
+export const BONES: readonly JointName[] = [...LIMBS, "torso", "chest"];
 
 /** Where each part turns, as the model was drawn, in the bike's own frame. */
 export type RestJoints = Record<JointName, THREE.Vector3>;
@@ -23,7 +25,7 @@ const MOST_EXTRA_LEAN = 0.5;
 const REACH_STEPS = 4;
 const ANKLE_HEIGHT = 0.12;
 const WRIST_FROM_GRIP = new THREE.Vector3(0.005, 0.023, 0.04);
-const SEATED_ELBOW = new THREE.Vector3(0.077, -0.095, 0.06);
+const SEATED_ELBOW = new THREE.Vector3(0.035, -0.12, 0.06);
 const STANDING_ELBOW = new THREE.Vector3(0.127, 0, 0.04);
 const KNEE = new THREE.Vector3(0.06, 0.06, -0.16);
 /** Radians the bike leans when the rider hangs in as far as they go. */
@@ -111,8 +113,8 @@ export class Joints {
       hand.applyEuler(this.angles.set(0, barAngle, 0)).add(pose[`${side}Hand`]);
       turn[`hand_${side}`].setFromEuler(this.angles);
       position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
-      this.carry(`thigh_${side}`);
     }
+    this.lowerHipsToReachFeet();
 
     const longestArm = (this.armLength.upper + this.armLength.lower) * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
@@ -128,6 +130,8 @@ export class Joints {
       if (missing === 0) break;
       extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
     }
+    this.carry("chest", turn.torso);
+    turn.chest.copy(turn.torso);
     this.carry("head", turn.torso);
     position.head.addScaledVector(STANDING_HEAD_SHIFT, standing);
     turn.head.setFromEuler(this.angles.set(-STANDING_NOD * standing, -look, bikeLean * HEAD_STAYS_LEVEL));
@@ -143,11 +147,27 @@ export class Joints {
     }
   }
 
+  private lowerHipsToReachFeet(): void {
+    const { position } = this;
+    const longestLeg = (this.legLength.upper + this.legLength.lower) * LONGEST_REACH;
+    let highestHip = Infinity;
+    for (const side of SIDES) {
+      const thigh = this.carry(`thigh_${side}`);
+      const foot = position[`foot_${side}`];
+      const sideways = Math.hypot(thigh.x - foot.x, thigh.z - foot.z);
+      const highestThigh = foot.y + Math.sqrt(Math.max(longestLeg ** 2 - sideways ** 2, 0));
+      highestHip = Math.min(highestHip, position.torso.y + highestThigh - thigh.y);
+    }
+    if (highestHip >= position.torso.y) return;
+    position.torso.y = highestHip;
+    for (const side of SIDES) this.carry(`thigh_${side}`);
+  }
+
   /** Moves a joint along with the torso. */
-  private carry(name: JointName, torsoTurn?: THREE.Quaternion): void {
+  private carry(name: JointName, torsoTurn?: THREE.Quaternion): THREE.Vector3 {
     const moved = this.position[name].copy(this.rest[name]).sub(this.rest.torso);
     if (torsoTurn) moved.applyQuaternion(torsoTurn);
-    moved.add(this.position.torso);
+    return moved.add(this.position.torso);
   }
 
   private reach(side: Side, upper: LimbPart, lower: LimbPart, end: LimbPart, length: { upper: number; lower: number }): void {

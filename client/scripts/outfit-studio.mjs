@@ -76,7 +76,7 @@ await page.evaluate(async (shotPositions) => {
     stage.camera.updateProjectionMatrix();
     stage.camera.lookAt(...target);
     bike.update({ ...parked, standing: name === "standing" ? 1 : 0 }, flatRoad, 0.016, stage.camera.position);
-    atmosphere.update(stage.camera.position, bike.root.position);
+    atmosphere.update(stage.camera.position, bike.root.position, 0);
     stage.render(0.016);
   };
 }, SHOTS);

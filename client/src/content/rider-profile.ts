@@ -8,4 +8,8 @@ export interface RiderProfile {
   outfit: string;
   /** Empty shows the name instead. */
   plate: string;
+  /** Ids. Empty or unknown keeps what the outfit comes with, or the typical build. */
+  body: string;
+  helmet: string;
+  build: string;
 }
