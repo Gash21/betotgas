@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Models } from "../content/models";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
-import { bankHeight, type RoadsidePad } from "./terrain";
+import type { Building } from "../sim/road/route";
+import { bankAt, bankHeight, type RoadsidePad } from "./terrain";
 
 const SIGN_OFFSET = 5.6;
 const SHARP_BEND = 0.011;
@@ -441,8 +442,58 @@ function createPlaces(road: Road, models: Models): THREE.Object3D[] {
   });
 }
 
+/** A dark stone wall with the name of the building, turned to the riders who come towards it. */
+function createNameWall(road: Road, { s, d }: Building, [name, place]: readonly [string, string]): THREE.Group {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 224;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#23302b";
+  context.fillRect(0, 0, 1024, 224);
+  context.fillStyle = "#f1eee4";
+  context.textAlign = "center";
+  context.font = "700 112px Georgia, 'Times New Roman', serif";
+  context.fillText(name, 512, 126, 960);
+  context.font = "400 46px Georgia, 'Times New Roman', serif";
+  context.fillText(place, 512, 192, 960);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const side = Math.sign(d);
+  const at = s - 12;
+  const distance = side * 12.5;
+  const { x, y, z } = road.toWorld(at, distance);
+  const wall = new THREE.Group();
+  wall.add(
+    new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.58).translate(0, 1.15, 0.26), new THREE.MeshLambertMaterial({ map })),
+    new THREE.Mesh(
+      mergeGeometries([
+        new THREE.BoxGeometry(7.6, 3.4, 0.5).translate(0, 0.35, 0),
+        new THREE.BoxGeometry(0.8, 3.8, 0.8).translate(-4.1, 0.4, 0),
+        new THREE.BoxGeometry(0.8, 3.8, 0.8).translate(4.1, 0.4, 0),
+      ]),
+      new THREE.MeshLambertMaterial({ color: 0x8a7f6c }),
+    ),
+  );
+  wall.position.set(x, y + bankAt(road, at, distance), z);
+  wall.rotation.y = -road.at(at).heading - side * 0.75;
+  return wall;
+}
+
+function createBuildings(road: Road, models: Models): THREE.Object3D[] {
+  return (road.route.buildings ?? []).flatMap((building) => {
+    const { model, s, d, turn, height, sign } = building;
+    const item = { model: models.buildings.get(model)!, s, d, y: height, turn: facingRoad(Math.sign(d)) + turn };
+    const drawn: THREE.Object3D[] = [mergeModels(road, [item])];
+    if (sign) drawn.push(createNameWall(road, building, sign));
+    return drawn;
+  });
+}
+
 export function createProps(road: Road, models: Models): THREE.Group {
   const props = new THREE.Group();
-  props.add(createLandmarks(road, models), ...createChevrons(road), ...createPlaces(road, models));
+  props.add(
+    createLandmarks(road, models), ...createChevrons(road), ...createPlaces(road, models), ...createBuildings(road, models),
+  );
   return props;
 }

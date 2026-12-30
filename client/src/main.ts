@@ -3,6 +3,7 @@ import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import { loadModels } from "./content/models";
+import { chosenRoute } from "./game/chosen-route";
 import { mountFeatures } from "./game/feature";
 import { Game } from "./game/game";
 import { loadProfile } from "./game/profile";
@@ -15,7 +16,7 @@ async function start(): Promise<void> {
     const percent = String(Math.round(share * 100));
     document.querySelector("#loading-share")!.textContent = percent;
     document.querySelector<HTMLElement>("#loading-road")!.style.setProperty("--loaded", `${percent}%`);
-  });
+  }, chosenRoute());
   await document.fonts.load("italic 800 40px 'Barlow Condensed'").catch(() => []);
   const game = new Game(stage, models, loadProfile());
   mountFeatures(game);
