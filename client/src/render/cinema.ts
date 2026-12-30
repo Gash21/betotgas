@@ -26,11 +26,29 @@ export function between(from: Around, to: Around, share: number): Around {
   return { angle: mix("angle"), distance: mix("distance"), height: mix("height"), look: mix("look"), fov: mix("fov") };
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+/** Metres above the road that a flight turns around. */
+const FLIGHT_LOOK = 1;
+
+/** Where a camera is around the bike, and how far it looks past it. */
+interface Sight {
+  angle: number;
+  distance: number;
+  height: number;
+  aside: THREE.Quaternion;
+}
+
 /** Film shots of the bike, and the flight from the last one to the camera that rides along. */
 export class Cinema {
   private readonly fromPosition = new THREE.Vector3();
   private readonly fromTurn = new THREE.Quaternion();
   private readonly target = new THREE.Vector3();
+  private readonly from: Sight = { angle: 0, distance: 0, height: 0, aside: new THREE.Quaternion() };
+  private readonly to: Sight = { angle: 0, distance: 0, height: 0, aside: new THREE.Quaternion() };
+  private readonly facing = new THREE.Quaternion();
+  private readonly aside = new THREE.Quaternion();
+  private readonly turning = new THREE.Matrix4();
+  private hasLeft = false;
   private fromFov = 0;
   private flightSeconds = 0;
   private flownSeconds = 0;
@@ -60,21 +78,50 @@ export class Cinema {
     this.fromFov = this.camera.fov;
     this.flightSeconds = seconds;
     this.flownSeconds = 0;
+    this.hasLeft = false;
   }
 
   stop(): void {
     this.flightSeconds = 0;
   }
 
-  /** Call after the usual camera took its place for this frame. */
+  /** Call after the usual camera took its place for this frame. It goes around the bike, so the bike stays in the picture. */
   fly(bike: THREE.Vector3, seconds: number): void {
     if (this.flownSeconds >= this.flightSeconds) return;
     this.flownSeconds += seconds;
     if (this.camera.position.distanceTo(bike) < COCKPIT_DISTANCE) return this.stop();
     const share = ease(this.flownSeconds / this.flightSeconds);
-    this.camera.position.lerpVectors(this.fromPosition, this.camera.position, share);
-    this.camera.quaternion.slerpQuaternions(this.fromTurn, this.camera.quaternion, share);
-    this.zoomTo(THREE.MathUtils.lerp(this.fromFov, this.camera.fov, share));
+    const { camera, from, to } = this;
+    if (!this.hasLeft) {
+      this.hasLeft = true;
+      this.seeFrom(bike, this.fromPosition, this.fromTurn, from);
+    }
+    this.seeFrom(bike, camera.position, camera.quaternion, to);
+    const turn = THREE.MathUtils.euclideanModulo(to.angle - from.angle + Math.PI, 2 * Math.PI) - Math.PI;
+    const angle = from.angle + turn * share;
+    const distance = THREE.MathUtils.lerp(from.distance, to.distance, share);
+    camera.position.set(
+      bike.x + Math.sin(angle) * distance,
+      bike.y + THREE.MathUtils.lerp(from.height, to.height, share),
+      bike.z + Math.cos(angle) * distance,
+    );
+    camera.position.y = Math.max(camera.position.y, this.groundHeight(camera.position.x, camera.position.z) + LOWEST_CAMERA);
+    camera.quaternion.copy(this.faceBike(bike, camera.position)).multiply(this.aside.slerpQuaternions(from.aside, to.aside, share));
+    this.zoomTo(THREE.MathUtils.lerp(this.fromFov, camera.fov, share));
+  }
+
+  private faceBike(bike: THREE.Vector3, position: THREE.Vector3): THREE.Quaternion {
+    this.target.copy(bike).setY(bike.y + FLIGHT_LOOK);
+    return this.facing.setFromRotationMatrix(this.turning.lookAt(position, this.target, UP));
+  }
+
+  private seeFrom(bike: THREE.Vector3, position: THREE.Vector3, turn: THREE.Quaternion, sight: Sight): void {
+    const x = position.x - bike.x;
+    const z = position.z - bike.z;
+    sight.angle = Math.atan2(x, z);
+    sight.distance = Math.hypot(x, z);
+    sight.height = position.y - bike.y;
+    sight.aside.copy(this.faceBike(bike, position)).invert().multiply(turn);
   }
 
   /** Moves the bike in the picture, where 1 is the right or the upper edge. */

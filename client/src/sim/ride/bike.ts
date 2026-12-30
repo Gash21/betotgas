@@ -270,8 +270,11 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     -frontLever * tuning.frontBrake, frontLoad, cornering, grip, 1 + LEANED_BRAKE_COST * Math.tan(Math.abs(lean)),
   );
   const rear = tyreForce(drive - rearLever * tuning.rearBrake, rearLoad, cornering, grip);
-  const frontSlide = nextSlide(state.frontSlide, front.gripUse);
-  const rearSlide = nextSlide(state.rearSlide, rear.gripUse);
+  // The brakes only hold a wheel that stands still, however hard they are pulled.
+  const frontGripUse = speed > 0 ? front.gripUse : 0;
+  const rearGripUse = speed > 0 ? rear.gripUse : 0;
+  const frontSlide = nextSlide(state.frontSlide, frontGripUse);
+  const rearSlide = nextSlide(state.rearSlide, rearGripUse);
 
   const isOnVerge = Math.abs(state.d) > TARMAC_HALF_WIDTH;
   const coasting =
@@ -310,7 +313,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const next: RideState = {
     ...state,
-    s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse: front.gripUse, rearGripUse: rear.gripUse,
+    s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse, rearGripUse,
     speed: nextSpeed, engineSpeed, gear, shift, clutch, isClutchIn, biteSecondsLeft, effort,
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
@@ -325,7 +328,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const lostFront = frontSlide >= 1;
   const isLeaning = Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
-  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rear.gripUse < SLIDE_START;
+  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rearGripUse < SLIDE_START;
   if (wheelie > tuning.wheelieLimit) return fallDown(next, "flip");
   if (nextSpeed > CRASH_MIN_SPEED) {
     if (lostFront) return fallDown(next, "front");

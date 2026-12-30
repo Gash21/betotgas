@@ -179,7 +179,7 @@ export class Game {
     const seconds = Math.min(frameSeconds, MAX_CATCH_UP_SECONDS);
     this.lastFrame = now;
 
-    if (this.isPlaying && this.screen !== "finish") this.input = this.controls.read(seconds);
+    if (this.isPlaying && this.screen !== "finish") this.readControls(seconds);
     if (this.screen !== "pause") this.advance(seconds);
     this.telemetry = this.readTelemetry();
     this.placeCamera(seconds);
@@ -196,8 +196,11 @@ export class Game {
   }
 
   /** Before the first throttle the rider holds the brakes, so the bike does not roll down a slope. */
-  private get isWaiting(): boolean {
-    return this.rideSeconds === 0 && this.ride.speed === 0 && this.input.throttle === 0;
+  private readControls(seconds: number): void {
+    const asked = this.controls.read(seconds);
+    if (this.autopilotSpeed !== null) return;
+    const isWaiting = this.rideSeconds === 0 && this.ride.speed === 0 && asked.throttle === 0;
+    this.input = isWaiting ? { ...asked, frontBrake: 1, rearBrake: 1 } : asked;
   }
 
   private advance(seconds: number): void {
@@ -208,7 +211,6 @@ export class Game {
     while (this.leftoverSeconds >= STEP_SECONDS) {
       if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning, this.parkingSpot);
       else if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
-      else if (this.isWaiting) this.input = { ...this.input, frontBrake: 1, rearBrake: 1 };
       this.ride = step(this.ride, this.input, this.road, tuning);
       if (this.screen === "ride" && (this.rideSeconds > 0 || this.ride.speed > 0)) this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
