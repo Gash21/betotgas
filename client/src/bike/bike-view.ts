@@ -4,6 +4,7 @@ import type { Models } from "../content/models";
 import type { RiderProfile } from "../content/rider-profile";
 import { RiderView } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
+import { forkAngle, holdGrips, restingRider } from "./contacts";
 import { TextPanel } from "./text-panel";
 
 const WHEEL_RADIUS = 0.28;
@@ -67,6 +68,7 @@ export class BikeView {
   /** Turns about the rear axle, which is where a wheelie pivots. */
   private readonly pitching = new THREE.Group();
   private readonly rider: RiderView;
+  private readonly riderPose = restingRider();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
   private readonly dashboard = new TextPanel(0.14, 0.075, "#fff6dc", "#0c0f11");
   private readonly near: THREE.Object3D;
@@ -165,7 +167,10 @@ export class BikeView {
     this.leaning.position.y = (pose.frontHeight + pose.rearHeight) / 2 + this.fallenShare * 0.15;
 
     this.pitching.rotation.x = pose.wheelie;
-    this.rider.stand(pose.standing);
+    this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
+    holdGrips(this.riderPose, this.fork.rotation.y);
+    this.riderPose.standing = pose.standing;
+    this.rider.update(this.riderPose);
     this.dashboard.show(String(Math.round(pose.speed * 3.6)));
 
     const isNear = this.root.position.distanceTo(camera) < FAR_DISTANCE;
@@ -179,7 +184,6 @@ export class BikeView {
         this.frontWheelHeight + road.bumpHeight(pose.s + WHEELBASE / 2) - pose.frontHeight;
       this.rearWheel.position.y =
         this.rearWheelHeight + road.bumpHeight(pose.s - WHEELBASE / 2) - pose.rearHeight;
-      this.fork.rotation.y = (-pose.steer * 0.35) / (1 + pose.speed / 4);
     }
     this.brakeLight.emissiveIntensity = pose.isBraking ? 2.5 : 0.4;
   }
