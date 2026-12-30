@@ -83,5 +83,6 @@ export class LimpBody {
       root.worldToLocal(joints.position[joint].set(...points(point)));
       joints.turn[joint].copy(toRoot).multiply(moved[joint]).multiply(startTurn[joint]);
     }
+    for (const side of SIDES) joints.placeFingers(side);
   }
 }
