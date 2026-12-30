@@ -29,6 +29,8 @@ export interface RouteSpec {
   tea?: readonly Stretch[];
   /** Where mist closes in. It is thickest in the middle of a stretch. */
   mist?: readonly Stretch[];
+  /** Known places and bends in the order they are passed. The map names them. */
+  landmarks?: readonly { s: number; name: string }[];
   speedBumps: readonly number[];
   wetZone: Stretch;
   /** Flat places beside the road, each with a warung. A side of 1 is right. */
