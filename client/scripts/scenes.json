@@ -10,6 +10,9 @@
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
+  { "name": "puncak-climb", "route": "puncak", "s": 690, "speed": 12 },
+  { "name": "puncak-hairpin", "route": "puncak", "s": 235, "speed": 8, "steer": "ArrowRight" },
+  { "name": "puncak-valley", "route": "puncak", "s": 2720, "speed": 12 },
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
   { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } }
 ]
