@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
+import type { Stop } from "../sim/road/route";
 import { BIKES, OUTFITS, ROUTES } from "./catalog";
+import { STALLS } from "./stalls";
 import { WARDROBE } from "./wardrobe";
 
 test("every id can be sent to the server and is used once", () => {
@@ -33,6 +35,12 @@ test("a route keeps its features on the road", () => {
       expect(s).toBeGreaterThan(0);
       expect(s).toBeLessThan(length);
     }
+  }
+});
+
+test("every stall of a route has a model", () => {
+  for (const { id, stops } of ROUTES.all) {
+    for (const { stall } of stops as readonly Stop[]) if (stall) expect([...STALLS.keys()], id).toContain(stall);
   }
 });
 

@@ -1,0 +1,22 @@
+def wood(m) = m | mat("wood", color=(0.42,0.29,0.18), roughness=0.9)
+def steel(m) = m | mat("steel", color=(0.30,0.30,0.31), metallic=0.4, roughness=0.6)
+
+slab = box(4.6,3.4,0.16,z0=0) | mat("concrete", color=(0.55,0.54,0.51), roughness=0.95)
+back = box(4.2,0.08,2.8,at=(0,1.5,1.56)) | add(box(0.08,1.6,1.1,at=[(-2.06,0.7,0.71),(2.06,0.7,0.71)])) | mat("wall", color=(0.72,0.60,0.40), roughness=0.95)
+slats = union([box(0.05,0.04,2.8,at=(-1.95+i*0.39,1.45,1.56)) for i in range(11)]) | wood()
+posts = union([box(0.10,0.10,2.38,at=(x,-1.45,1.35)) for x in [-2.05,0.25,2.05]]) | wood()
+roof = extrude2d([(-2.15,2.42),(1.85,3.05),(1.85,3.11),(-2.15,2.48)],-2.5,2.5,plane="yz") | mat("roof", color=(0.20,0.36,0.50), roughness=0.7)
+ribs = union([extrude2d([(-2.15,2.47),(1.85,3.10),(1.85,3.14),(-2.15,2.51)],-2.4+i*0.4,-2.32+i*0.4,plane="yz") for i in range(13)]) | mat("roof", color=(0.20,0.36,0.50), roughness=0.7)
+
+counter = box(1.7,0.6,0.85,at=(1.15,-0.95,0.58)) | add(box(1.85,0.75,0.05,at=(1.15,-0.95,1.03))) | wood()
+plates = union([cyl(0.13,0.03,segs=10,at=(0.6+i*0.36,-0.95,1.07)) for i in range(4)]) | mat("plate", color=(0.90,0.88,0.82), roughness=0.4)
+
+grill = box(1.6,0.34,0.20,at=(-0.95,-1.35,0.98)) | cut(box(1.5,0.24,0.2,at=(-0.95,-1.35,1.05))) | steel()
+grill_legs = union([box(0.05,0.05,0.74,at=(x,y,0.53)) for x in [-1.65,-0.25] for y in [-1.47,-1.23]]) | steel()
+coal = box(1.5,0.24,0.04,at=(-0.95,-1.35,1.0)) | mat("coal", color=(0.55,0.13,0.04), emissive=(0.5,0.1,0.02), roughness=1)
+sticks = union([box(0.014,0.52,0.014,at=(-1.6+i*0.1,-1.40,1.10)) for i in range(14)]) | mat("wall", color=(0.72,0.60,0.40), roughness=0.95)
+meat = union([box(0.05,0.22,0.045,at=(-1.6+i*0.1,-1.33,1.10)) for i in range(14)]) | mat("meat", color=(0.38,0.17,0.08), roughness=0.7)
+
+bench = box(1.9,0.28,0.05,at=(1.1,-1.75,0.62)) | add(box(0.06,0.24,0.5,at=[(0.3,-1.75,0.38),(1.9,-1.75,0.38)])) | wood()
+sign = box(3.6,0.06,0.62,at=(0,-2.0,2.10)) | mat("sign", color=(0.93,0.90,0.80), roughness=0.6)
+sign_text = text3d("SATE KELINCI",height=0.32,depth=0.03) | rot(90,0,0) | align(x,center,0) | align(z,center,2.10) | align(y,max,-2.025) | mat("sign_text", color=(0.62,0.08,0.06), roughness=0.6)

@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { RouteSpec } from "../sim/road/route";
 import { BUILDINGS } from "./buildings";
 import { Looks, type Look } from "./looks";
+import { STALLS } from "./stalls";
 import gapuraUrl from "./models/gapura.glb?url";
 import arrivalGateUrl from "./models/gapura_tiba.glb?url";
 import clotheslineUrl from "./models/jemuran.glb?url";
@@ -33,13 +34,16 @@ export interface Models extends Pick<Looks, "bikes" | "wardrobe"> {
   clothesline: Object3D;
   /** The large buildings of this route, by the names it uses. */
   buildings: ReadonlyMap<string, Object3D>;
+  /** The stalls of this route that are not a warung, by the names it uses. */
+  stalls: ReadonlyMap<string, Object3D>;
 }
 
 /** Only what this route and this rider need. Without a rider it loads every bike and all clothes. */
 export async function loadModels(onProgress: (share: number) => void, route?: RouteSpec, look?: Look): Promise<Models> {
   const loader = new GLTFLoader();
   const buildingUrls = new Map((route?.buildings ?? []).map(({ model }) => [model, BUILDINGS.get(model)!]));
-  const sceneryCount = SHARED_MODEL_COUNT + buildingUrls.size;
+  const stallUrls = new Map((route?.stops ?? []).flatMap(({ stall }) => (stall ? [[stall, STALLS.get(stall)!] as const] : [])));
+  const sceneryCount = SHARED_MODEL_COUNT + buildingUrls.size + stallUrls.size;
   let loadedScenery = 0;
   let lookShare = 0;
   const report = () => onProgress((loadedScenery + lookShare * LOOK_WEIGHT) / (sceneryCount + LOOK_WEIGHT));
@@ -53,8 +57,8 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
     const { scene } = await loader.loadAsync(url, ({ loaded, total }) => onShare(total > 0 ? loaded / total : 0));
     return scene;
   });
-  const loadBuildings = async () =>
-    new Map(await Promise.all([...buildingUrls].map(async ([name, url]) => [name, await load(url)] as const)));
+  const loadByName = async (urls: ReadonlyMap<string, string>) =>
+    new Map(await Promise.all([...urls].map(async ([name, url]) => [name, await load(url)] as const)));
   const loadLook = async () => {
     await (look ? looks.add(look, (share) => {
       lookShare = share;
@@ -63,12 +67,13 @@ export async function loadModels(onProgress: (share: number) => void, route?: Ro
     lookShare = 1;
     report();
   };
-  const [parkedBikes, rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings] = await Promise.all([
+  const [parkedBikes, rider, warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings, stalls] = await Promise.all([
     looks.loadParkedBikes(), load(riderUrl), load(warungUrl), load(gapuraUrl), load(arrivalGateUrl), load(signUrl),
-    load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadBuildings(), loadLook(),
+    load(houseUrl), load(guardPostUrl), load(hutUrl), load(clotheslineUrl), loadByName(buildingUrls),
+    loadByName(stallUrls), loadLook(),
   ]);
   return {
     looks, bikes: looks.bikes, wardrobe: looks.wardrobe, parkedBikes, rider,
-    warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings,
+    warung, gate, arrivalGate, curveSign, house, guardPost, hut, clothesline, buildings, stalls,
   };
 }
