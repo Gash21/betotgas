@@ -5,6 +5,7 @@ const HEIGHT = 274;
 const RPM_PER_BAR = 500;
 /** The red part of the scale starts at this share of the limiter. */
 const RED_FROM = 0.86;
+const FUEL_STEPS = 6;
 const PAPER = "#0c0f11";
 const INK = "#fff6dc";
 const UNLIT = "#23292c";
@@ -37,6 +38,14 @@ export interface Readings {
   isLeftLit: boolean;
   isRightLit: boolean;
   isHighBeam: boolean;
+  /** From 0 to 1. Left out for friends, like the time. */
+  fuel?: number;
+  isFuelLow: boolean;
+  /** Hours and minutes, such as 07:45. */
+  time?: string;
+  /** The engine has stalled, as it does in a fall. */
+  hasStalled: boolean;
+  isSliding: boolean;
 }
 
 /** The instruments. They are drawn again only when something on them changes. */
@@ -56,10 +65,14 @@ export class Dashboard {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map }));
   }
 
-  show({ kilometresPerHour, engineSpeed, gear, isLeftLit, isRightLit, isHighBeam }: Readings): void {
+  show(readings: Readings): void {
+    const { kilometresPerHour, engineSpeed, gear, isLeftLit, isRightLit, isHighBeam, fuel, isFuelLow, time, hasStalled, isSliding } = readings;
     const scale = engineSpeed === undefined ? null : tachometer(this.engine, engineSpeed);
     const shownGear = this.engine.gears > 0 ? gear : undefined;
-    const key = [kilometresPerHour, scale?.lit, shownGear, isLeftLit, isRightLit, isHighBeam].join();
+    const fuelSteps = fuel === undefined ? null : Math.ceil(fuel * FUEL_STEPS);
+    const key = [
+      kilometresPerHour, scale?.lit, shownGear, isLeftLit, isRightLit, isHighBeam, fuelSteps, isFuelLow, time, hasStalled, isSliding,
+    ].join();
     if (key === this.shown) return;
     this.shown = key;
     const { context } = this;
@@ -69,13 +82,16 @@ export class Dashboard {
     this.drawArrow(62, -1, isLeftLit);
     this.drawArrow(WIDTH - 62, 1, isRightLit);
     this.drawHighBeam(isHighBeam);
+    this.drawEngineLamp(hasStalled);
+    this.drawSlideLamp(isSliding);
+    if (fuelSteps !== null) this.drawFuel(fuelSteps, isFuelLow);
     context.fillStyle = INK;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.font = "italic 800 216px 'Barlow Condensed', sans-serif";
-    context.fillText(String(kilometresPerHour), shownGear === undefined ? WIDTH / 2 - 6 : 234, 176, 256);
-    context.font = "600 42px 'Barlow Condensed', sans-serif";
-    context.fillText("km/h", 62, 236);
+    context.font = "italic 800 178px 'Barlow Condensed', sans-serif";
+    context.fillText(String(kilometresPerHour), shownGear === undefined ? 290 : 240, 210, 250);
+    context.font = "700 62px 'Barlow Condensed', sans-serif";
+    if (time) context.fillText(time, WIDTH / 2, 98);
     if (shownGear !== undefined) this.drawGear(shownGear);
     this.mesh.material.map!.needsUpdate = true;
   }
@@ -113,9 +129,43 @@ export class Dashboard {
     const { context } = this;
     context.fillStyle = isLit ? BLUE : UNLIT;
     context.beginPath();
-    context.arc(66, 190, 17, -Math.PI / 2, Math.PI / 2);
+    context.arc(82, 160, 16, -Math.PI / 2, Math.PI / 2);
     context.fill();
-    for (const y of [175, 186, 197]) context.fillRect(30, y, 28, 6);
+    for (const y of [145, 157, 169]) context.fillRect(54, y, 22, 6);
+  }
+
+  private drawEngineLamp(isLit: boolean): void {
+    const { context } = this;
+    context.fillStyle = isLit ? RED : UNLIT;
+    context.fillRect(60, 192, 32, 24);
+    context.fillRect(68, 185, 16, 5);
+    context.fillRect(52, 197, 6, 14);
+    context.fillRect(94, 197, 6, 14);
+  }
+
+  private drawSlideLamp(isLit: boolean): void {
+    const { context } = this;
+    context.fillStyle = isLit ? AMBER : UNLIT;
+    context.beginPath();
+    for (const [x, y] of [[76, 226], [98, 263], [54, 263]] as const) context.lineTo(x, y);
+    context.fill();
+    context.fillStyle = PAPER;
+    context.fillRect(74, 238, 4, 12);
+    context.fillRect(74, 254, 4, 4);
+  }
+
+  private drawFuel(steps: number, isLow: boolean): void {
+    const { context } = this;
+    const ink = isLow ? RED : INK;
+    for (let step = 1; step <= FUEL_STEPS; step++) {
+      context.fillStyle = step <= steps ? ink : UNLIT;
+      context.fillRect(18, 228 - step * 14, 22, 10);
+    }
+    context.fillStyle = ink;
+    context.fillRect(18, 234, 16, 29);
+    context.fillRect(36, 240, 4, 18);
+    context.fillStyle = PAPER;
+    context.fillRect(21, 238, 10, 8);
   }
 
   private drawArrow(x: number, way: number, isLit: boolean): void {

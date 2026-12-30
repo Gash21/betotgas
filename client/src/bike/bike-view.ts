@@ -17,6 +17,7 @@ import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
 import { RunningGear } from "./running-gear";
 import { Suspension } from "./suspension";
+import { Tank } from "./tank";
 import { TextPanel } from "./text-panel";
 import { Thrown } from "./thrown";
 
@@ -26,6 +27,7 @@ const FALLEN_LEAN = 1.35;
 const GETS_UP_PER_SECOND = 8;
 const HANDS_OFF: Controls = { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 };
 const FRIEND_BRAKES: Controls = { ...HANDS_OFF, frontBrake: 0.7, rearBrake: 0.7 };
+const SLIDE_LAMP_FROM = 0.1;
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
 export const NAME_LAYER = 1;
 
@@ -48,6 +50,9 @@ export interface BikePose {
   /** From 0 to 1, and 0 for the first gear. Only known for the rider's own bike. */
   engineSpeed?: number;
   gear?: number;
+  /** From 0 with full grip to 1 for a lost tyre. Only known for the rider's own bike. */
+  frontSlide?: number;
+  rearSlide?: number;
   /** Only known for the rider's own bike. Friends just show that they brake. */
   controls?: Controls;
   /** Only known for the rider's own bike. */
@@ -103,6 +108,7 @@ export class BikeView {
   private readonly poise = new Poise();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
   private readonly dashboard: Dashboard;
+  private readonly tank = new Tank();
   readonly lights: Lights;
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
@@ -239,7 +245,14 @@ export class BikeView {
     }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.lights.update(pose.isFallen, seconds, camera);
+    const isOwn = pose.engineSpeed !== undefined;
+    if (isOwn) this.tank.burn(pose.s, pose.speed, engineLoad, seconds);
     this.dashboard.show({
+      fuel: isOwn ? this.tank.level : undefined,
+      isFuelLow: isOwn && this.tank.isLow,
+      time: isOwn ? new Date().toTimeString().slice(0, 5) : undefined,
+      hasStalled: pose.isFallen,
+      isSliding: Math.max(pose.frontSlide ?? 0, pose.rearSlide ?? 0) > SLIDE_LAMP_FROM,
       kilometresPerHour: Math.round(pose.speed * 3.6),
       engineSpeed: pose.engineSpeed,
       gear: pose.gear === undefined ? undefined : pose.gear + 1,
