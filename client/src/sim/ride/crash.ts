@@ -17,6 +17,8 @@ const BARRIER_FRICTION = 0.5;
 const BARRIER_SPIN = 0.35;
 
 const LYING_LEAN = 1.35;
+/** Metres from the wheels to the bars, less the gap between the wheels and the rail. */
+const LYING_REACH = 0.75;
 /** Gravity over the height of the centre of mass, which is how fast an unheld bike topples. */
 const TOPPLE = 16;
 const SMALLEST_TOPPLE_LEAN = 0.15;
@@ -40,24 +42,24 @@ export function fallDown(state: RideState, fall: Fall): RideState {
   };
 }
 
-/** Throws a bike back off the barrier. The harder it is pressed in, the more speed the rail rubs off. */
-export function bounceOffBarrier(state: RideState): RideState {
-  const side = Math.sign(state.d);
-  const d = side * BARRIER_OFFSET;
-  const into = state.speed * Math.sin(state.heading) * side;
-  if (into <= 0) return { ...state, d };
-  const along = state.speed * Math.cos(state.heading);
-  const rubbed = BARRIER_FRICTION * (1 + BARRIER_BOUNCE) * into;
-  const alongAfter = approach(along, 0, rubbed);
+/** Speed and heading after the barrier on that side. The harder the hit is pressed in, the more speed the rail rubs off. */
+export function rebound(speed: number, heading: number, side: number): { speed: number; heading: number; into: number } {
+  const into = speed * Math.sin(heading) * side;
+  if (into <= 0) return { speed, heading, into: 0 };
+  const along = approach(speed * Math.cos(heading), 0, BARRIER_FRICTION * (1 + BARRIER_BOUNCE) * into);
   const away = BARRIER_BOUNCE * into;
-  return {
-    ...state,
-    d,
-    speed: Math.hypot(alongAfter, away),
-    heading: Math.atan2(-side * away, alongAfter),
-    spinRate: state.spinRate + side * into * BARRIER_SPIN,
-  };
+  return { speed: Math.hypot(along, away), heading: Math.atan2(-side * away, along), into };
 }
+
+export function bounceOffBarrier(state: RideState, offset = BARRIER_OFFSET): RideState {
+  const side = Math.sign(state.d);
+  const { speed, heading, into } = rebound(state.speed, state.heading, side);
+  return { ...state, d: side * offset, speed, heading, spinRate: state.spinRate + side * into * BARRIER_SPIN };
+}
+
+/** A bike that lies towards the rail takes up road that an upright one does not. */
+const lyingBarrierOffset = ({ lean, d }: RideState) =>
+  BARRIER_OFFSET - Math.max(Math.sin(lean) * Math.sign(d), 0) * LYING_REACH;
 
 function topple(state: RideState, seconds: number): { lean: number; leanRate: number } {
   const side = state.lean < 0 ? -1 : 1;
@@ -87,5 +89,6 @@ export function slideDown(state: RideState, road: Road, seconds: number): RideSt
     wheelie: Math.max(0, state.wheelie - 3 * seconds),
     crashSecondsLeft: Math.min(state.crashSecondsLeft, isStill ? LYING_STILL_SECONDS : Infinity) - seconds,
   };
-  return Math.abs(next.d) > BARRIER_OFFSET ? bounceOffBarrier(next) : next;
+  const offset = lyingBarrierOffset(next);
+  return Math.abs(next.d) > offset ? bounceOffBarrier(next, offset) : next;
 }
