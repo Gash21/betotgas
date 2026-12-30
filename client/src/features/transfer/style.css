@@ -1,0 +1,45 @@
+#transfer-open { display: none; }
+body[data-screen="menu"] #transfer-open { display: block; }
+#transfer-open.has-moved { border-color: var(--marking); color: var(--marking); }
+
+#transfer {
+  width: min(100% - 32px, 400px);
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 20px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  color: inherit;
+  background: var(--asphalt);
+  border: 1.5px solid var(--rim);
+  border-radius: 14px;
+}
+#transfer::backdrop { background: rgb(23 28 31 / 0.72); }
+#transfer h2 { font-size: 2.6rem; }
+#transfer :is(section, form) { display: grid; gap: 8px; }
+#transfer > * + * { margin-top: 14px; }
+#transfer button, #transfer input { width: 100%; }
+#transfer button:disabled { opacity: 0.5; }
+#transfer-input {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#transfer-code {
+  font: 800 2.8rem/1.1 var(--display);
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--marking);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#transfer :is(#transfer-code, #transfer-hint, #transfer-message):empty { display: none; }
+#transfer-message { color: var(--marking); }
+
+@media (max-height: 460px) {
+  #transfer { width: min(100% - 32px, 560px); padding: 14px 18px; }
+  #transfer h2 { font-size: 2rem; }
+  #transfer > * + * { margin-top: 10px; }
+}
