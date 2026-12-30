@@ -20,6 +20,12 @@ test("a fallen bike makes no power", () => {
   expect(read({ crashSecondsLeft: 1 }, { throttle: 1 })).toMatchObject({ engineLoad: 0, engineBraking: 0 });
 });
 
+test("bumps and the barrier are felt while riding, not while lying down", () => {
+  const hit = { frontJolt: 0.6, scraping: true };
+  expect(read(hit)).toMatchObject({ frontJolt: 0.6, barrierScrape: 1, isDown: false });
+  expect(read({ ...hit, crashSecondsLeft: 1 })).toMatchObject({ frontJolt: 0, barrierScrape: 0, isDown: true });
+});
+
 test("the surface follows the road", () => {
   expect(read().surface).toBe("dry");
   expect(read({ s: road.route.wetZone.start + 5 }).surface).toBe("wet");
