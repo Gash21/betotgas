@@ -5,11 +5,14 @@ import type { RiderProfile } from "../content/rider-profile";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, restingRider } from "./contacts";
+import { createMirrorGlass } from "./mirror-glass";
 import { TextPanel } from "./text-panel";
 
 const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
+/** Kept apart from the scene, because a name is unreadable in a mirror. */
+export const NAME_LAYER = 1;
 
 export interface BikePose {
   s: number;
@@ -58,6 +61,7 @@ function nameTag(name: string): THREE.Sprite {
   );
   sprite.scale.set(2, 0.5, 1);
   sprite.position.y = 2.35;
+  sprite.layers.set(NAME_LAYER);
   return sprite;
 }
 
@@ -81,6 +85,10 @@ export class BikeView {
   private readonly ownMaterials: THREE.Material[] = [];
   private readonly brakeLight: THREE.MeshStandardMaterial;
   private readonly tag: THREE.Sprite | null;
+  private readonly mirrorGlass: THREE.MeshBasicMaterial | null = null;
+  /** Looks back from behind the tail, so the bike itself is out of the picture. */
+  private readonly rearViewPoint = new THREE.Object3D();
+  private isCockpit = false;
   private fallenShare = 0;
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
@@ -119,6 +127,13 @@ export class BikeView {
     this.frontWheelHeight = this.frontWheel.position.y;
     this.rearWheelHeight = this.rearWheel.position.y;
 
+    if (!isFriend) {
+      this.mirrorGlass = createMirrorGlass(this.near);
+      this.ownMaterials.push(this.mirrorGlass);
+    }
+    this.rearViewPoint.position.set(0, 1.3, 1.3);
+    this.rearViewPoint.rotation.set(-0.05, Math.PI, 0, "YXZ");
+
     const facingForward = (...parts: THREE.Object3D[]) => {
       const group = new THREE.Group();
       group.rotation.y = Math.PI;
@@ -139,6 +154,7 @@ export class BikeView {
     bike.position.set(0, -wheelRadius, -WHEELBASE / 2);
     bike.add(
       facingForward(this.near, this.far), this.rider.root, this.plate.mesh, this.dashboard.mesh,
+      this.rearViewPoint,
     );
     this.pitching.position.set(0, wheelRadius, WHEELBASE / 2);
     this.pitching.add(bike);
@@ -192,7 +208,19 @@ export class BikeView {
   }
 
   showFromCockpit(isCockpit: boolean): void {
+    this.isCockpit = isCockpit;
     this.rider.showFromCockpit(isCockpit);
+  }
+
+  /** Where the mirrors look from, or nothing while nobody can see into them. */
+  get rearView(): THREE.Object3D | null {
+    return this.isCockpit ? this.rearViewPoint : null;
+  }
+
+  showInMirrors(view: THREE.Texture): void {
+    if (!this.mirrorGlass || this.mirrorGlass.map === view) return;
+    this.mirrorGlass.map = view;
+    this.mirrorGlass.needsUpdate = true;
   }
 
   eyePosition(target: THREE.Vector3): THREE.Vector3 {
