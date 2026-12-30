@@ -1,3 +1,5 @@
+import { Gestures, type Gesture } from "./gestures";
+
 /** How the rider sits. It changes with the ride, while the hands and feet stay where they are. */
 export interface Posture {
   /** 0 sits up with loose arms, 1 lies low behind the bars. */
@@ -10,6 +12,8 @@ export interface Posture {
   hang: number;
   /** Radians the head is bowed to keep the road in sight over a raised front. */
   nod: number;
+  /** What the rider does at a standstill. Left out, the hands and feet stay on the bike. */
+  gesture?: Gesture;
 }
 
 export interface RideFeel {
@@ -69,7 +73,8 @@ function pull(swing: Swing, target: number, { stiffness, damping }: { stiffness:
 
 /** Makes the body follow the ride with some delay, like a loose body does. */
 export class Poise {
-  readonly posture: Posture = { tuck: 0, sway: 0, lift: 0, hang: 0, nod: 0 };
+  private readonly gestures = new Gestures();
+  readonly posture: Posture = { tuck: 0, sway: 0, lift: 0, hang: 0, nod: 0, gesture: this.gestures.shown };
   private readonly sway: Swing = { value: 0, rate: 0 };
   private readonly lift: Swing = { value: 0, rate: 0 };
   private push = 0;
@@ -87,7 +92,9 @@ export class Poise {
     const share = inside((speed - TUCK_STARTS) / (TUCK_ENDS - TUCK_STARTS));
     const effort = (CRUISING_TUCK + (1 - CRUISING_TUCK) * inside(throttle)) * (1 - 0.6 * inside(brake));
     const wanted = share * share * (3 - 2 * share) * effort * (1 - this.posture.hang);
-    if (this.followSpeed(speed, seconds)) this.posture.tuck = wanted;
+    const isMoved = this.followSpeed(speed, seconds);
+    this.gestures.update({ speed, throttle }, seconds, isMoved);
+    if (isMoved) this.posture.tuck = wanted;
     const settling = wanted > this.posture.tuck ? TUCK_SECONDS : SIT_UP_SECONDS;
     this.posture.tuck += (wanted - this.posture.tuck) * (1 - Math.exp(-seconds / settling));
 

@@ -146,3 +146,62 @@ test("both sides mirror each other when riding straight", () => {
   expect(joints.position.lower_arm_left.x).toBeCloseTo(-joints.position.lower_arm_right.x);
   expect(joints.position.shin_left.z).toBeCloseTo(joints.position.shin_right.z);
 });
+
+const gesturing = (footDown: number, wave = 0, waveSwing = 0, standing = 0, lean = 0): RiderPose =>
+  ({ ...poseAt(standing, 0, lean), posture: { tuck: 0, sway: 0, lift: 0, hang: 0, nod: 0, gesture: { footDown, wave, waveSwing } } });
+const BALL_OF_LEFT_FOOT = at(-0.165, 0.38, -0.22);
+
+test("the left foot stands on the road at a stop, also on a leaning bike, and the right one stays on its rest", () => {
+  const joints = new Joints(REST);
+  for (const lean of [-0.15, 0, 0.15]) {
+    const pose = gesturing(1, 0, 0, 0, lean);
+    joints.solve(pose);
+    const ball = carried(joints, "foot_left", BALL_OF_LEFT_FOOT);
+    const aboveRoad = ball.y * Math.cos(lean) - ball.x * Math.sin(lean);
+    expect(Math.abs(aboveRoad), `lean ${lean}`).toBeLessThan(0.025);
+    expect(joints.position.foot_right.x).toBeCloseTo(pose.rightFoot.x);
+    expect(joints.position.torso.y).toBeGreaterThan(REST.torso.y - 0.08);
+  }
+});
+
+test("a rider on the pegs keeps both feet there", () => {
+  const joints = new Joints(REST);
+  joints.solve(gesturing(0, 0, 0, 1));
+  const foot = joints.position.foot_left.clone();
+  joints.solve(gesturing(1, 0, 0, 1));
+  expect(joints.position.foot_left).toEqual(foot);
+});
+
+test("a wave takes the right hand beside the head and leaves the left hand and the body alone", () => {
+  const joints = new Joints(REST);
+  joints.solve(gesturing(1));
+  const [left, chest] = [joints.position.hand_left.clone(), joints.position.chest.clone()];
+  joints.solve(gesturing(1, 1, 1));
+  const { hand_right: hand, head, upper_arm_right: shoulder } = joints.position;
+  const right = hand.x;
+  expect(hand.y).toBeGreaterThan(shoulder.y + 0.2);
+  expect(hand.x).toBeGreaterThan(head.x + 0.2);
+  expect(joints.position.hand_left).toEqual(left);
+  expect(joints.position.chest).toEqual(chest);
+  joints.solve(gesturing(1, 1, -1));
+  expect(joints.position.hand_right.x).toBeLessThan(right - 0.1);
+  joints.solve(gesturing(1, 1, 1), false);
+  expect(joints.position.hand_right.y).toBeLessThan(shoulder.y);
+});
+
+test("gestures keep every limb in one piece and move it in small steps", () => {
+  const joints = new Joints(REST);
+  const last = new Map<string, THREE.Vector3>();
+  for (let step = 0; step <= 200; step++) {
+    joints.solve(gesturing(Math.min(step / 100, 1), Math.max(step / 100 - 1, 0)));
+    for (const side of SIDES) {
+      for (const [from, to] of [["upper_arm", "lower_arm"], ["lower_arm", "hand"], ["thigh", "shin"], ["shin", "foot"]] as const) {
+        const [a, b] = [`${from}_${side}`, `${to}_${side}`] as const;
+        expect(joints.position[a].distanceTo(joints.position[b]), `${a} step ${step}`).toBeCloseTo(REST[a].distanceTo(REST[b]), 4);
+        const before = last.get(b);
+        if (before) expect(before.distanceTo(joints.position[b]), `${b} step ${step}`).toBeLessThan(0.03);
+        last.set(b, joints.position[b].clone());
+      }
+    }
+  }
+});

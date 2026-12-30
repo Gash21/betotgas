@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Gesture } from "./gestures";
 import type { ControlHold, RiderPose } from "./rider-view";
 
 export const SIDES = ["left", "right"] as const;
@@ -63,6 +64,29 @@ const FINGERS_OPEN = 0.4;
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const RESTING_HOLD: ControlHold = { leftFingers: 0, rightFingers: 0, throttle: 0, leftToe: 0, rightToe: 0 };
 
+/** Metres the ball of the foot stands to the left of the bike, and the ankle in front of the hips. */
+const PLANTED_FOOT = { left: 0.29, ahead: 0.1 };
+const PLANTED_REACH = 0.99;
+/** From the ankle to the ball of the foot, along the sole. */
+const BALL_OF_FOOT = 0.13;
+const TIPTOE = THREE.MathUtils.degToRad(38);
+const HIPS_TO_PLANTED_FOOT = 0.1;
+const PLANTED_ROLL = 0.05;
+const STEEPEST_GROUND = 0.3;
+const PLANTED_KNEE = new THREE.Vector3(0.05, 0.02, -0.16);
+/** The raised hand, seen from the shoulder, in lengths of the arm. */
+const RAISED_HAND = new THREE.Vector3(0.36, 0.5, -0.26);
+const RAISED_ELBOW = new THREE.Vector3(0.12, -0.16, 0.05);
+const WAVE_SWING = 0.075;
+const WAVE_ROLL = 0.32;
+/** The hand goes around the mirror on its way up. */
+const WAVE_DETOUR = 0.12;
+const PALM_FORWARD = Math.PI / 2;
+const FINGERS_STRAIGHT = 1.5;
+const WAVE_LOOK = 0.3;
+const RESTING_GESTURE: Gesture = { footDown: 0, wave: 0, waveSwing: 0 };
+
+const eased = (share: number) => share * share * (3 - 2 * share);
 const outward = (side: Side) => (side === "left" ? -1 : 1);
 
 /** Finds the elbow or knee between two ends, bent towards `pole`. */
@@ -99,6 +123,7 @@ export class Joints {
   private readonly fingerReach: Record<Side, number> = { left: 0, right: 0 };
   private readonly pole = new THREE.Vector3();
   private readonly direction = new THREE.Vector3();
+  private readonly gestureTurn = new THREE.Quaternion();
   private readonly angles = new THREE.Euler(0, 0, 0, "YXZ");
 
   constructor(rest: RestJoints) {
@@ -121,10 +146,13 @@ export class Joints {
     }
   }
 
-  solve(pose: RiderPose): void {
+  solve(pose: RiderPose, mayWave = true): void {
     const { rest, position, turn } = this;
     const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture } = pose;
     const tuck = posture?.tuck ?? 0;
+    const { footDown, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
+    const planted = eased(footDown) * (1 - standing);
+    const raised = mayWave ? eased(wave) : 0;
     const sitting = (name: keyof typeof RELAXED) => THREE.MathUtils.lerp(RELAXED[name], TUCKED[name], tuck);
     const seatedLean = posture ? sitting("lean") + posture.sway : SEATED_LEAN;
     const curl = posture ? sitting("curl") * (1 - standing) : 0;
@@ -134,7 +162,7 @@ export class Joints {
     const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE;
 
     position.torso.copy(rest.torso).addScaledVector(STANDING_HIP_SHIFT, standing);
-    position.torso.x += toRight * HIP_TO_INSIDE;
+    position.torso.x += toRight * HIP_TO_INSIDE - planted * HIPS_TO_PLANTED_FOOT;
     for (const side of SIDES) {
       const hand = position[`hand_${side}`];
       hand.copy(WRIST_FROM_GRIP);
@@ -151,9 +179,10 @@ export class Joints {
     const longestArm = armLength * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
     const lean = THREE.MathUtils.lerp(seatedLean, STANDING_LEAN, standing);
+    const torsoRoll = planted * PLANTED_ROLL - toRight * TORSO_ROLL_TO_INSIDE;
     const leanTo = (angle: number) => {
-      turn.torso.setFromEuler(this.angles.set(-angle, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
-      turn.chest.setFromEuler(this.angles.set(-angle - curl, torsoTurn, -toRight * TORSO_ROLL_TO_INSIDE));
+      turn.torso.setFromEuler(this.angles.set(-angle, torsoTurn, torsoRoll));
+      turn.chest.setFromEuler(this.angles.set(-angle - curl, torsoTurn, torsoRoll));
       this.carry("chest", turn.torso);
       for (const side of SIDES) this.carryWithChest(`upper_arm_${side}`);
     };
@@ -162,7 +191,8 @@ export class Joints {
       leanTo(lean);
       position.torso.z += this.slideToBars(armLength * THREE.MathUtils.lerp(sitting("stretch"), HANGING_STRETCH, posture.hang), posture.hang) * (1 - standing);
     }
-    this.lowerHipsToReachFeet();
+    this.plantFoot(planted, bikeLean);
+    this.lowerHipsToReachFeet(planted);
     let extraLean = 0;
     for (let step = 0; step < REACH_STEPS; step++) {
       leanTo(lean + extraLean);
@@ -178,14 +208,18 @@ export class Joints {
       ? THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT)
       : standing;
     position.head.addScaledVector(HEAD_SHIFT, bowed);
-    turn.head.setFromEuler(this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look, bikeLean * HEAD_STAYS_LEVEL));
+    turn.head.setFromEuler(
+      this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look - raised * WAVE_LOOK, bikeLean * HEAD_STAYS_LEVEL),
+    );
+    this.raiseHand(raised, waveSwing);
 
     for (const side of SIDES) {
       this.pole.lerpVectors(SEATED_ELBOW, TUCKED_ELBOW, tuck).lerp(STANDING_ELBOW, standing);
-      if (side === "right") this.pole.addScaledVector(THROTTLE_ELBOW, hold.throttle * (1 - standing));
+      if (side === "right") this.pole.addScaledVector(THROTTLE_ELBOW, hold.throttle * (1 - standing)).lerp(RAISED_ELBOW, raised);
       this.pole.x *= outward(side);
       this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
       this.pole.copy(KNEE);
+      if (side === "left") this.pole.lerp(PLANTED_KNEE, planted);
       this.pole.x += Math.max(outward(side) * bend, 0) * (1 - standing) * INNER_KNEE_OPENS;
       this.pole.x *= outward(side);
       this.reach(side, "thigh", "shin", "foot", this.legLength);
@@ -203,11 +237,38 @@ export class Joints {
     turn[`fingers_${side}`].setFromAxisAngle(ACROSS, reach * FINGERS_OPEN).premultiply(hand);
   }
 
-  private lowerHipsToReachFeet(): void {
+  /** Takes the left foot from the footrest to the road, out first and then down, so it clears the bike. */
+  private plantFoot(planted: number, bikeLean: number): void {
+    if (planted === 0) return;
+    const foot = this.position.foot_left;
+    const ground = -PLANTED_FOOT.left * Math.tan(THREE.MathUtils.clamp(bikeLean, -STEEPEST_GROUND, STEEPEST_GROUND));
+    const ankleHeight = ANKLE_HEIGHT * Math.cos(TIPTOE) + BALL_OF_FOOT * Math.sin(TIPTOE);
+    foot.x = THREE.MathUtils.lerp(foot.x, -PLANTED_FOOT.left, Math.sin((planted * Math.PI) / 2));
+    foot.y = THREE.MathUtils.lerp(foot.y, ground + ankleHeight, planted ** 2);
+    foot.z = THREE.MathUtils.lerp(foot.z, this.position.torso.z - PLANTED_FOOT.ahead, planted);
+    this.turn.foot_left.slerp(this.gestureTurn.setFromAxisAngle(ACROSS, -TIPTOE), planted);
+  }
+
+  /** Takes the right hand from the grip to beside the head. The body stays as if both hands held on. */
+  private raiseHand(raised: number, swing: number): void {
+    if (raised === 0) return;
+    const { position, turn } = this;
+    const armLength = this.armLength.upper + this.armLength.lower;
+    const wanted = this.direction.copy(RAISED_HAND).multiplyScalar(armLength).add(position.upper_arm_right);
+    wanted.x += swing * WAVE_SWING;
+    position.hand_right.lerp(wanted, raised).x += Math.sin(raised * Math.PI) * WAVE_DETOUR;
+    this.gestureTurn.setFromEuler(this.angles.set(PALM_FORWARD, 0, -swing * WAVE_ROLL));
+    turn.hand_right.slerp(this.gestureTurn, raised);
+    this.placeFingers("right", this.fingerReach.right);
+    turn.fingers_right.multiply(this.gestureTurn.setFromAxisAngle(ACROSS, raised * FINGERS_STRAIGHT));
+  }
+
+  private lowerHipsToReachFeet(planted: number): void {
     const { position } = this;
-    const longestLeg = (this.legLength.upper + this.legLength.lower) * LONGEST_REACH;
+    const legLength = this.legLength.upper + this.legLength.lower;
     let highestHip = Infinity;
     for (const side of SIDES) {
+      const longestLeg = legLength * (side === "left" ? THREE.MathUtils.lerp(LONGEST_REACH, PLANTED_REACH, planted) : LONGEST_REACH);
       const thigh = this.carry(`thigh_${side}`);
       const foot = position[`foot_${side}`];
       const sideways = Math.hypot(thigh.x - foot.x, thigh.z - foot.z);
