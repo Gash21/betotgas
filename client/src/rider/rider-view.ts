@@ -84,6 +84,8 @@ export class RiderView {
   /** The head and torso, which would block the view from the rider's own eyes. */
   private readonly hiddenInCockpit: THREE.Object3D[] = [this.head];
   private limp: LimpBody | null = null;
+  /** A rider who gets up after a fall skips the rest of a wave that began on the ground. */
+  private mayWave = true;
 
   constructor(models: Models, outfit: WornOutfit, personalize: (source: THREE.Object3D) => THREE.Object3D) {
     const plan = bodyPlanOf(models, outfit);
@@ -120,7 +122,8 @@ export class RiderView {
   }
 
   update(pose: RiderPose): void {
-    this.joints.solve(pose);
+    this.mayWave ||= !pose.posture?.gesture?.wave;
+    this.joints.solve(pose, this.mayWave);
     this.showJoints();
     this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
     this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
@@ -141,6 +144,7 @@ export class RiderView {
 
   holdOn(): void {
     this.limp = null;
+    this.mayWave = false;
     this.setCulling(true);
   }
 

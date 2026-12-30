@@ -1,3 +1,5 @@
+import { Gestures, type Gesture } from "./gestures";
+
 /** How the rider sits. It changes with the ride, while the hands and feet stay where they are. */
 export interface Posture {
   /** 0 sits up with loose arms, 1 lies low behind the bars. */
@@ -6,6 +8,8 @@ export interface Posture {
   sway: number;
   /** Metres the rider is off the seat after a bump. */
   lift: number;
+  /** What the rider does at a standstill. Left out, the hands and feet stay on the bike. */
+  gesture?: Gesture;
 }
 
 export interface RideFeel {
@@ -49,7 +53,8 @@ function pull(swing: Swing, target: number, { stiffness, damping }: { stiffness:
 
 /** Makes the body follow the ride with some delay, like a loose body does. */
 export class Poise {
-  readonly posture: Posture = { tuck: 0, sway: 0, lift: 0 };
+  private readonly gestures = new Gestures();
+  readonly posture: Posture = { tuck: 0, sway: 0, lift: 0, gesture: this.gestures.shown };
   private readonly sway: Swing = { value: 0, rate: 0 };
   private readonly lift: Swing = { value: 0, rate: 0 };
   private push = 0;
@@ -65,12 +70,13 @@ export class Poise {
     const isNew = this.lastSpeed === null;
     const acceleration = isNew ? 0 : (speed - this.lastSpeed!) / seconds;
     this.lastSpeed = speed;
-    if (isNew || Math.abs(acceleration) > MOVED_ACCELERATION) this.posture.tuck = wanted;
+    const isMoved = isNew || Math.abs(acceleration) > MOVED_ACCELERATION;
+    this.gestures.update({ speed, throttle, brake }, seconds, isMoved);
+    if (isMoved) this.posture.tuck = wanted;
     const settling = wanted > this.posture.tuck ? TUCK_SECONDS : SIT_UP_SECONDS;
     this.posture.tuck += (wanted - this.posture.tuck) * (1 - Math.exp(-seconds / settling));
 
-    const felt = Math.abs(acceleration) > MOVED_ACCELERATION
-      ? 0 : Math.min(Math.max(acceleration, -HARDEST_ACCELERATION), HARDEST_ACCELERATION);
+    const felt = isMoved ? 0 : Math.min(Math.max(acceleration, -HARDEST_ACCELERATION), HARDEST_ACCELERATION);
     this.push += (felt - this.push) * (1 - Math.exp(-seconds / PUSH_SECONDS));
     const hit = Math.max(jolt - this.lastJolt, 0);
     this.lastJolt = jolt;
