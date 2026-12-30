@@ -35,6 +35,11 @@ const WHEELIE_DROP_RATE = 2.4;
 const WHEELIE_RESPONSE = 7;
 /** Radians per second a clutch kick gives the front. A weaker kick only shakes it, and the rider's weight holds back a harder one. */
 const KICK_LIFT = { weakest: 0.88, hardest: 4 };
+/** Metres per second squared of engine power that only just holds a raised front, and that raises it as fast as it goes. */
+const HOLDING_POWER = 2.9;
+const LIFTING_POWER = 4.6;
+/** Share of the rise at which the front sinks when the engine has nothing left. */
+const DEEPEST_SINK = 0.4;
 /** Metres per second squared a damper adds at most, before its valve opens. */
 const DAMPER_LIMIT = 22;
 /** Pushes this small come from braking and driving, and change nothing about the grip. */
@@ -183,6 +188,12 @@ function kickLift(kick: number, tuning: BikeTuning): number {
   return lift < KICK_LIFT.weakest ? 0 : Math.min(lift, KICK_LIFT.hardest);
 }
 
+/** 1 while the engine raises the front with ease, 0 where it only just holds it and less where it cannot. Speed uses power up. */
+function spareLift(speed: number, tuning: BikeTuning): number {
+  const lift = (tuning.power / Math.max(speed, 1)) * liftShare(tuning);
+  return clamp((lift - HOLDING_POWER) / (LIFTING_POWER - HOLDING_POWER), -DEEPEST_SINK, 1);
+}
+
 /** A scooter is pulled up by the bars. A bike with a clutch is lifted by its kick, or by an engine that is strong enough. */
 function wheelieStep(
   state: RideState, input: RideInput, throttle: number, rearLever: number, drive: number, isClutchIn: boolean, kick: number, tuning: BikeTuning,
@@ -192,9 +203,10 @@ function wheelieStep(
   const isMoving = state.speed > WHEELIE_MIN_SPEED;
   const canHold = !state.finished && (tuning.hasSteplessGearbox ? input.isLifting && isMoving : !isClutchIn && (isMoving || isOpen));
   const kickRate = kickLift(kick, tuning);
-  const isLifted = tuning.hasSteplessGearbox ? canHold && isOpen : kickRate > 0 || drive * liftShare(tuning) > GRAVITY;
+  const spare = spareLift(state.speed, tuning);
+  const isLifted = tuning.hasSteplessGearbox ? canHold && isOpen && spare > 0 : kickRate > 0 || drive * liftShare(tuning) > GRAVITY;
   if (isDown && !isLifted) return { wheelie: 0, wheelieRate: 0 };
-  const heldRate = throttle * (tuning.wheelieRise + tuning.wheelieFall) - tuning.wheelieFall;
+  const heldRate = throttle * (tuning.wheelieRise * spare + tuning.wheelieFall) - tuning.wheelieFall;
   const targetRate = (canHold ? heldRate : -WHEELIE_DROP_RATE) - rearLever * WHEELIE_DROP_RATE;
   const startRate = state.wheelieRate + kickRate;
   const wheelieRate = startRate + (targetRate - startRate) * WHEELIE_RESPONSE * STEP_SECONDS;
