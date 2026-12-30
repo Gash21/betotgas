@@ -1,6 +1,6 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
 import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
-import { engineBrakingShare, isShiftingUp, nextEngineSpeed, nextGear } from "./engine";
+import { engineBrakingShare, isShiftingUp, nextClutch, nextEngineSpeed, nextGear, nextShift } from "./engine";
 import type { BikeTuning } from "./tuning";
 
 export const STEP_SECONDS = 1 / 120;
@@ -68,6 +68,10 @@ export interface RideState {
   engineSpeed: number;
   /** 0 is the first gear. A scooter stays there. */
   gear: number;
+  /** Seconds left of the last gear change, below zero for a lower gear. Only for show, like `clutch`. */
+  shift: number;
+  /** 1 while the clutch lever is pulled in. */
+  clutch: number;
   lean: number;
   leanRate: number;
   /** 0 is full grip, 1 is a lost tyre. */
@@ -110,7 +114,7 @@ const approach = (value: number, target: number, change: number) =>
 
 export function startingState(s = 10, d = LANE_CENTER): RideState {
   return {
-    s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, lean: 0, leanRate: 0,
+    s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, shift: 0, clutch: 0, lean: 0, leanRate: 0,
     frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     frontPush: 0, rearPush: 0, frontJolt: 0, rearJolt: 0,
@@ -205,6 +209,8 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const rearLoad = Math.max((GRAVITY + state.rearPush) * (1 - frontShare) - loadShift, 0.3);
   const gear = nextGear(state.gear, throttle, speed, tuning);
   const engineSpeed = nextEngineSpeed(state.engineSpeed, gear, throttle, speed, point.grade, tuning, STEP_SECONDS);
+  const shift = nextShift(state.shift, gear - state.gear, STEP_SECONDS);
+  const clutch = nextClutch(state.clutch, shift, throttle, speed, tuning, STEP_SECONDS);
   const isShifting = isShiftingUp(engineSpeed, gear, speed, tuning);
   const drive = isShifting ? 0 : throttle * Math.min(tuning.maxDrive, tuning.power / Math.max(speed, 1));
   const front = tyreForce(
@@ -252,7 +258,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const next: RideState = {
     ...state,
     s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse: front.gripUse, rearGripUse: rear.gripUse,
-    speed: nextSpeed, engineSpeed, gear,
+    speed: nextSpeed, engineSpeed, gear, shift, clutch,
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
     rearHeight: rearSpring.height, rearHeightRate: rearSpring.rate,

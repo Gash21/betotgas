@@ -197,7 +197,7 @@ export class Game {
 
   private placeCamera(seconds: number): void {
     const { bike, road, rig, stage } = this;
-    const pose = poseOf(this.ride, this.input);
+    const pose = { ...poseOf(this.ride, this.input), controls: this.telemetry };
     bike.update(pose, road, this.screen === "pause" ? 0 : seconds, stage.camera.position);
     bike.root.updateWorldMatrix(true, true);
     bike.showFromCockpit(false);

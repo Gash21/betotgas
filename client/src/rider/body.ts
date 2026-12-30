@@ -4,7 +4,7 @@ import { buildOf } from "../content/builds";
 import type { Models } from "../content/models";
 import type { WornOutfit } from "../content/rider-look";
 import { wrapInCloth } from "./cloth";
-import { BONES, LIMBS, type JointName, type RestJoints } from "./joints";
+import { BONES, FINGERS, LIMBS, SIDES, type JointName, type RestJoints } from "./joints";
 import { proportionsOf, shapeJoints, shapePart } from "./proportions";
 
 export interface Layer {
@@ -83,6 +83,12 @@ function planBody(models: Models, outfit: WornOutfit): BodyPlan {
     drawn[name] = new THREE.Vector3().setFromMatrixPosition(group.matrixWorld).applyMatrix4(FACING_FORWARD);
   }
   drawn.chest = drawn.torso.clone().add(WAIST);
+  for (const side of SIDES) {
+    const fingers = worn[`hand_${side}`][0]!.group.getObjectByName(`fingers_${side}`);
+    drawn[`fingers_${side}`] = fingers
+      ? new THREE.Vector3().setFromMatrixPosition(fingers.matrixWorld).applyMatrix4(FACING_FORWARD)
+      : drawn[`hand_${side}`].clone();
+  }
   const proportions = proportionsOf(outfit);
   const rest = shapeJoints(drawn, proportions);
   const chestShare = (height: number) => THREE.MathUtils.smoothstep(height - rest.chest.y, -WAIST_FOLD, WAIST_FOLD);
@@ -97,7 +103,7 @@ function planBody(models: Models, outfit: WornOutfit): BodyPlan {
         drawnPart.applyMatrix4(node.matrixWorld).applyMatrix4(FACING_FORWARD);
         shapePart(drawnPart, name, drawn, rest, proportions);
         const part = wrapInCloth(drawnPart, rest[name], axisOf(name, rest));
-        place(part, name);
+        place(part, FINGERS.find((fingers) => fingers === node.parent?.name) ?? name);
         const material: string = node.material.name;
         if (!wornBy.has(material)) wornBy.set(material, { piece, mesh: node.name });
         byMaterial.set(material, [...(byMaterial.get(material) ?? []), part]);

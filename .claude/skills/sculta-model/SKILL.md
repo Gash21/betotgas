@@ -19,7 +19,7 @@ Sources are `models/src/<name>.sculta`. GLB files are build output, so change th
 
 - Metres, Z up, front facing -Y in the source. Real size.
 - The origin is on the ground at the centre. A bike's origin is the ground point midway between the axles.
-- A bike has the groups `fork`, `fork/wheel_front` and `wheel_rear`, because the client animates them by name. Everything else is body.
+- A bike has the groups `fork`, `fork/wheel_front` and `wheel_rear`, because the client animates them by name. The levers are `fork/lever_left` and `fork/lever_right`, each with its pivot at the clamp. A bike with gears also has `gear_pedal` on the left and `brake_pedal` on the right. Everything else is body.
 - The brake light uses the material `brake`.
 - Use at most 10 materials per model. Mirror faces use the material `mirror`. The part that takes the player's colour uses the material `paint`.
 

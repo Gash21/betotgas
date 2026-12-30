@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { BIKES, ROUTES } from "../../content/catalog";
 import { createRoad } from "../road/road";
-import { gearedEngineSpeed, isShiftingUp, nextGear } from "./engine";
+import { gearedEngineSpeed, gearPedal, isShiftingUp, nextGear } from "./engine";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "./bike";
 
 const { tuning } = BIKES.get("matic");
@@ -89,6 +89,42 @@ test("a manual bike shifts up one gear at a time, and the engine drops at every 
   }
   expect(gears).toEqual(gears.map((_, index) => index));
   expect(state.gear).toBeGreaterThanOrEqual(4);
+});
+
+/** The clutch and the gear pedal over a ride, one reading for each step. */
+function watchControls(seconds: number, from: Partial<RideState>, input: Partial<RideInput>, bike = manual) {
+  let state: RideState = { ...startingState(), ...from };
+  const readings = [];
+  for (let time = 0; time < seconds; time += STEP_SECONDS) {
+    const { gear } = state;
+    state = step(state, { ...coast, ...input }, roadWithGrade(0), bike);
+    readings.push({ gearChange: state.gear - gear, clutch: state.clutch, pedal: gearPedal(state.shift) });
+  }
+  return readings;
+}
+
+test("the clutch is pulled for every gear and let out again, and the foot lifts the pedal", () => {
+  const readings = watchControls(12, {}, { throttle: 1 });
+  const shifts = readings.flatMap(({ gearChange }, index) => (gearChange > 0 ? [index] : []));
+  expect(shifts.length).toBeGreaterThanOrEqual(2);
+  for (const shift of shifts) {
+    const during = readings.slice(shift, shift + 0.4 / STEP_SECONDS);
+    expect(Math.max(...during.map(({ clutch }) => clutch))).toBeCloseTo(1);
+    expect(Math.max(...during.map(({ pedal }) => pedal))).toBeGreaterThan(0.95);
+    expect(during.at(-1)).toMatchObject({ clutch: 0 });
+    expect(during.at(-1)!.pedal).toBeCloseTo(0);
+  }
+});
+
+test("slowing down presses the pedal, and the clutch stays in at a standstill", () => {
+  const readings = watchControls(8, { speed: 20, gear: 5, engineSpeed: 0.42 }, { frontBrake: 0.6 });
+  expect(Math.min(...readings.map(({ pedal }) => pedal))).toBeLessThan(-0.95);
+  expect(Math.max(...readings.map(({ pedal }) => pedal))).toBeLessThan(0.01);
+  expect(readings.at(-1)!.clutch).toBe(1);
+});
+
+test("a scooter has no clutch lever and no gear pedal", () => {
+  for (const { clutch, pedal } of watchControls(8, {}, { throttle: 1 }, tuning)) expect([clutch, Math.abs(pedal)]).toEqual([0, 0]);
 });
 
 test("a manual bike never shifts back and forth at a steady speed", () => {

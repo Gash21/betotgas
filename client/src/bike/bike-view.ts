@@ -9,6 +9,7 @@ import type { Rub } from "../sim/ride/rub";
 import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
+import { ControlParts, type Controls } from "./controls";
 import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
 import { TextPanel } from "./text-panel";
@@ -18,7 +19,8 @@ const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
 const FALLEN_LEAN = 1.35;
 const GETS_UP_PER_SECOND = 8;
-/** From the middle of the boot to the tip of the footrest. */
+const HANDS_OFF: Controls = { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 };
+const FRIEND_BRAKES: Controls = { ...HANDS_OFF, frontBrake: 0.7, rearBrake: 0.7 };
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
 export const NAME_LAYER = 1;
 
@@ -38,6 +40,8 @@ export interface BikePose {
   /** How hard the last bump hit each wheel, from 0 to 1. Only known for the rider's own bike. */
   frontJolt?: number;
   rearJolt?: number;
+  /** Only known for the rider's own bike. Friends just show that they brake. */
+  controls?: Controls;
   /** Only known for the rider's own bike. */
   fall?: Fall | null;
   /** Radians a fallen bike has turned from the way it slides. */
@@ -107,6 +111,7 @@ export class BikeView {
   private leftoverLean = 0;
   private readonly thrown: Thrown;
   private readonly rubs: Rubs;
+  private readonly controls: ControlParts;
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
@@ -140,6 +145,8 @@ export class BikeView {
       if (!found) throw new Error(`The ${look.bike} model has no ${partName} group`);
       return found;
     };
+    this.controls = new ControlParts(this.near, BIKES.get(look.bike).tuning.hasSteplessGearbox);
+    this.riderPose.hold = this.controls.hold;
     this.fork = part("fork");
     this.frontWheel = part("wheel_front");
     this.rearWheel = part("wheel_rear");
@@ -206,6 +213,8 @@ export class BikeView {
     this.fork.rotation.y = forkAngle(pose.steer, pose.speed);
     placeDashboard(this.dashboard.mesh, this.fit, this.fork.rotation.y);
     holdGrips(this.riderPose, this.fit, this.fork.rotation.y);
+    const friendControls = pose.isBraking ? FRIEND_BRAKES : HANDS_OFF;
+    this.controls.update(pose.isFallen ? HANDS_OFF : pose.controls ?? friendControls, seconds);
     this.riderPose.standing = pose.standing;
     this.riderPose.lean = pose.lean;
     this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
