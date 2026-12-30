@@ -12,7 +12,10 @@ const SHOTS = {
   engine: [-1.05, 0.55, 0.95, 0, 0.42, 0.5],
   bars: [0.35, 1.5, 0.35, 0, 1.05, -0.4],
   seat: [0.75, 1.35, 0.75, 0, 0.75, -0.3],
+  chase: [0, 1.6, 3.4, 0, 0.8, 0],
+  oncoming: [0, 1.3, -3.6, 0, 0.8, 0],
 };
+const EXTRAS = ["rider", "bend-left", "bend-right", "standing"];
 const [bikeId = "matic", outDir = "screenshots/bike", ...requested] = process.argv.slice(2);
 const shots = requested.length > 0 ? requested : ["front", "rear", "right", "seat"];
 
@@ -56,31 +59,36 @@ await page.evaluate(async ([bikeId, shotPositions]) => {
   const profile = { name: "Aris", color: 0xc81e1a, bike: bikeId, route: "bukit-kopi", outfit: "touring", plate: "D 4321 BG" };
   const bike = new BikeView(await loadModels(() => {}), profile, false);
   stage.scene.add(bike.root);
-  const flatRoad = { at: () => ({ grade: 0, heading: 0 }), toWorld: () => ({ x: 0, y: 0, z: 0 }), bumpHeight: () => 0 };
   const parked = {
     s: 0, d: 0, heading: 0, lean: 0, speed: 0, steer: 0.3, frontHeight: 0, rearHeight: 0,
     wheelie: 0, standing: 0, isBraking: false, isFallen: false,
   };
 
-  window.takeShot = (name, withRider) => {
+  window.takeShot = (name, extras) => {
+    const bend = extras.includes("bend-right") ? 1 : extras.includes("bend-left") ? -1 : 0;
+    const road = { at: (s) => ({ grade: 0, heading: (bend * s) / 48 }), toWorld: () => ({ x: 0, y: 0, z: 0 }), bumpHeight: () => 0 };
+    const pose = { ...parked, standing: extras.includes("standing") ? 1 : 0, ...(bend && { lean: bend * 0.65, steer: bend * 0.9, speed: 16 }) };
     const [x, y, z, ...target] = shotPositions[name];
     stage.camera.fov = 38;
     stage.camera.position.set(x, y, z);
     stage.camera.updateProjectionMatrix();
     stage.camera.lookAt(...target);
-    bike.update(parked, flatRoad, 0.016, stage.camera.position);
-    bike.rider.root.visible = withRider;
+    bike.update(pose, road, 0.016, stage.camera.position);
+    bike.rider.root.visible = extras.includes("rider");
     atmosphere.update(stage.camera.position, bike.root.position);
     stage.render(0.016);
   };
 }, [bikeId, SHOTS]);
 
 for (const request of shots) {
-  const [name, rider] = request.split("+");
-  if (!SHOTS[name]) throw new Error(`Unknown shot ${name}. Choose from ${Object.keys(SHOTS).join(", ")}, each with +rider`);
+  const [name, ...extras] = request.split("+");
+  const unknown = [...(SHOTS[name] ? [] : [name]), ...extras.filter((extra) => !EXTRAS.includes(extra))];
+  if (unknown.length > 0) {
+    throw new Error(`Unknown: ${unknown.join(", ")}. Choose from ${Object.keys(SHOTS).join(", ")}, each with +${EXTRAS.join(", +")}`);
+  }
   await page.evaluate(
-    ([name, withRider]) => new Promise((done) => requestAnimationFrame(() => done(window.takeShot(name, withRider)))),
-    [name, rider === "rider"],
+    ([name, extras]) => new Promise((done) => requestAnimationFrame(() => done(window.takeShot(name, extras)))),
+    [name, extras],
   );
   await page.screenshot({ path: `${outDir}/${request}.png`, timeout: 60_000 });
   console.log(request);

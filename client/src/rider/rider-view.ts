@@ -10,6 +10,8 @@ const BACK_CURVE = 1.1;
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
 const SEATED_EYE = new THREE.Vector3(0, 1.56, 0.21);
 const STANDING_EYE = new THREE.Vector3(0, 1.78, -0.02);
+/** Less than the whole way, so the dashboard stays in view in a bend. */
+const EYE_FOLLOWS_HEAD = 0.5;
 
 /** Where the bike wants the rider, in the bike's own frame. Hands are on the grips and feet are soles on the board. */
 export interface RiderPose {
@@ -19,6 +21,10 @@ export interface RiderPose {
   rightFoot: THREE.Vector3;
   /** 0 is seated, 1 is up on the pegs. */
   standing: number;
+  /** Radians the bike leans, positive to the right. */
+  lean: number;
+  /** Radians the head turns towards the bend ahead, positive to the right. */
+  look: number;
 }
 
 function jacketPrint(): THREE.Mesh {
@@ -98,6 +104,7 @@ export class RiderView {
       bone.quaternion.copy(turn[name]);
     });
     this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing);
+    this.eye.position.x = position.head.x * EYE_FOLLOWS_HEAD;
   }
 
   showFromCockpit(isCockpit: boolean): void {
