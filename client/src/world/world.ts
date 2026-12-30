@@ -8,7 +8,7 @@ import { Rain } from "./rain";
 import { Sparks } from "./sparks";
 import { splitLargeMeshes } from "./split";
 import { Spray } from "./spray";
-import { createRoadSurface, createTerrain } from "./terrain";
+import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
 
 export interface WorldView {
   camera: THREE.Vector3;
@@ -26,14 +26,20 @@ export class World {
   private readonly rain = new Rain();
   private readonly spray = new Spray();
   private readonly sparks = new Sparks();
+  private readonly terrain: Terrain;
 
   constructor(private readonly road: Road, models: Models) {
     const terrain = createTerrain(road);
+    this.terrain = terrain;
     this.root.add(
       terrain.mesh, createRoadSurface(road), plantRoadside(road, terrain), createProps(road, models),
       createPowerLine(road), this.rain.lines, this.spray.points, this.sparks.points,
     );
     splitLargeMeshes(this.root);
+  }
+
+  groundHeight(x: number, z: number): number {
+    return this.terrain.groundAt(x, z);
   }
 
   update({ camera, rearWheel, lowFootrest, pegScrape, s, speed }: WorldView, seconds: number): void {
