@@ -10,9 +10,15 @@
   { "name": "footrest-sparks", "s": 205, "speed": 15, "thumbSteer": -200, "frames": 10 },
   { "name": "bend-cockpit", "s": 205, "speed": 14, "thumbSteer": -200, "keys": ["KeyC"] },
   { "name": "photographer", "s": 198, "speed": 13, "frames": 8 },
+  { "name": "drone-follow", "s": 205, "speed": 11, "keys": ["KeyV"] },
+  { "name": "drone-orbit", "s": 460, "speed": 11, "keys": ["KeyV", "KeyB"], "frames": 10 },
+  { "name": "drone-free", "s": 82, "speed": 11, "keys": ["KeyV", "KeyB", "KeyB"] },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
+  { "name": "puncak-climb", "route": "puncak", "s": 690, "speed": 12 },
+  { "name": "puncak-hairpin", "route": "puncak", "s": 235, "speed": 8, "steer": "ArrowRight" },
+  { "name": "puncak-valley", "route": "puncak", "s": 2720, "speed": 12 },
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
   { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } }
 ]

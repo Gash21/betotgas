@@ -1,0 +1,33 @@
+/* No height of its own, so the centred menu stays still when the browser makes its offer late. */
+#install-offer { display: none; order: 1; flex: none; height: 0; margin-top: -18px; }
+#install-offer::after { content: ""; display: block; height: calc(20px + env(safe-area-inset-bottom)); }
+#install-open { width: 100%; margin-top: 18px; }
+body[data-screen="menu"] #install-offer { display: block; }
+
+#install {
+  width: min(100% - 32px, 400px);
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 20px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  color: inherit;
+  background: var(--asphalt);
+  border: 1.5px solid var(--rim);
+  border-radius: 14px;
+}
+#install::backdrop { background: rgb(23 28 31 / 0.72); }
+#install h2 { font-size: 2.6rem; }
+#install > * + * { margin-top: 14px; }
+#install ol { display: grid; gap: 10px; padding-left: 1.3em; }
+#install li::marker { font-weight: 700; color: var(--marking); }
+#install button { width: 100%; }
+
+@media (max-height: 460px) {
+  #install-offer { height: auto; margin-top: 0; }
+  #install-open { margin-top: 0; }
+  #install-offer::after { height: env(safe-area-inset-bottom); }
+  #install { width: min(100% - 32px, 560px); padding: 14px 18px; }
+  #install h2 { font-size: 2rem; }
+  #install > * + * { margin-top: 10px; }
+}
