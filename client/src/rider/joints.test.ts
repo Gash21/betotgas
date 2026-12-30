@@ -18,8 +18,8 @@ const REST: RestJoints = {
 
 function poseAt(standing: number, barAngle = 0): RiderPose {
   const pivot = at(0, 0.95, -0.4);
-  const grip = (x: number) => at(x, 1.072, -0.285).sub(pivot).applyAxisAngle(at(0, 1, 0), barAngle).add(pivot);
-  return { leftHand: grip(-0.32), rightHand: grip(0.32), leftFoot: at(-0.165, 0.38, -0.03), rightFoot: at(0.165, 0.38, -0.03), standing };
+  const grip = (x: number) => at(x, 1.047, -0.21).sub(pivot).applyAxisAngle(at(0, 1, 0), barAngle).add(pivot);
+  return { leftHand: grip(-0.32), rightHand: grip(0.32), leftFoot: at(-0.19, 0.385, -0.05), rightFoot: at(0.19, 0.385, -0.05), standing };
 }
 
 const everyPose = [0, 0.25, 0.5, 0.75, 1].flatMap((standing) =>

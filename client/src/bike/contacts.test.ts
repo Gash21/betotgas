@@ -27,7 +27,7 @@ test("a grip moves exactly like a point fixed to the fork of the turned bike mod
   const fork = new THREE.Group();
   fork.position.set(0, 0.95, 0.4);
   const grip = new THREE.Object3D();
-  grip.position.set(-0.32, 0.122, -0.115);
+  grip.position.set(-0.32, 0.097, -0.19);
   model.add(fork.add(grip));
 
   const rider = restingRider();
