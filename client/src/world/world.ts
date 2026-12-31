@@ -49,8 +49,7 @@ export class World {
     this.grillSmoke = new GrillSmoke(road);
     this.scenery.add(
       terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
-      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createTown(road, terrain),
-      createSights(road, terrain),
+      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createTown(road, terrain), createSights(road, terrain),
     );
     splitLargeMeshes(this.scenery);
     this.scenery.settle();
