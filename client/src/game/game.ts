@@ -192,7 +192,7 @@ export class Game {
     this.atmosphere.update(camera, bike.root.position, this.road.mistAt(ride.s));
     for (const listener of this.frameListeners) listener(seconds, now);
     bike.showInMirrors(this.mirrors.update(bike.rearView));
-    stage.render(frameSeconds);
+    stage.render(frameSeconds, bike.root);
   }
 
   /** Before the first throttle the rider holds the brakes, so the bike does not roll down a slope. */
