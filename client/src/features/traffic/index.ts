@@ -4,7 +4,7 @@ import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { RideFlag } from "../../net/codec";
 import { warns } from "../../sim/traffic/bus";
-import { ContactWatch } from "../../sim/traffic/contact";
+import { ContactWatch, solidsOf } from "../../sim/traffic/contact";
 import { drivenLength, Traffic, type RoadUser } from "../../sim/traffic/traffic";
 import { busSignals } from "./bus-signals";
 import { convoyBlink } from "./convoy-view";
@@ -88,7 +88,10 @@ function mount(game: Game): void {
     view.root.visible = game.isPlaying;
     const gap = now - lastFrame;
     lastFrame = now;
-    if (!game.isPlaying) return void busHorn.update(false, 0, 0);
+    if (!game.isPlaying) {
+      game.solids = [];
+      return void busHorn.update(false, 0, 0);
+    }
 
     const isAlone = game.roomCode === null;
     if (isAlone && game.rideSeconds < lastRideSeconds) startOver();
@@ -106,6 +109,7 @@ function mount(game: Game): void {
     convoyBlinkSeconds = isConvoySignaling ? convoyBlinkSeconds + seconds : 0;
     const vehicles = traffic.everyVehicle;
     const places = vehicles.map((vehicle) => traffic.shownAt(vehicle));
+    game.solids = solidsOf(vehicles, places);
     view.update(vehicles, places, game.stage.camera.position, signalBus(seconds), isConvoySignaling && convoyBlink(convoyBlinkSeconds));
     if (game.screen !== "ride") {
       contacts.reset();

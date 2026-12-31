@@ -83,7 +83,7 @@ export class Friends {
         rearHeight: road.bumpHeight(pose.s - HALF_WHEELBASE, pose.d),
         isBraking: Boolean(pose.flags & RideFlag.brake),
         isFallen: Boolean(pose.flags & RideFlag.crashed),
-      }, road, seconds, stage.camera.position);
+      }, road, seconds, stage.camera.position, this.game.solids);
     }
   }
 
