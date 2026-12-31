@@ -54,6 +54,15 @@ test("the cliff and the valley can change sides", () => {
   expect([cliffShareAt(400, -1), cliffShareAt(400, 1)]).toEqual([0, 0]);
 });
 
+test("flat land is level with the road and nothing falls away from it", () => {
+  const { cliffShareAt, flatShareAt, forestShareAt } = createRoad({
+    ...road.route, banks: [{ start: 0, left: "flat", right: "valley" }], forest: [{ start: 100, end: 300 }],
+  });
+  expect([flatShareAt(100, -1), flatShareAt(100, 1)]).toEqual([1, 0]);
+  expect([cliffShareAt(100, -1), cliffShareAt(100, 1)]).toEqual([1, 0]);
+  expect([forestShareAt(100), forestShareAt(200), forestShareAt(300)]).toEqual([0, 1, 0]);
+});
+
 test("a pothole drops away only where it is, so a rider can steer around it", () => {
   const { bumpHeight } = createRoad({ ...road.route, potholes: [{ s: 100, d: -1.6, length: 1, width: 0.6, depth: 0.06 }] });
   expect(bumpHeight(100, -1.6)).toBeCloseTo(-0.06);

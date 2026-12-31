@@ -15,6 +15,7 @@ const CURVE_BLEND = 14;
 const SLOPE_BLEND = 30;
 const BANK_BLEND = 20;
 const TEA_BLEND = 12;
+const FOREST_BLEND = 30;
 const MIST_BLEND = 300;
 const SPEED_BUMP_HALF_LENGTH = 0.6;
 const SPEED_BUMP_HEIGHT = 0.06;
@@ -69,8 +70,12 @@ export interface Road {
   toWorld(s: number, d: number): { x: number; y: number; z: number };
   /** How far a speed bump rises above the smooth road here, or how far a pothole drops below it. */
   bumpHeight(s: number, d: number): number;
-  /** 1 where a cliff rises on that side, 0 where a valley falls away. A side of 1 is right. */
+  /** 1 where nothing falls away on that side, 0 where a valley does. A side of 1 is right. */
   cliffShareAt(s: number, side: number): number;
+  /** 1 where the land on that side is level with the road. */
+  flatShareAt(s: number, side: number): number;
+  /** From 0 to 1. */
+  forestShareAt(s: number): number;
   /** From 0 to 1. */
   teaShareAt(s: number): number;
   /** From 0 in clear air to 1. */
@@ -125,7 +130,8 @@ function padsOf({ start, end, side }: Plaza): Pad[] {
 }
 
 const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
-const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
+const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1, flat: 1 };
+const FLAT_SHARE: Record<Bank, number> = { valley: 0, cliff: 0, flat: 1 };
 
 /** 0 in the middle of a patch and 1 at its edge. */
 export const fromMiddleOf = (patch: Patch, s: number, d: number) =>
@@ -138,7 +144,7 @@ function isOnPaint(s: number, d: number): boolean {
 }
 
 export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, potholes = [], gravel = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
+  const { segments, slope, speedBumps, potholes = [], gravel = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [], forest = [] } = route;
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -193,6 +199,16 @@ export function createRoad(route: RouteSpec): Road {
     Math.abs(d) > TARMAC_HALF_WIDTH ? undefined : gravel.find((patch) => fromMiddleOf(patch, s, d) < 1);
   const surfaceAt = (s: number, d: number): Surface => (gravelAt(s, d) ? "gravel" : steadySurfaceAt(s, d));
 
+  const bankShareAt = (shares: Record<Bank, number>, s: number, side: number) => {
+    const shareOf = (index: number) => shares[side > 0 ? banks[index]!.right : banks[index]!.left];
+    let share = shareOf(0);
+    for (let index = 1; index < banks.length; index++) {
+      const passed = Math.min(Math.max((s - banks[index]!.start) / BANK_BLEND + 0.5, 0), 1);
+      share += (shareOf(index) - share) * passed * passed * (3 - 2 * passed);
+    }
+    return share;
+  };
+
   return {
     route,
     length,
@@ -223,15 +239,9 @@ export function createRoad(route: RouteSpec): Road {
       const stones = gravelAt(s, d);
       return stones ? STONE_HEIGHT * (1 - fromMiddleOf(stones, s, d)) * Math.sin(s * STONES_ALONG + Math.sin(d * STONES_ACROSS)) : 0;
     },
-    cliffShareAt(s, side) {
-      const shareOf = (index: number) => CLIFF_SHARE[side > 0 ? banks[index]!.right : banks[index]!.left];
-      let share = shareOf(0);
-      for (let index = 1; index < banks.length; index++) {
-        const passed = Math.min(Math.max((s - banks[index]!.start) / BANK_BLEND + 0.5, 0), 1);
-        share += (shareOf(index) - share) * passed * passed * (3 - 2 * passed);
-      }
-      return share;
-    },
+    cliffShareAt: (s, side) => bankShareAt(CLIFF_SHARE, s, side),
+    flatShareAt: (s, side) => bankShareAt(FLAT_SHARE, s, side),
+    forestShareAt: (s) => shareInside(forest, s, FOREST_BLEND),
     teaShareAt: (s) => shareInside(tea, s, TEA_BLEND),
     mistAt: (s) => shareInside(mist, s, MIST_BLEND),
     surfaceAt,
