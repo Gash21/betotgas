@@ -88,3 +88,28 @@ test("a bend turns to the side the road turns to", () => {
 test("nothing is shown at walking pace", () => {
   expect(bendAhead(hairpinOnly, before(hairpin, 10, 1))).toBeNull();
 });
+
+test("on a fork the alert and the sign follow the bends of the fork", () => {
+  const batu = createRoad(ROUTES.get("batu"));
+  const batuPlan = planBends(batu, tuning);
+  const onFork = bendsOn(batu).filter(({ start, turn }) => batu.isOnFork(start) && turn >= 0.5);
+  expect(onFork.length).toBeGreaterThan(2);
+  for (const bend of onFork) {
+    const ride = { ...before(bend, 20, limitAt(bend.peak, batu, tuning) * 0.5), d: LANE_CENTER };
+    expect(bendAhead(batuPlan, ride)).not.toBeNull();
+    expect(bendAhead(batuPlan, { ...ride, speed: 25 })?.isTooFast).toBe(true);
+  }
+});
+
+test("a rider turning into the fork is shown its bends, not the bend of the road at the mouth", () => {
+  const batu = createRoad(ROUTES.get("batu"));
+  const { at, side } = batu.route.fork!;
+  // Without limits nothing is too fast, which leaves only the sign for the next bend.
+  const signsOnly = { ...planBends(batu, tuning), limits: new Float64Array(0), forkLimits: new Float64Array(0) };
+  const first = bendsOn(batu).find(({ start, turn }) => batu.isOnFork(start) && turn >= 0.5)!;
+  const speed = (first.start - batu.forkPlace(at) + 30) / 3;
+  const ride = { ...startingState(at - 10), speed };
+  const turningIn = { ...ride, d: LANE_CENTER + side * 1.5 };
+  expect(bendAhead(signsOnly, { ...ride, d: LANE_CENTER })).toEqual({ shape: "sharp", side: "right", isTooFast: false });
+  expect(bendAhead(signsOnly, turningIn)).toEqual({ shape: shapeOf(first), side: first.side, isTooFast: false });
+});
