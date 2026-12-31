@@ -85,7 +85,8 @@ export class EngineVoice {
       }
     });
     this.glide(this.popGain.gain, (coast * POP_LEVEL) / SHUT_LEVEL);
-    for (const { delaySeconds, strength } of this.popTrigger.update(telemetry, this.context.currentTime)) {
+    const pops = this.sound.strokes === 2 ? [] : this.popTrigger.update(telemetry, this.context.currentTime);
+    for (const { delaySeconds, strength } of pops) {
       const source = new AudioBufferSourceNode(this.context, { buffer: this.pop, playbackRate: 0.85 + strength * 0.3 });
       source.connect(new GainNode(this.context, { gain: strength })).connect(this.popGain);
       source.start(this.context.currentTime + delaySeconds);
