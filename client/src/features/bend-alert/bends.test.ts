@@ -1,58 +1,81 @@
 import { expect, test } from "vitest";
 import { BIKES, ROUTES } from "../../content/catalog";
 import { autopilotInput } from "../../sim/ride/autopilot";
-import { startingState, step } from "../../sim/ride/bike";
+import { type RideState, startingState, step } from "../../sim/ride/bike";
+import type { BikeTuning } from "../../sim/ride/tuning";
 import { createRoad, LANE_CENTER, TARMAC_HALF_WIDTH } from "../../sim/road/road";
-import { alertFor, type Bend, bendsOn, highestSpeed, isSharp, shapeOf } from "./bends";
+import { type Bend, bendAhead, bendsOn, limitAt, shapeOf } from "./bends";
 
-const { tuning } = BIKES.get("matic");
+const MOST_STEPS = 3000;
+const REACTION_STEPS = 48;
 const puncak = createRoad(ROUTES.get("puncak"));
 const bends = bendsOn(puncak);
-const isAlone = (index: number) => bends[index]!.start - (bends[index - 1]?.peak ?? 0) > 80;
-const hairpin = bends.find((bend, index) => shapeOf(bend) === "hairpin" && bend.radius < 30 && isAlone(index))!;
-const before = (bend: Bend, metres: number, speed: number) => ({ s: bend.start - metres, speed });
+const alone = bends.filter(({ start, turn }, index) => turn >= 0.5 && start - (bends[index - 1]?.end ?? 0) > 60);
+const hairpin = alone.find((bend) => shapeOf(bend) === "hairpin")!;
+const { tuning } = BIKES.get("matic");
+const before = (bend: Bend, metres: number, speed: number): RideState => ({ ...startingState(bend.start - metres), d: LANE_CENTER, speed });
+const isOffTheRoad = ({ crashSecondsLeft, d }: RideState) => crashSecondsLeft > 0 || Math.abs(d) > TARMAC_HALF_WIDTH;
 
-/** Rides into the bend at one speed, without braking, and says if the bike stays on the road. */
-function holds(bend: Bend, speed: number): boolean {
-  let ride = { ...startingState(bend.start - 30), d: LANE_CENTER };
-  while (ride.s < bend.peak + 10) {
-    const input = autopilotInput({ ...ride, speed }, puncak, tuning, 99);
-    ride = step({ ...ride, speed }, { ...input, throttle: 0.3, frontBrake: 0, rearBrake: 0 }, puncak, tuning);
-    if (ride.crashSecondsLeft > 0 || Math.abs(ride.d) > TARMAC_HALF_WIDTH) return false;
+/** Rides at full throttle, brakes only while the alert is on, and holds back in the bend. */
+function obeys(bend: Bend, bike: BikeTuning): boolean {
+  let ride = before(bend, 60, 22);
+  let isAlertOn = false;
+  let wait = 0;
+  for (let steps = 0; ride.s < bend.end && steps < MOST_STEPS; steps++) {
+    const wasAlertOn: boolean = isAlertOn;
+    isAlertOn = bendAhead(bends, puncak, ride, bike, wasAlertOn)?.isTooFast ?? false;
+    wait = isAlertOn && !wasAlertOn ? REACTION_STEPS : Math.max(wait - 1, 0);
+    const brake = isAlertOn && wait === 0 ? 0.5 : 0;
+    const throttle = isAlertOn ? 0 : ride.s > bend.start - 5 ? 0.25 : 1;
+    ride = step(ride, { ...autopilotInput(ride, puncak, bike, 99), throttle, frontBrake: brake, rearBrake: brake * 0.5 }, puncak, bike);
+    if (isOffTheRoad(ride)) return false;
+  }
+  return ride.s >= bend.end;
+}
+
+/** Rides through the bend at one speed, without braking. */
+function holds(bend: Bend, speed: number, bike: BikeTuning): boolean {
+  let ride = before(bend, 30, speed);
+  for (let steps = 0; ride.s < bend.end && steps < MOST_STEPS; steps++) {
+    ride = { ...step(ride, { ...autopilotInput(ride, puncak, bike, 99), throttle: 0.3, frontBrake: 0, rearBrake: 0 }, puncak, bike), speed };
+    if (isOffTheRoad(ride)) return false;
   }
   return true;
 }
 
-test("Puncak has many sharp bends and Bukit Kopi has none", () => {
-  expect(bends.filter(isSharp).length).toBeGreaterThan(20);
-  expect(bendsOn(createRoad(ROUTES.get("bukit-kopi"))).filter(isSharp)).toEqual([]);
+test.each(BIKES.all.map(({ id, tuning: bike }) => [id, bike] as const))("a rider on %s who brakes when the alert says so stays on the road", (_, bike) => {
+  expect(alone.length).toBeGreaterThan(10);
+  expect(alone.filter((bend) => !obeys(bend, bike)).map(({ start }) => start)).toEqual([]);
+});
+
+test.each(BIKES.all.map(({ id, tuning: bike }) => [id, bike] as const))("the alert leaves %s alone until it is close to what it can hold", (_, bike) => {
+  const tight = alone.filter((bend) => shapeOf(bend) !== "slight" && bend.radius <= 45);
+  expect(tight.length).toBeGreaterThan(5);
+  for (const bend of tight) expect(holds(bend, limitAt(bend.peak, puncak, bike) * 0.9 * 1.3, bike)).toBe(false);
+});
+
+test("a rider at a safe speed sees the bend and no alert", () => {
+  const speed = limitAt(hairpin.peak, puncak, tuning) * 0.85;
+  for (let metres = 25; metres >= 0; metres--) {
+    expect(bendAhead([hairpin], puncak, before(hairpin, metres, speed), tuning)).toEqual({ bend: hairpin, isTooFast: false });
+  }
+});
+
+test("hot brakes bring the alert on earlier", () => {
+  const speeds = Array.from({ length: 200 }, (_, index) => 15 + index * 0.1);
+  const firstAlert = (heat: number) =>
+    speeds.find((speed) => bendAhead(bends, puncak, { ...before(hairpin, 30, speed), frontHeat: heat, rearHeat: heat }, tuning)?.isTooFast)!;
+  expect(firstAlert(1)).toBeLessThan(firstAlert(0));
+});
+
+test("less grip asks for a lower speed", () => {
+  expect(limitAt(hairpin.peak, puncak, { ...tuning, tyreGrip: 0.5 })).toBeLessThan(limitAt(hairpin.peak, puncak, tuning));
 });
 
 test("a bend turns to the side the road turns to", () => {
   for (const { peak, side } of bends) expect(puncak.at(peak).curvature > 0).toBe(side === "right");
 });
 
-test("the bike holds every sharp bend at the speed the warning allows, and runs wide in most of them a little above it", () => {
-  const sharp = bends.filter((bend, index) => isSharp(bend) && isAlone(index));
-  expect(sharp.length).toBeGreaterThan(5);
-  for (const bend of sharp) expect(holds(bend, highestSpeed(bend, puncak, tuning))).toBe(true);
-  const tooFast = sharp.filter((bend) => !holds(bend, highestSpeed(bend, puncak, tuning) * 1.3));
-  expect(tooFast.length / sharp.length).toBeGreaterThan(0.7);
-});
-
-test("a calm rider sees a sharp bend coming without being told to brake", () => {
-  expect(alertFor(bends, puncak, before(hairpin, 20, 10), tuning)).toEqual({ bend: hairpin, isTooFast: false });
-});
-
-test("a rider who is too fast for a bend is told to brake", () => {
-  expect(alertFor(bends, puncak, before(hairpin, 10, 28), tuning)).toMatchObject({ bend: hairpin, isTooFast: true });
-});
-
-test("nothing is shown at walking pace or past the tightest point", () => {
-  expect(alertFor(bends, puncak, before(hairpin, 10, 1), tuning)).toBeNull();
-  expect(alertFor(bends, puncak, { s: hairpin.peak + 1, speed: 6 }, tuning)?.bend).not.toBe(hairpin);
-});
-
-test("less grip asks for a lower speed", () => {
-  expect(highestSpeed(hairpin, puncak, { ...tuning, tyreGrip: 0.5 })).toBeLessThan(highestSpeed(hairpin, puncak, tuning));
+test("nothing is shown at walking pace", () => {
+  expect(bendAhead([hairpin], puncak, before(hairpin, 10, 1), tuning)).toBeNull();
 });
