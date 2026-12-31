@@ -88,7 +88,7 @@
   transform: rotate(-45deg);
 }
 #steer-pad span::after { left: auto; right: 24px; transform: rotate(135deg); }
-#steer-pad.held span { visibility: hidden; }
+#steer-pad:is(.held, .is-learned) span { visibility: hidden; }
 #steer-pad.held::before { content: ""; top: calc(var(--height) - 30px); left: calc(var(--origin) - 96px); }
 #steer-pad.held::after {
   content: "";
@@ -106,8 +106,8 @@
   #controls > :is(#stand, #back-up) { left: var(--left); margin-bottom: 84px; }
   #controls > #clutch { left: calc(var(--left) + 74px); margin-bottom: 84px; }
   #controls > #lift { right: calc(var(--right) + 122px); margin-bottom: 84px; }
-  #controls > #horn { right: var(--right); bottom: 56vh; margin-bottom: 0; }
-  #steer-pad span { width: 128px; height: 40px; bottom: calc(51vh + 54px); line-height: 37px; }
+  #controls > #horn { right: var(--right); bottom: 56vh; bottom: 56dvh; margin-bottom: 0; }
+  #steer-pad span { width: 128px; height: 40px; bottom: calc(51vh + 54px); bottom: calc(51dvh + 54px); line-height: 37px; }
   #steer-pad span::before, #steer-pad span::after { top: 13px; left: 16px; width: 11px; height: 11px; }
   #steer-pad span::after { left: auto; right: 16px; }
 }

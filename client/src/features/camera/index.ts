@@ -18,7 +18,10 @@ export default {
     slots.settings.view.append(settingRow("Kamera", camera, [["behind", "Belakang"], ["cockpit", "Kokpit"]]));
     const eye = new Vector3();
     const toggle = () => camera.set(camera.value === "cockpit" ? "behind" : "cockpit");
-    camera.watch((value) => button.setAttribute("aria-pressed", String(value === "cockpit")));
+    camera.watch((value) => {
+      button.setAttribute("aria-pressed", String(value === "cockpit"));
+      document.body.classList.toggle("is-cockpit", value === "cockpit");
+    });
     button.addEventListener("click", toggle);
     game.onKey("KeyC", toggle);
     game.cameraViews.push((pose) => {
