@@ -8,7 +8,7 @@ use crate::protocol::{
     encode_snapshot,
 };
 
-pub const MAX_PLAYERS: usize = 8;
+pub const MAX_PLAYERS: usize = 10;
 const MAX_ROOMS: usize = 200;
 pub const OUTBOX_MESSAGES: usize = 32;
 
@@ -195,10 +195,10 @@ mod tests {
     }
 
     #[test]
-    fn a_room_takes_eight_players_and_reuses_a_free_place() {
+    fn a_room_takes_ten_players_and_reuses_a_free_place() {
         let mut rooms = Rooms::default();
         let (outbox, _inbox) = mpsc::channel(OUTBOX_MESSAGES);
-        for expected_id in 0..8 {
+        for expected_id in 0..10 {
             assert_eq!(
                 rooms.join("ABC234", rider("A"), outbox.clone()),
                 Ok(expected_id)

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 pub const ROOM_CODE_LENGTH: usize = 6;
 pub const RIDE_STATE_BYTES: usize = 20;
 pub const ROOM_CODE_ALPHABET: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -233,7 +233,7 @@ mod tests {
 
     fn join_with(field: &str, value: serde_json::Value) -> Result<Join, RejectReason> {
         let mut message = serde_json::json!({
-            "type": "join", "version": 2, "route": "bukit-kopi", "name": " Aris ",
+            "type": "join", "version": PROTOCOL_VERSION, "route": "bukit-kopi", "name": " Aris ",
             "color": "#D8342B", "bike": "matic", "outfit": "touring", "plate": "D 1 KOPI",
         });
         message[field] = value;
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn join_is_trimmed_and_checked() {
-        let join = join_with("version", 2.into()).unwrap();
+        let join = join_with("plate", "D 1 KOPI".into()).unwrap();
         assert_eq!(join.route, "bukit-kopi");
         assert_eq!(join.profile.name, "Aris");
         assert_eq!(join.profile.color, "#d8342b");
@@ -288,6 +288,7 @@ mod tests {
     fn an_older_client_is_told_to_update() {
         let old = r##"{"type":"join","version":1,"name":"A","color":"#d8342b"}"##;
         assert_eq!(parse_join(old), Err(RejectReason::Version));
+        assert_eq!(join_with("version", 2.into()), Err(RejectReason::Version));
     }
 
     #[test]
