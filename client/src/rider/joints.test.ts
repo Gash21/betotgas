@@ -190,6 +190,17 @@ test("a low seat takes the hips down and leaves the hands, the feet and a standi
   expect(low.position.torso).toEqual(usual.position.torso);
 });
 
+test("on a low seat the hips come forward to high bars, and never past the tank", () => {
+  const joints = new Joints(REST);
+  const pose = { ...poseAt(0, 0.35), seatDrop: 0.13 };
+  joints.solve(pose);
+  const near = joints.position.torso.z;
+  for (const hand of [pose.leftHand, pose.rightHand]) hand.add(at(0, 0.2, -0.25));
+  joints.solve(pose);
+  expect(joints.position.torso.z).toBeLessThan(near - 0.02);
+  expect(joints.position.torso.z).toBeGreaterThanOrEqual(REST.torso.z - 0.14 - 1e-9);
+});
+
 test("both sides mirror each other when riding straight", () => {
   const joints = new Joints(REST);
   joints.solve(poseAt(0.4));
