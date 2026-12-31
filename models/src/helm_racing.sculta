@@ -1,15 +1,38 @@
-def head(part) = part | rot(4,0,0) | move(0,0.135,1.575) | group("head", pivot=(0,0.135,1.575))
-def shell_part(g) = loft([(z,[((rx+g)*cos(2*pi*i/28), ((back+g) if i<14 else (front+g))*sin(2*pi*i/28)) for i in range(28)]) for (z,rx,front,back) in [(-0.150-g*0.3,0.092,0.128,0.080),(-0.132,0.108,0.152,0.098),(-0.095,0.120,0.166,0.118),(-0.045,0.129,0.168,0.142),(0.005,0.132,0.160,0.160),(0.050,0.127,0.142,0.162),(0.088,0.110,0.114,0.146),(0.115,0.082,0.080,0.112),(0.131,0.046,0.044,0.062),(0.137+g,0.014,0.014,0.018)]])
+# Both curves run from the rim to the crown: (half width, front, height) and (back, how narrow the front is, height).
+SIDE = nurbs([(0.086,0.148,-0.150),(0.102,0.168,-0.142),(0.118,0.177,-0.108),(0.128,0.182,-0.065),(0.136,0.163,-0.015),(0.133,0.143,0.035),(0.118,0.115,0.082),(0.092,0.082,0.120),(0.048,0.042,0.143),(0.001,0.001,0.143)],segs=128)
+BACK = nurbs([(0.132,0.16,-0.150),(0.149,0.16,-0.142),(0.161,0.14,-0.108),(0.172,0.09,-0.065),(0.178,0.05,-0.015),(0.177,0.04,0.035),(0.154,0.02,0.082),(0.111,0.01,0.120),(0.056,0,0.143),(0.001,0,0.142)],segs=128)
+def head(part) = part | scale(0.965,0.965,0.97) | rot(6,0,0) | move(0,0.135,1.575) | group("head", pivot=(0,0.135,1.575))
+def paint(part) = part | mat("paint", color=(0.78,0.12,0.10), roughness=0.22)
+def white(part) = part | mat("helmet", color=(0.93,0.92,0.88), roughness=0.16)
 def dark(part) = part | mat("dark", color=(0.07,0.07,0.08), roughness=0.7)
-def paint(part) = part | mat("paint", color=(0.78,0.12,0.10), roughness=0.35)
+def skin(part) = part | mat("skin", color=(0.50,0.31,0.21), roughness=0.75)
+# Points on the shell from (turn to the left of the front in radians, percent of the way to the crown, metres above the shell).
+def on_shell(rows) = [[(x*(1+g/0.15), y*(1+g/0.15), z*(1+g/0.15)) for (a,u,g) in row for i in [(u*1.28)//1] for t in [u*1.28-i] for (p,q,m,n) in [(SIDE[i],SIDE[min(i+1,128)],BACK[i],BACK[min(i+1,128)])] for (w,f,z,b,pinch) in [(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t,m[0]+(n[0]-m[0])*t,m[1]+(n[1]-m[1])*t)] for (x,y) in [(w*sin(a)*(1-pinch*max(cos(a),0)**2), (-f if cos(a)>0 else -b)*cos(a))]] for row in rows]
+def rings(us, n=36) = [(r[0][2],[(p[0],p[1]) for p in r]) for r in on_shell([[(2*pi*i/n,u,0) for i in range(n)] for u in us])]
+# A patch with round ends, a little above the shell. A low `soft` lets it grow out of the shell instead of ending in an edge.
+def patch(turn, reach, mid, lift, half, taper, g, cols=22, rows=4, soft=14, low=0.0008, round=0.96, slope=0) = sheet(on_shell([[(turn+reach*c, mid+slope*c+lift*c*c+half*v*(1-taper*c*c)*sqrt(1-round*abs(c)**5), low+(g-low)*(1-abs(c)**soft)*(1-abs(v)**soft)) for i in range(cols+1) for c in [sin(pi*(i/cols-0.5))]] for j in range(rows+1) for v in [sin(pi*(j/rows-0.5))]]), t=0.001) | smooth(60)
+# A stripe on both sides along a curve of (turn, percent, half width).
+def stripe(path, rows=2) = [sheet(on_shell([[(side*a,u+h*(2*j/rows-1),0.0022+0.0010*(1-(2*j/rows-1)**2)) for (a,u,h) in path] for j in range(rows+1)]), t=0.001) | smooth(60) for side in [1,-1]]
 
 neck = cyl(0.056,0.10,segs=14) | move(0,0.040,-0.145) | dark() | head()
-helmet = shell_part(0) | smooth(50) | mat("helmet", color=(0.93,0.92,0.88), roughness=0.25) | head()
-eyeport = shell_part(0.003) | intersect(extrude2d([(-0.20,-0.062),(-0.20,0.062),(-0.10,0.070),(-0.035,0.040),(-0.022,-0.010),(-0.045,-0.052),(-0.10,-0.066)],-0.2,0.2,plane="yz")) | smooth(50) | dark() | head()
-visor = shell_part(0.007) | intersect(extrude2d([(-0.21,-0.052),(-0.21,0.053),(-0.10,0.060),(-0.043,0.033),(-0.032,-0.008),(-0.052,-0.043),(-0.10,-0.056)],-0.2,0.2,plane="yz")) | smooth(50) | mat("visor", color=(0.10,0.16,0.28), metallic=0.7, roughness=0.12) | head()
-hinges = cyl(0.015,0.282,segs=12,axis=x,at=(0,-0.030,0.004)) | dark() | head()
-flash = shell_part(0.002) | intersect(extrude2d([(-0.13,-0.150),(-0.03,-0.085),(0.18,-0.020),(0.18,0.045),(0.02,-0.030),(-0.08,-0.085),(-0.17,-0.105),(-0.17,-0.128)],-0.2,0.2,plane="yz")) | smooth(50) | paint() | head()
-crown = shell_part(0.0025) | intersect(box(0.062,0.30,0.14,at=(0,0.075,0.085))) | smooth(50) | paint() | head()
-spoiler = loft([(-0.012,[(-0.070,0.100),(0.070,0.100),(0.050,0.192),(-0.050,0.192)]),(0.012,[(-0.058,0.090),(0.058,0.090),(0.042,0.196),(-0.042,0.196)])]) | rot(-14,0,0) | move(0,0.004,0.092) | dark() | head()
-chin_vent = box(0.070,0.030,0.020,at=(0,-0.158,-0.100)) | bevel(all,0.006,segs=1) | dark() | head()
-brow_vents = box(0.030,0.040,0.012,at=[(0.045,-0.098,0.092),(-0.045,-0.098,0.092)]) | bevel(all,0.004,segs=1) | dark() | head()
+# The eye opening goes deep into the shell, so the face shows behind the glass. The cut leaves dark padding.
+_port = sheet(on_shell([[(1.27*c, 46.5-c*c+17.2*v*(1-0.10*c*c)*sqrt(1-0.96*abs(c)**5), 0.010) for i in range(17) for c in [sin(pi*(i/16-0.5))]] for j in range(3) for v in [j-1]]), t=0.108) | dark()
+helmet = loft(rings([0,2,6,13,21,30,39,48,56,64,71,78,84,90,95,100])) | white() | cut(_port) | smooth(60) | head()
+rim = loft([(z+dz,[(x*k,y*k) for (x,y) in r]) for (q,k,dz) in [(0,0.93,-0.007),(0,1.015,-0.004),(1,1.020,0),(2,1.018,0),(3,1.003,0)] for (z,r) in [rings([0,2,3,4])[q]]]) | smooth(60) | dark() | head()
+band = sheet(on_shell([[(2*pi*i/36,u*(1-0.35*cos(2*pi*i/36)),g) for i in range(36)] for (u,g) in [(3,0.0025),(8.5,0.0030),(9.5,0.0005)]]), t=0.001, closed=true) | smooth(60) | dark() | head()
+_rim = [(1.27*c, 46.5-c*c, 18.8*v*(1-0.10*c*c)*sqrt(1-0.96*abs(c)**5)) for v in [1,-1] for i in range(17) for c in [v*sin(pi*(i/16-0.5))]]
+gasket = sheet(on_shell([[(a*w,u+h*w,g) for (a,u,h) in _rim] for (w,g) in [(0.90,0.0004),(0.99,0.0034),(1.05,0.0016)]]), t=0.001, closed=true) | smooth(60) | dark() | head()
+face = sheet([[(0.081*sin(a),-0.034-0.101*cos(a)+0.10*max(-0.105-z,0),z) for i in range(11) for a in [1.45*(i/5-1)]] for z in [-0.112,-0.075,-0.035,0.005,0.045]], t=0.002) | smooth(60) | skin() | head()
+nose = loft([(z,[(w*cos(2*pi*i/8), -0.126-(d*max(-sin(2*pi*i/8),0))+0.008*max(sin(2*pi*i/8),0)) for i in range(8)]) for (z,w,d) in [(-0.060,0.012,0.012),(-0.052,0.018,0.028),(-0.040,0.014,0.030),(-0.015,0.009,0.018),(0.005,0.008,0.010)]]) | smooth(60) | skin() | head()
+eyes = [ellipsoid(0.0135,0.0050,0.0052,segs=8,rings=4) | rot(0,side*-6,side*22) | move(side*0.032,-0.1255,-0.008) for side in [1,-1]] | smooth(60) | dark() | head()
+brows = [tube([(side*0.014,-0.1345,0.010),(side*0.032,-0.1290,0.0155),(side*0.050,-0.1125,0.010)],r=0.0032,segs=4) for side in [1,-1]] | dark() | head()
+visor = patch(0,1.25,46.5,-1,18.2,0.10,0.0060,cols=22,rows=4,low=0.0015) | mat("visor", color=(0.10,0.16,0.28), metallic=0.7, roughness=0.12) | head()
+pods = [patch(side*1.62,0.42,47.5,0,11.5,0.25,0.0050,cols=8,rows=5,soft=5,low=-0.0012,round=0.98) for side in [1,-1]] | white() | head()
+
+flash = stripe(nurbs([(0.42,17,0.4),(0.9,18,2.5),(1.5,20,5),(2.1,26,8),(2.65,34,10),(3.1416,34,10)],segs=13),rows=3) | paint() | head()
+line = stripe(nurbs([(0.95,24,0.3),(1.5,28,0.8),(2.1,38,1.1),(2.65,48.5,1.2),(3.1416,48.5,1.2)],segs=12)) | dark() | head()
+
+ducts = [patch(side*0.95,0.34,82,0,4.5,0.35,0.0052,cols=7,rows=3,soft=2.5,low=-0.0012,slope=side*3) for side in [1,-1]] | white() | head()
+chin_lip = patch(0,0.42,18.5,0,4,0.3,0.0045,cols=10,rows=4,soft=3,low=-0.0012) | white() | head()
+spoiler = patch(pi,1.0,72,-6,9,0.4,0.013,cols=12,rows=5,soft=2.5,low=-0.0012) | white() | head()
+spoiler_slot = patch(pi,0.62,65.6,-4,1.2,0.2,0.0098,cols=10,rows=2,low=0.0060,round=0.7) | dark() | head()

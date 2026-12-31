@@ -20,6 +20,8 @@ export default {
 
 `colors` replaces the colour of a material by its name, such as `{ jacket: "#2b2f33" }`. `hair` is optional. In the menu a rider can swap the body and the helmet of any outfit, and `dressedAs` in `client/src/content/rider-look.ts` puts those choices on. Give outfits different colours, or they look the same once the helmet is swapped.
 
+Riders also pick the colour of the shell and of the visor, from `HELMET_COLORS` and `VISOR_COLORS` in `rider-look.ts`. They replace the materials `helmet` and `visor`, so use those two names on every helmet. The stripes stay `paint`, in the colour of the bike, so friends can still tell each other apart. A rider who picks "Polos" gets the stripes and the peak in the colour of the shell, so check that a new helmet also looks right without them. A colour that an outfit gives its helmet must be in these lists, or the menu shows none as chosen.
+
 ## Add a piece
 
 The file name decides where it belongs. Add `models/src/<name>.sculta`, build it, and commit the GLB with it. Only a helmet needs one more line: its Indonesian name in `HELMET_NAMES` in `rider-look.ts`.
@@ -27,12 +29,12 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | Slot | File | Groups it must have | Most triangles |
 |---|---|---|---|
 | Jacket | `jaket_<id>` | `torso`, `upper_arm_*`, `lower_arm_*` | 2,850 |
-| Helmet | `helm_<id>` | `head`, with its own neck | 1,800 |
+| Helmet | `helm_<id>` | `head`, with its own neck | 5,800 |
 | Gloves | `sarung_<id>` | `hand_*` | 2,600 |
 | Hair | `rambut_<id>` | `head` | 250 |
 | Legs and boots | `pengendara` | `thigh_*`, `shin_*`, `foot_*` | 1,400 |
 
-`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 8,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
+`*` is `left` and `right`. The rider's left is positive X in the source. Together that is 12,900. The gloves get a large share, because nothing else is as close to the camera in the cockpit.
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
@@ -59,7 +61,9 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | `paint` | Glossy parts in the rider's colour, such as a helmet stripe |
 | `jacket`, `denim` | Cloth in its own colour |
 | `reflective` | Light strips |
-| `helmet`, `visor`, `dark`, `leather`, `skin`, `hair` | As named |
+| `helmet`, `dark`, `leather`, `skin`, `hair` | As named |
+| `visor` | Tinted glass. `client/src/rider/visor-glass.ts` makes it see-through and adds the reflection, so whatever is behind it shows |
+| `shield` | Clear glass over the whole face |
 
 Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `client/src/rider/cloth.ts`. Do not model them. A new cloth material must be added to `CLOTH` in `rider-view.ts`. Keep the rider's colour visible on the back, because that is how friends tell each other apart.
 
@@ -89,6 +93,22 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
 - The back is bent forward. The lean when seated is `SEATED_LEAN` in `joints.ts`.
 - Cloth is matt. Glossy bike paint on a jacket looks like plastic.
 - Fingers wrap around the grip, bend at two knuckles and differ in length. Next to the middle finger, the ring finger is about 0.93, the index 0.90 and the little finger 0.75.
+
+## A smooth helmet
+
+Look at helmets that people wear in Indonesia: a full face, a half face with a clear shield and a dark sun visor inside, a retro one with a short bent visor, and an adventure one with a peak. Shops that show a helmet from all sides give the best photos.
+
+Measure the outline from the side and rear photos instead of guessing. A real full face is about 35 cm long and 26 cm wide. Its forehead already sits 6 cm behind the chin, its highest point is near the middle, and the back narrows towards the neck. Straight sides and a flat top look like a bucket.
+
+Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are the two outlines of the shell. Everything else is placed on it by `on_shell`, as a turn from the front, a percentage of the way to the crown and a height above the shell.
+
+- Lay visors, stripes and vents on the shell with `patch` and `stripe`. Cutting the shell with a polygon gives sharp corners, and a box for a vent looks glued on.
+- The glass is see-through, so every helmet needs an opening and a face with eyes behind it. `helm_racing` cuts `_port`, a thick sheet with the outline of the visor, out of the shell. Make it a little smaller than the seal, which hides the cut edge.
+- End a full-face visor at the temple, not halfway along the head, with a thin dark seal and a cover in the shell's colour behind it.
+- Make a peak one wide shell from pivot to pivot, not a board with arms.
+- Let vents and spoilers grow out of the shell with a low `soft`, and put a slim dark slot in them.
+- Make the nape wide enough to cover the jacket's collar, on the scooter and on the adventure bike.
+- Look from the front. Two dark vents over a curved chin slot read as a smiling face, and one round vent reads as a nose.
 
 ## Things that went wrong before
 

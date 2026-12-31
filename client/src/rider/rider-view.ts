@@ -9,10 +9,13 @@ import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import type { Posture } from "./poise";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
+import { makeVisorGlass } from "./visor-glass";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
 const CLOTH: ReadonlySet<string> = new Set(["jacket", "fabric", "denim"]);
+/** The rest of a head lies inside this outline, so drawing it again for the shadow is wasted. */
+const SHADOW_OF_THE_HEAD: ReadonlySet<string> = new Set(["helmet", "paint", "hair"]);
 /** Measured from the neck of the seated body, so shorter riders see the road from lower down. */
 const SEATED_EYE = new THREE.Vector3(0, -0.015, 0.075);
 const STANDING_EYE = new THREE.Vector3(0, 0.205, -0.155);
@@ -94,8 +97,11 @@ export class RiderView {
     this.joints = new Joints(rest);
     const materials = this.materialsFor(plan, outfit, personalize);
     for (const { geometry, material } of plan.head) {
-      const mesh = new THREE.Mesh(geometry, materials.get(material));
-      mesh.castShadow = true;
+      const isStripe = outfit.hasPlainHelmet && material === "paint";
+      const mesh = new THREE.Mesh(geometry, materials.get(isStripe ? "helmet" : material));
+      mesh.castShadow = SHADOW_OF_THE_HEAD.has(material);
+      // The clear shield of a half face lies over the visor.
+      if (material === "visor") mesh.renderOrder = -1;
       this.head.add(mesh);
     }
 
@@ -188,6 +194,7 @@ export class RiderView {
         material.color.set(color);
         this.clothes.push(material);
       }
+      if (name === "visor") makeVisorGlass(material);
       materials.set(name, material);
     }
     return materials;

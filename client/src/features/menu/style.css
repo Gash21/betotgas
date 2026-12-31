@@ -63,6 +63,24 @@ body[data-screen="menu"] #join { display: grid; }
 #builds .card { --width: 66px; }
 #colors .card { --width: 62px; }
 .swatch { width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rim); }
+/* Narrow enough that the first colours show beside them, or nobody knows to scroll. */
+#cards-helmet { gap: 12px; }
+#helmets { flex: none; gap: 6px; }
+#helmets .card { --width: 66px; }
+#helmets .card span { padding-inline: 2px; }
+#helmet-styles { flex: none; flex-direction: column; justify-content: space-between; gap: 0; }
+#helmet-styles .card { --width: 66px; flex: none; }
+#helmet-styles .card span { height: 46px; padding: 0; align-content: center; }
+.stack { flex: none; display: grid; align-content: space-between; }
+.stack .choices { align-items: center; gap: 2px; }
+.stack .choices::before { width: 38px; font: 600 1rem/1 var(--display); }
+#helmet-colors::before { content: "Helm"; }
+#visor-colors::before { content: "Kaca"; }
+.stack .card { --width: 46px; flex: none; }
+.stack .card span { height: 46px; padding: 0; align-content: center; border-radius: 50%; background: none; box-shadow: none; }
+.stack .card b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.stack .swatch { width: 34px; height: 34px; margin: 0; }
+#visor-colors .swatch { background-image: linear-gradient(155deg, rgb(255 255 255 / 0.6), transparent 45%, rgb(0 0 0 / 0.5)); }
 .route-shape { height: 68px; fill: none; stroke: var(--paper); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .card input:checked + span .route-shape { stroke: var(--marking); }
 #routes { flex: none; }
@@ -76,6 +94,11 @@ body[data-screen="menu"] #join { display: grid; }
 #menu-message:empty { display: none; }
 #menu-message { color: var(--marking); }
 
+/* The title floats over the rider's head here. */
+@media (max-width: 600px) and (min-height: 461px) {
+  body[data-screen="menu"] #menu:has(#tab-helmet[aria-selected="true"]) > h1 { visibility: hidden; }
+}
+
 @media (max-height: 460px) {
   #join { gap: 8px 10px; }
   #join .field { gap: 2px; }
@@ -83,5 +106,6 @@ body[data-screen="menu"] #join { display: grid; }
   #garage [role="tab"] { min-height: 46px; }
   .cards { padding-top: 8px; }
   .card span { height: 92px; }
+  #helmet-styles .card span { height: 43px; }
   .card img, .route-shape { height: 60px; }
 }
