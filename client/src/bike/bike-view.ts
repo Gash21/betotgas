@@ -6,6 +6,7 @@ import type { RiderProfile } from "../content/rider-profile";
 import { Poise } from "../rider/poise";
 import { RiderView, type RiderPose } from "../rider/rider-view";
 import type { Fall } from "../sim/ride/crash";
+import type { Solid } from "../sim/ride/ragdoll";
 import type { Rub } from "../sim/ride/rub";
 import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
@@ -218,7 +219,7 @@ export class BikeView {
     if (this.tag) this.root.add(this.tag);
   }
 
-  update(pose: BikePose, road: Road, seconds: number, camera: THREE.Vector3): void {
+  update(pose: BikePose, road: Road, seconds: number, camera: THREE.Vector3, solids: readonly Solid[] = []): void {
     const point = road.at(pose.s);
     const { x, y, z } = road.toWorld(pose.s, pose.d);
     this.root.position.set(x, y, z);
@@ -255,7 +256,7 @@ export class BikeView {
       jolt: Math.max(pose.frontJolt ?? 0, pose.rearJolt ?? 0),
       wheelie: pose.wheelie, windUp: clutch * engineLoad,
     }, seconds);
-    if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
+    if (!this.thrown.update(pose, road, seconds, solids)) this.rider.update(this.riderPose);
     this.lights.update(pose.isFallen, seconds, camera);
     const isOwn = pose.engineSpeed !== undefined;
     if (isOwn) this.tank.burn(pose.s, pose.speed, engineLoad, seconds);
