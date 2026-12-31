@@ -10,6 +10,9 @@ const CHASE_JOLT = 0.07;
 /** Bent knees soak up part of a bump. */
 const KNEES_SOAK_UP = 0.6;
 
+/** Radians the rider looks down. Upright they look further down, which leaves room for the buttons below the handlebar. */
+const LOOK_DOWN = { sideways: 0.27, upright: 0.46 };
+
 const joltOf = ({ frontJolt = 0, rearJolt = 0, standing }: BikePose) =>
   Math.max(frontJolt, rearJolt) * (1 - standing * KNEES_SOAK_UP);
 
@@ -30,9 +33,10 @@ export class CameraRig {
     const { heading, grade } = road.at(pose.s);
     const { heading: bendHeading } = road.at(pose.s + 6 + pose.speed * 0.6);
     const lookHeading = heading + pose.heading * 0.6 + (bendHeading - heading) * 0.45;
-    const lookPitch = Math.atan(grade) - 0.27 + pose.wheelie * 0.45;
+    const isUpright = this.camera.aspect < 1;
+    const lookPitch = Math.atan(grade) - (isUpright ? LOOK_DOWN.upright : LOOK_DOWN.sideways) + pose.wheelie * 0.45;
     this.camera.rotation.set(lookPitch, -lookHeading, -pose.lean * 0.6, "YXZ");
-    this.zoomTo((this.camera.aspect < 1 ? 88 : 74) + speedShare * 8);
+    this.zoomTo((isUpright ? 88 : 74) + speedShare * 8);
   }
 
   snapTo(pose: BikePose): void {
