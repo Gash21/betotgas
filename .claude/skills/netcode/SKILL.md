@@ -22,6 +22,6 @@ Each phone simulates its own bike and reports it. The server relays states and n
 ## Testing
 
 - `cargo test` covers rooms, limits and the codec.
-- `node scripts/bots.mjs <ws address> <room code> 7` in `client` fills a room and reports the longest gap between snapshots.
-- Test with 8 players and with a connection that drops and returns.
+- `node scripts/bots.mjs <ws address> <room code> 9` in `client` fills a room and reports the longest gap between snapshots.
+- Test with 10 players and with a connection that drops and returns.
 - Every value from the network is untrusted. Check its range before using it.

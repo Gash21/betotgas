@@ -2,7 +2,8 @@ const RIDE_STATE_TYPE = 1;
 const SNAPSHOT_TYPE = 2;
 const RIDE_STATE_BYTES = 20;
 const SNAPSHOT_HEADER_BYTES = 6;
-export const MAX_PLAYERS = 8;
+export const PROTOCOL_VERSION = 3;
+export const MAX_PLAYERS = 10;
 
 export const RideFlag = { brake: 1, horn: 2, crashed: 4, paused: 8, standing: 16 } as const;
 
