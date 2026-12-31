@@ -31,7 +31,7 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 
 - Add elements to a place in `slots` from `game/shell.ts`, and keep the styles in the feature's own `style.css`.
 - Read `game.ride`, `game.input` and `game.friends`. Listen with `game.events.on` and `game.onFrame`.
-- Add a camera with `game.cameraViews`, and a pause menu entry with `slots.settings`.
+- Add a camera with `game.cameraViews`, a pause menu entry with `slots.pause`, a result after the finish with `slots.finish`, and a choice on the settings screen with `slots.settings` and `game/setting-rows.ts`.
 - Set `isOffByDefault: true` while it is unfinished, and open the game with `?with=<name>` to try it.
 - Keep a choice on the phone with `defineSetting` from `game/settings.ts`.
 - Change the route with `chooseRoute` from `game/chosen-route.ts`, or `visitRoute` to follow a room. Both load the page again. `game/route-map.ts` draws the shape of a road.
@@ -42,7 +42,7 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 ## Contracts
 
 - `Game` in `client/src/game/game.ts` is what features build on.
-- Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right. The route runs from 0 to `road.length`, and the road itself from `road.start` (below 0) to `road.end`.
+- Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right. The route runs from 0 to `road.length`, and the road itself from `road.start` (below 0) to `road.end`. A place on a fork is a far larger `s`, so compare places with `road.progress(s)` and move with `road.advance`, never by adding to `s`.
 - Physics runs at a fixed 120 Hz.
 - `Telemetry` in `client/src/sim/ride/telemetry.ts` is what the bike is doing. Sound, effects and displays read it, and only physics changes it.
 - Bikes, routes and outfits are one file each in `client/src/content`, described by `client/src/content/catalog.ts` and `client/src/sim/road/route.ts`.

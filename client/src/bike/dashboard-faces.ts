@@ -392,6 +392,39 @@ const twinDials: Face = {
   },
 };
 
+const RETRO_DIAL: Dial = { x: 262, y: 142, radius: 122, from: Math.PI * 0.8, to: Math.PI * 2.2, labelRadius: 80, labelSize: 30 };
+/** One round speedometer between the lamps, as on an old steel scooter. */
+const singleDial: Face = {
+  width: 0.164,
+  height: 0.082,
+  corners: [[-0.066, -0.041, 0.02], [0.066, -0.041, 0.02], [0.082, 0.041, 0.016], [-0.082, 0.041, 0.016]],
+  draw(pen, shown) {
+    pen.fillStyle = "#e9e2cf";
+    pen.beginPath();
+    pen.arc(RETRO_DIAL.x, RETRO_DIAL.y, RETRO_DIAL.radius + 6, 0, Math.PI * 2);
+    pen.fill();
+    pen.fillStyle = FACE_COLOR;
+    pen.beginPath();
+    pen.arc(RETRO_DIAL.x, RETRO_DIAL.y, RETRO_DIAL.radius + 1, 0, Math.PI * 2);
+    pen.fill();
+    drawScale(pen, RETRO_DIAL);
+    write(pen, "km/h", RETRO_DIAL.x, 190, 22, "#9aa7ad");
+    drawFuel(pen, shown, 208, 214, 13);
+    drawNeedle(pen, RETRO_DIAL, shown.kilometresPerHour, -24, 7);
+    pen.fillStyle = "#c9ccce";
+    pen.beginPath();
+    pen.arc(RETRO_DIAL.x, RETRO_DIAL.y, 15, 0, Math.PI * 2);
+    pen.fill();
+    drawArrow(pen, 78, 48, -1, shown.isLeftLit);
+    drawHighBeam(pen, 84, 118, shown.isHighBeam);
+    if (shown.gear !== undefined) write(pen, String(shown.gear), 90, 192, 84, AMBER, "800");
+    drawArrow(pen, 446, 48, 1, shown.isRightLit);
+    drawEngineLamp(pen, 440, 118, shown.hasStalled);
+    drawSlideLamp(pen, 432, 184, shown.isSliding);
+    if (shown.time) write(pen, shown.time, 424, 232, 30, INK);
+  },
+};
+
 const FACES: Readonly<Record<string, Face>> = {
   matic: dialAndLcd,
   "matic-sport": dialAroundLcd,
@@ -399,6 +432,7 @@ const FACES: Readonly<Record<string, Face>> = {
   "ayam-jago": revCluster,
   niaga: utilityCluster,
   raja: twinDials,
+  tawon: singleDial,
 };
 
 export function faceOf(bike: string, hasSteplessGearbox: boolean): Face {

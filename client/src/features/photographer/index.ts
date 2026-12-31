@@ -32,7 +32,7 @@ export default {
 
     const screen = createAlbumScreen(album);
     slots.screens.append(screen);
-    const buttons = [slots.menu, slots.settings, slots.screens].map((slot) => {
+    const buttons = [slots.menu, slots.pause, slots.screens].map((slot) => {
       const button = build(`<button type="button" class="album-open"></button>`);
       button.addEventListener("click", () => screen.showModal());
       slot.append(button);

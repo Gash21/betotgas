@@ -36,6 +36,7 @@ export default {
     slots.screens.append(panel);
     find(panel, "#again").addEventListener("click", () => game.restart());
     find(panel, "#back").addEventListener("click", () => game.leave());
+    find(panel, "dl").before(slots.finish);
     find(panel, "#finish-route").textContent = road.route.name;
 
     let seconds = 0;
