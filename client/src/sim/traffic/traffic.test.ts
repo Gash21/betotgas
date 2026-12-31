@@ -1,11 +1,15 @@
 import { expect, test } from "vitest";
 import { ROUTES } from "../../content/catalog";
 import { createRoad, TARMAC_HALF_WIDTH } from "../road/road";
-import { createFleet, KINDS, type Vehicle, type VehicleKind } from "./fleet";
+import { startingState } from "../ride/bike";
+import { ContactWatch } from "./contact";
+import { createFleet, isTruck, KINDS, type Vehicle, type VehicleKind } from "./fleet";
 import { drivenLength, Traffic, type RoadUser } from "./traffic";
 
 const ROADS = ROUTES.all.map(createRoad);
 const [road] = ROADS as [ReturnType<typeof createRoad>];
+const PUNCAK = createRoad(ROUTES.get("puncak"));
+const ROOMS = Array.from({ length: 40 }, (_, index) => `puncak/ROOM${index}`);
 const FRAME = 1 / 60;
 
 const rider = (change: Partial<RoadUser>): RoadUser => ({ s: 0, d: -1.6, speed: 0, isDown: false, ...change });
@@ -15,7 +19,7 @@ function lonely(kind: VehicleKind, direction: 1 | -1, change: Partial<Vehicle> =
   const traffic = new Traffic(road, "lonely");
   const cruise = KINDS[kind].fastestCruise;
   const vehicle: Vehicle = {
-    kind, direction, d: -direction * KINDS[kind].laneOffset, cruise, look: 0, place: 100 + (direction > 0 ? -road.start : road.end - road.length), speed: cruise,
+    kind, direction, d: -direction * KINDS[kind].laneOffset, cruise, look: 0, sticker: 0, place: 100 + (direction > 0 ? -road.start : road.end - road.length), speed: cruise,
     isBraking: false, isOnRoad: true, drift: 0, ...change,
   };
   traffic.vehicles.splice(0, Infinity, vehicle);
@@ -25,6 +29,71 @@ function lonely(kind: VehicleKind, direction: 1 | -1, change: Partial<Vehicle> =
 test("the same seed gives the same vehicles and another seed does not", () => {
   expect(createFleet(road, "ABC234")).toEqual(createFleet(road, "ABC234"));
   expect(createFleet(road, "ABC234")).not.toEqual(createFleet(road, "ABC235"));
+});
+
+test("two in five vehicles on Puncak are trucks, half of them box trucks, in every room", () => {
+  for (const room of ROOMS) {
+    const fleet = createFleet(PUNCAK, room);
+    expect(createFleet(PUNCAK, room)).toEqual(fleet);
+    const shareOf = (kind: VehicleKind) => fleet.filter((vehicle) => vehicle.kind === kind).length / fleet.length;
+    expect(shareOf("truck")).toBeCloseTo(0.2, 5);
+    expect(shareOf("boxTruck")).toBeCloseTo(0.2, 5);
+    expect(shareOf("angkot")).toBeGreaterThan(0.2);
+    expect(shareOf("motorbike")).toBeGreaterThan(0.2);
+  }
+});
+
+test("a truck is one of the first two vehicles of a lane on Puncak, and one of any five in a row, in every room", () => {
+  for (const room of ROOMS) {
+    for (const direction of [1, -1]) {
+      const lane = createFleet(PUNCAK, room).filter((vehicle) => vehicle.direction === direction).map(({ kind }) => isTruck(kind));
+      expect(lane.slice(0, 2)).toContain(true);
+      for (let first = 0; first + 5 <= lane.length; first++) expect(lane.slice(first, first + 5)).toContain(true);
+    }
+  }
+});
+
+test("box trucks only drive on Puncak", () => {
+  for (const road of ROADS.filter(({ route }) => route.id !== "puncak")) {
+    expect(createFleet(road, "others").map(({ kind }) => kind)).not.toContain("boxTruck");
+  }
+});
+
+test("each truck has another sticker than the truck before it", () => {
+  const stickers = createFleet(PUNCAK, "stickers").filter(({ kind }) => isTruck(kind)).map(({ sticker }) => sticker);
+  stickers.slice(1).forEach((sticker, index) => expect(sticker).toBe(stickers[index]! + 1));
+});
+
+test.each([1, -1] as const)("a rider at 43 km/h passes a truck in each lane in the first minute, direction %i", (direction) => {
+  for (const room of ROOMS.slice(0, 8)) {
+    const traffic = new Traffic(PUNCAK, room);
+    const user = rider({ s: direction > 0 ? 10 : PUNCAK.length - 10, d: 0, speed: 12 * direction });
+    const isAhead = (vehicle: Vehicle) => (traffic.shownAt(vehicle) - user.s) * direction > 0;
+    const trucksAhead = traffic.vehicles.filter((vehicle) => isTruck(vehicle.kind) && isAhead(vehicle));
+    for (let time = 0; time < 60; time += FRAME) {
+      user.s += user.speed * FRAME;
+      traffic.update(FRAME, [user], false);
+    }
+    const passed = trucksAhead.filter((vehicle) => vehicle.isOnRoad && !isAhead(vehicle));
+    expect(new Set(passed.map((vehicle) => vehicle.direction)), room).toEqual(new Set([1, -1]));
+  }
+});
+
+test("a rider can overtake everything on Puncak along the centre line", () => {
+  for (const room of ROOMS.slice(0, 3)) {
+    const traffic = new Traffic(PUNCAK, room);
+    const watch = new ContactWatch();
+    const overtaken = new Set<Vehicle>();
+    for (let s = 10; s < PUNCAK.length; s += 16 * FRAME) {
+      traffic.update(FRAME, [rider({ s, d: 0, speed: 16 })], true);
+      const places = traffic.vehicles.map((vehicle) => traffic.shownAt(vehicle));
+      if (watch.check({ ...startingState(s, 0), speed: 16 }, traffic.vehicles, places).crashes > 0) expect.fail(`${room} at ${s} m`);
+      traffic.vehicles.forEach((vehicle, index) => {
+        if (vehicle.isOnRoad && vehicle.direction > 0 && isTruck(vehicle.kind) && Math.abs(places[index]! - s) < 1) overtaken.add(vehicle);
+      });
+    }
+    expect(overtaken.size).toBeGreaterThan(3);
+  }
 });
 
 test("every vehicle fits in its own lane, and a rider fits between the two", () => {
@@ -70,7 +139,7 @@ test.each(ROADS)("vehicles slow down for the bends of $route.id", (road) => {
   expect(slowest).toBeLessThan(0.85);
 });
 
-test.each(["angkot", "truck", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
+test.each(["angkot", "truck", "boxTruck", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
   const { traffic, vehicle } = lonely(kind, 1);
   const ahead = rider({ s: 130, d: vehicle.d, speed: 3 });
   let hasBraked = false;
