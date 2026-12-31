@@ -130,6 +130,44 @@ test("a standing rider stays upright while the bike leans under them", () => {
   expect(joints.position.head.x).toBeLessThan(-0.08);
 });
 
+test("on a flat floor the rider stands up straight and aims along the road, the left hand and foot ahead", () => {
+  const joints = new Joints(REST);
+  const leg = REST.thigh_left.distanceTo(REST.shin_left) + REST.shin_left.distanceTo(REST.foot_left);
+  joints.solve({ ...poseAt(1), standsUpright: true, aim: 1 });
+  const { chest, foot_left: ahead, foot_right: behind, head, hand_left: front, hand_right: back, upper_arm_right: shoulder, thigh_left: hip, torso } = joints.position;
+  expect(hip.distanceTo(ahead)).toBeGreaterThan(leg * 0.93);
+  expect(behind.z - ahead.z).toBeGreaterThan(0.15);
+  expect(back.z - front.z).toBeGreaterThan(0.2);
+  expect(Math.abs(front.x - back.x)).toBeLessThan(0.08);
+  for (const hand of [front, back]) expect(Math.abs(hand.y - shoulder.y)).toBeLessThan(0.12);
+  expect(Math.abs(Math.atan2(torso.z - chest.z, chest.y - torso.y))).toBeLessThan(0.4);
+  expect(head.y - ahead.y).toBeGreaterThan(leg + 0.6);
+});
+
+test("on a flat floor the hands stay on the grips until the rider aims", () => {
+  const joints = new Joints(REST);
+  const pose = poseAt(1);
+  joints.solve(pose);
+  const held = joints.position.hand_left.clone();
+  joints.solve({ ...pose, standsUpright: true, aim: 0 });
+  expect(joints.position.hand_left.distanceTo(held)).toBeLessThan(1e-6);
+  joints.solve({ ...pose, standsUpright: true, aim: 1 });
+  expect(joints.position.hand_left.distanceTo(held)).toBeGreaterThan(0.2);
+});
+
+test("getting up on a flat floor moves every joint in small steps", () => {
+  const joints = new Joints(REST);
+  const before = new THREE.Vector3();
+  for (const name of ["head", "hand_left", "hand_right", "shin_right"] as const) {
+    joints.solve({ ...poseAt(0), standsUpright: true, aim: 1 });
+    for (let step = 1; step <= 100; step++) {
+      before.copy(joints.position[name]);
+      joints.solve({ ...poseAt(step / 100), standsUpright: true, aim: 1 });
+      expect(joints.position[name].distanceTo(before), `${name} step ${step}`).toBeLessThan(0.025);
+    }
+  }
+});
+
 test("the head turns towards the bend and stays closer to level than the bike", () => {
   const joints = new Joints(REST);
   joints.solve(poseAt(0, 0, 0.7, 0.5));

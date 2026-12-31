@@ -30,8 +30,8 @@ Sent 10 times per second.
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u8 | Message type, `1` |
-| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing |
-| 2 | u16 | Sequence, wraps |
+| 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing, 32 on the fork |
+| 2 | u16 | Sequence, wraps. It counts intervals of 100 ms, also those in which nothing was sent |
 | 4 | u32 | `s` in centimetres |
 | 8 | i16 | `d` in centimetres |
 | 10 | i16 | Heading relative to the road, milliradians |
@@ -41,6 +41,8 @@ Sent 10 times per second.
 | 17 | i8 | Steering, -127 full left to 127 full right |
 | 18 | u8 | Gesture, 0 for none |
 | 19 | u8 | Engine speed, 0 idle to 255 at the limiter |
+
+Some routes have a fork, a second way that leaves the road at metre `at` and comes back at metre `rejoin`. A rider on it sets flag 32 and sends as `s` the matching place on the stretch it cuts off: `at + t / forkLength * (rejoin - at)`, where `t` is the metres ridden along the fork. `d` and `speed` are as ridden. A client without the fork ignores the flag and draws the friend on the road, so the version stays 3. The server relays the flag as it is.
 
 ## Snapshot, server to client, 6 + 20n bytes
 
