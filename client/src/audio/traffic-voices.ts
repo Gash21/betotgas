@@ -24,17 +24,17 @@ interface KindSound {
   pitch: number;
 }
 
-const TRUCK: KindSound = { source: { loop: "truck" }, level: 0.62, halfLevelAt: 24, earshot: 150, pitch: 1 };
+const TRUCK: KindSound = { source: { loop: "truck" }, level: 1.4, halfLevelAt: 24, earshot: 150, pitch: 1 };
 
 export const KIND_SOUNDS: Record<VehicleKind, KindSound> = {
   truck: TRUCK,
   boxTruck: { ...TRUCK, pitch: 1.07 },
   chickenTruck: { ...TRUCK, pitch: 0.94 },
-  pigPickup: { source: { loop: "pickup" }, level: 0.5, halfLevelAt: 18, earshot: 120, pitch: 1 },
-  angkot: { source: { loop: "angkot" }, level: 0.46, halfLevelAt: 17, earshot: 115, pitch: 1 },
-  bus: { source: { loop: "bus" }, level: 0.7, halfLevelAt: 26, earshot: 160, pitch: 1.1 },
-  motorbike: { source: { bike: "ayam-jago", rpm: 5200 }, level: 0.3, halfLevelAt: 14, earshot: 90, pitch: 1 },
-  scooter: { source: { bike: "matic", rpm: 5000 }, level: 0.24, halfLevelAt: 13, earshot: 85, pitch: 1 },
+  pigPickup: { source: { loop: "pickup" }, level: 1.2, halfLevelAt: 18, earshot: 120, pitch: 1 },
+  angkot: { source: { loop: "angkot" }, level: 1.15, halfLevelAt: 17, earshot: 115, pitch: 1 },
+  bus: { source: { loop: "bus" }, level: 1.35, halfLevelAt: 26, earshot: 160, pitch: 1.1 },
+  motorbike: { source: { bike: "ayam-jago", rpm: 5200 }, level: 0.75, halfLevelAt: 14, earshot: 90, pitch: 1 },
+  scooter: { source: { bike: "matic", rpm: 5000 }, level: 0.65, halfLevelAt: 13, earshot: 85, pitch: 1 },
 };
 
 /** How loud a kind of vehicle is from so many metres away. */
