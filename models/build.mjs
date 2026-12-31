@@ -17,6 +17,8 @@ const MAX_TRIANGLES = {
   adventure_far: 2000,
   matic_sport: 20000,
   matic_sport_far: 2000,
+  niaga: 20000,
+  niaga_far: 2000,
   ayam_jago: 20000,
   ayam_jago_far: 2000,
   raja: 20000,
