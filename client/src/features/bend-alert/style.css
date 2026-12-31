@@ -1,0 +1,32 @@
+/* Right of the names and below the points. */
+#bend-alert {
+  position: absolute;
+  top: calc(var(--top) + 112px);
+  left: 60%;
+  display: grid;
+  justify-items: center;
+  width: 64px;
+  margin-left: -32px;
+  font: 600 1.05rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 0.8);
+}
+#bend-alert svg { width: 100%; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.4)); }
+#bend-alert.is-right svg { transform: scaleX(-1); }
+#bend-alert rect { fill: var(--marking); stroke: var(--asphalt); stroke-width: 2.5; }
+#bend-alert path { fill: none; stroke: var(--asphalt); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+#bend-alert.is-too-fast { animation: bend-alert 0.45s ease-in-out infinite alternate; }
+#bend-alert.is-too-fast b { font-size: 1.35rem; }
+#bend-alert.is-too-fast rect { fill: #e2473d; stroke: var(--paper); }
+#bend-alert.is-too-fast path { stroke: var(--paper); }
+@keyframes bend-alert { to { scale: 1.14; } }
+
+/* The camera choices of the drone stand here. */
+body.is-droning #bend-alert { display: none; }
+
+@media (max-height: 460px) {
+  #bend-alert { top: calc(var(--top) + 54px); left: 62%; width: 54px; margin-left: -27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bend-alert.is-too-fast { animation: none; }
+}
