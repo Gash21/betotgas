@@ -14,6 +14,7 @@ import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from
 import { ControlParts, type Controls } from "./controls";
 import { Dashboard } from "./dashboard";
 import { faceOf } from "./dashboard-faces";
+import { HandsFree } from "./hands-free";
 import { Lights } from "./lights";
 import { mergeParts } from "./merge-parts";
 import { createMirrorGlass } from "./mirror-glass";
@@ -111,6 +112,7 @@ export class BikeView {
   private readonly fit: BikeFit;
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
+  private readonly handsFree = new HandsFree();
   private readonly plate = new TextPanel(0.23, 0.092, "#15181a", "#f4f1e6");
   private readonly dashboard: Dashboard;
   private readonly tank = new Tank();
@@ -244,6 +246,8 @@ export class BikeView {
     this.controls.update(pose.isFallen ? HANDS_OFF : pose.controls ?? friendControls, seconds);
     this.riderPose.standing = pose.standing;
     this.riderPose.lean = pose.lean;
+    this.handsFree.update(pose, seconds);
+    this.riderPose.aim = this.handsFree.share;
     this.riderPose.look = lookIntoBend(road, pose.s, pose.heading, pose.speed);
     const { engineLoad, clutch, frontBrake, rearBrake } = pose.controls ?? friendControls;
     this.poise.update({

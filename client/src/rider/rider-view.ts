@@ -31,6 +31,10 @@ export interface RiderPose {
   rightFoot: THREE.Vector3;
   /** 0 is seated, 1 is up on the pegs. */
   standing: number;
+  /** Stands straight up, as on the flat floor of a scooter. */
+  standsUpright?: boolean;
+  /** From 0 with both hands on the bars to 1 for a rider who stands upright and aims along the road. */
+  aim?: number;
   /** Radians the bike leans, positive to the right. */
   lean: number;
   /** Radians the head turns towards the bend ahead, positive to the right. */
@@ -135,7 +139,8 @@ export class RiderView {
     this.mayWave ||= !pose.posture?.gesture?.wave;
     this.joints.solve(pose, this.mayWave);
     this.showJoints();
-    this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
+    if (pose.standsUpright) this.eye.position.copy(this.neck).lerp(this.joints.position.head, pose.standing).add(SEATED_EYE);
+    else this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
     this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
   }
 
