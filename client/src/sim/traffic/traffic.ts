@@ -2,10 +2,13 @@ import type { Road } from "../road/road";
 import { Bus, BUS_ROUTES } from "./bus";
 import { Convoy } from "./convoy";
 import { createFleet, KINDS, type Vehicle, type VehicleKind } from "./fleet";
+import { lineToStopAt } from "./signals";
 
 const STEP_SECONDS = 1 / 60;
 const HARDEST_BRAKING = 8;
 const COMFORTABLE_BRAKING = 2;
+/** The hardest a driver brakes for a light that changes. */
+const LIGHT_BRAKING = 4;
 /** Braking a driver plans for a bend that is still ahead. */
 const BEND_BRAKING = 1.2;
 const SPEED_RESPONSE_SECONDS = 0.5;
@@ -71,7 +74,8 @@ export class Traffic {
   private readonly limits: Record<VehicleKind, Record<1 | -1, Float64Array>>;
   private leftoverSeconds = 0;
 
-  constructor(private readonly road: Road, seed: string) {
+  /** `clock` gives the seconds since 1 January 1970, for the traffic lights. Without one they stay green. */
+  constructor(private readonly road: Road, seed: string, private readonly clock: () => number = () => 0) {
     const limitsOf = (kind: VehicleKind) => ({
       1: speedLimits(road, KINDS[kind].bendComfort, 1),
       [-1]: speedLimits(road, KINDS[kind].bendComfort, -1),
@@ -102,10 +106,13 @@ export class Traffic {
   /** Vehicles that reached the end come back in only when `letsIn` is true. */
   update(seconds: number, riders: readonly RoadUser[], letsIn: boolean): void {
     this.leftoverSeconds += seconds;
+    const clock = this.clock();
     while (this.leftoverSeconds >= STEP_SECONDS) {
-      for (const direction of DIRECTIONS) this.drive(direction, riders);
-      this.bus?.step(STEP_SECONDS, riders, [...this.vehicles, ...this.convoy.vehicles], letsIn);
-      this.convoy.step(STEP_SECONDS, riders, this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles, letsIn);
+      // The clock at this step, so a long frame does not see one light throughout.
+      const at = clock - this.leftoverSeconds + STEP_SECONDS;
+      for (const direction of DIRECTIONS) this.drive(direction, riders, at);
+      this.bus?.step(STEP_SECONDS, riders, [...this.vehicles, ...this.convoy.vehicles], letsIn, at);
+      this.convoy.step(STEP_SECONDS, riders, this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles, letsIn, at);
       for (const vehicle of this.vehicles) this.bus?.moveOver(STEP_SECONDS, vehicle, riders);
       this.leftoverSeconds -= STEP_SECONDS;
     }
@@ -148,10 +155,10 @@ export class Traffic {
     return Math.min(cruise, limits[Math.floor(place)]!, limits[soon]!);
   }
 
-  private drive(direction: 1 | -1, riders: readonly RoadUser[]): void {
+  private drive(direction: 1 | -1, riders: readonly RoadUser[], clock: number): void {
     const lane = this.vehicles.filter((vehicle) => vehicle.direction === direction && vehicle.isOnRoad);
     const inOrder = [...lane].sort((one, other) => one.place - other.place);
-    const accelerations = new Map(inOrder.map((vehicle, index) => [vehicle, this.accelerationOf(vehicle, inOrder, index, riders)]));
+    const accelerations = new Map(inOrder.map((vehicle, index) => [vehicle, this.accelerationOf(vehicle, inOrder, index, riders, clock)]));
     lane.forEach((vehicle) => {
       const acceleration = accelerations.get(vehicle)!;
       const speed = Math.max(vehicle.speed + acceleration * STEP_SECONDS, 0);
@@ -163,7 +170,9 @@ export class Traffic {
   }
 
   /** Follows the Intelligent Driver Model of Treiber et al. 2000 behind whatever is in the way. */
-  private accelerationOf(vehicle: Vehicle, inOrder: readonly Vehicle[], index: number, riders: readonly RoadUser[]): number {
+  private accelerationOf(
+    vehicle: Vehicle, inOrder: readonly Vehicle[], index: number, riders: readonly RoadUser[], clock: number,
+  ): number {
     const { acceleration, length, width } = KINDS[vehicle.kind];
     const { place, speed, direction } = vehicle;
     let wanted = Math.min((this.freeSpeed(vehicle) - speed) / SPEED_RESPONSE_SECONDS, acceleration);
@@ -193,6 +202,10 @@ export class Traffic {
       if (Math.abs(rider.d - vehicle.d) > width / 2 + (rider.isDown ? SIDE_ROOM_WHEN_DOWN : SIDE_ROOM)) continue;
       keepBehind(placeOf(this.road, direction, rider.s) - place, RIDER_HALF_LENGTH, rider.speed * direction);
     }
+    const front = alongRoad(this.road, direction, place) + (direction * length) / 2;
+    const line = lineToStopAt(this.road, clock, direction, front, speed, LIGHT_BRAKING);
+    // As behind something standing just far enough past the line that the front stops on it.
+    if (line !== null) keepBehind(line + STANDING_GAP + length / 2, 0, 0);
     return Math.max(wanted, -HARDEST_BRAKING);
   }
 

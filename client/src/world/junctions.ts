@@ -1,14 +1,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { lightAt } from "../content/routes/signals/lights";
 import type { Road } from "../sim/road/road";
+import { lightAt, SIGNALS } from "../sim/traffic/lights";
+import { createCrossTraffic } from "./cross-traffic";
 import { bankAt, ribbon, type Terrain } from "./terrain";
 import { SIGN_INDEX, SIGN_PIXELS, type Shapes } from "./town";
 import { junctionsOf, type Junction } from "./town-stretch";
 
 /*
- * Side streets, stop lines, zebra crossings, traffic lights and the planted median. The lights only change colour:
- * neither traffic nor the rider has to stop, and nothing here can be bumped into.
+ * Side streets, stop lines, zebra crossings, traffic lights and the planted median. The traffic of the road stops at
+ * red, see `sim/traffic/signals.ts`; the rider does not have to, and nothing here can be bumped into.
  */
 
 const PAINT = [0.85, 0.85, 0.82];
@@ -39,7 +40,7 @@ const paint = (road: Road, from: number, to: number, left: number, right: number
   ribbon(road, [{ d: left, y: 0.02 }, { d: right, y: 0.02 }], from, to, 1, { color: () => PAINT });
 
 /** Zebra crossings on both sides of the streets, and a line to stop behind. */
-function markings(road: Road, { s, half, sides }: Junction): THREE.BufferGeometry[] {
+function markings(road: Road, { s, half, sides }: Junction, stop: number): THREE.BufferGeometry[] {
   const strips: THREE.BufferGeometry[] = [];
   // A crossing on its own is one zebra, a junction has one on each side of it.
   const reach = sides.length ? half + 2.5 : 0;
@@ -47,7 +48,7 @@ function markings(road: Road, { s, half, sides }: Junction): THREE.BufferGeometr
     for (let d = -3.3; d < 3; d += 1.1) strips.push(paint(road, at - 1.5, at + 1.5, d, d + 0.55));
   }
   // Traffic keeps left, so the rider's lane is on the left.
-  strips.push(paint(road, s - reach - 2.8, s - reach - 2.4, -3.5, -0.1), paint(road, s + reach + 2.4, s + reach + 2.8, 0.1, 3.5));
+  strips.push(paint(road, s - stop, s - stop + 0.4, -3.5, -0.1), paint(road, s + stop - 0.4, s + stop, 0.1, 3.5));
   return strips;
 }
 
@@ -79,7 +80,7 @@ export function createJunctions(road: Road, terrain: Terrain, shapes: Shapes): T
   for (const junction of junctions) {
     for (const side of junction.sides) streets.push(sideStreet(road, junction, side));
     if (!junction.signals) continue;
-    paints.push(...markings(road, junction));
+    paints.push(...markings(road, junction, SIGNALS[road.route.id]!.find(({ s }) => s === junction.s)!.stop));
     const reach = junction.sides.length ? junction.half + 5 : 3;
     signal(junction.s - reach, -4.6, 1);
     signal(junction.s + reach, 4.6, -1);
@@ -113,5 +114,6 @@ export function createJunctions(road: Road, terrain: Terrain, shapes: Shapes): T
     };
     root.add(face);
   });
+  root.add(createCrossTraffic(road));
   return root;
 }
