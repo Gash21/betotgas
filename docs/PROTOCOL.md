@@ -31,7 +31,7 @@ Sent 10 times per second.
 |---|---|---|
 | 0 | u8 | Message type, `1` |
 | 1 | u8 | Flags: 1 brake, 2 horn, 4 crashed, 8 paused, 16 standing, 32 on the fork |
-| 2 | u16 | Sequence, wraps |
+| 2 | u16 | Sequence, wraps. It counts intervals of 100 ms, also those in which nothing was sent |
 | 4 | u32 | `s` in centimetres |
 | 8 | i16 | `d` in centimetres |
 | 10 | i16 | Heading relative to the road, milliradians |
