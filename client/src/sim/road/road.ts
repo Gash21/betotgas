@@ -1,4 +1,6 @@
 import { extendRoad } from "./beyond";
+import { withFork } from "./fork";
+import type { Tracks } from "./beyond";
 import { buildingFrontage, isLevelTowards, stopFrontages } from "./roadside";
 import type { Bank, Patch, RouteSpec, Stretch } from "./route";
 
@@ -35,8 +37,8 @@ export const EDGE_LINE_OFFSET = TARMAC_HALF_WIDTH - 0.18;
 export const CENTER_LINE = { spacing: 8, dash: 3 };
 
 export type Surface = "dry" | "wet" | "gravel" | "verge";
-const GRIP: Record<Surface, number> = { dry: 1, wet: 0.68, gravel: 0.58, verge: 0.6 };
-const WET_PAINT_GRIP = 0.42;
+export const GRIP: Record<Surface, number> = { dry: 1, wet: 0.68, gravel: 0.58, verge: 0.6 };
+export const WET_PAINT_GRIP = 0.42;
 /** Metres a loose stone lifts a wheel, and how many radians of the pattern pass in a metre. */
 const STONE_HEIGHT = 0.005;
 const STONES_ALONG = 8.3;
@@ -77,6 +79,15 @@ export interface Road {
   pads: readonly Pad[];
   /** Where the rail is left out, in front of plazas and buildings. A side of 1 is right. */
   openings(side: number): readonly Stretch[];
+  /** Metres from the centre line to the edge of the tarmac. */
+  halfWidthAt(s: number): number;
+  /** The place `metres` further on. Where the road forks, `d` says which way a bike takes. */
+  advance(s: number, metres: number, d: number): number;
+  /** Metres along the route. On a fork it is the matching place on the stretch it cuts off, so riders compare. */
+  progress(s: number): number;
+  isOnFork(s: number): boolean;
+  /** The place on the fork that `progress` gave as `along`. Without a fork it is `along` itself. */
+  forkPlace(along: number): number;
   /** How far from the centre line a bike can go on that side. */
   edgeAt(s: number, side: number): number;
   at(s: number): RoadPoint;
@@ -142,7 +153,7 @@ function padsOf({ start, end, side }: Plaza): Pad[] {
   return Array.from({ length: count + 1 }, (_, index) => ({ s: start + ((end - start) * index) / count, side }));
 }
 
-const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
+export const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
 const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1, flat: 1 };
 const FLAT_SHARE: Record<Bank, number> = { valley: 0, cliff: 0, flat: 1 };
 
@@ -150,14 +161,14 @@ const FLAT_SHARE: Record<Bank, number> = { valley: 0, cliff: 0, flat: 1 };
 export const fromMiddleOf = (patch: Patch, s: number, d: number) =>
   ((s - patch.s) / (patch.length / 2)) ** 2 + ((d - patch.d) / (patch.width / 2)) ** 2;
 
-function isOnPaint(s: number, d: number): boolean {
+export function isOnPaint(s: number, d: number): boolean {
   if (Math.abs(Math.abs(d) - EDGE_LINE_OFFSET) < LINE_WIDTH / 2) return true;
   const { spacing, dash } = CENTER_LINE;
   return Math.abs(d) < LINE_WIDTH / 2 && ((s % spacing) + spacing) % spacing < dash;
 }
 
-export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, potholes = [], gravel = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [], forest = [] } = route;
+/** One point for each metre of these segments, from 0, 0 heading `heading`. */
+export function tracksOf(segments: RouteSpec["segments"], slope: RouteSpec["slope"], startHeight: number, startHeading = 0): Tracks {
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -172,7 +183,8 @@ export function createRoad(route: RouteSpec): Road {
   const x = new Float64Array(length + 1);
   const y = new Float64Array(length + 1);
   const z = new Float64Array(length + 1);
-  y[0] = route.startHeight;
+  y[0] = startHeight;
+  heading[0] = startHeading;
   for (let s = 1; s <= length; s++) {
     heading[s] = heading[s - 1]! + (curvature[s]! + curvature[s - 1]!) / 2;
     const middle = (heading[s]! + heading[s - 1]!) / 2;
@@ -181,7 +193,14 @@ export function createRoad(route: RouteSpec): Road {
     y[s] = y[s - 1]! + (grade[s]! + grade[s - 1]!) / 2;
   }
 
-  const { tracks, beyond } = extendRoad({ x, y, z, heading, curvature, grade });
+  return { x, y, z, heading, curvature, grade };
+}
+
+export function createRoad(route: RouteSpec): Road {
+  const { segments, slope, speedBumps, potholes = [], gravel = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [], forest = [] } = route;
+  const track = tracksOf(segments, slope, route.startHeight);
+  const length = track.x.length - 1;
+  const { tracks, beyond } = extendRoad(track);
   const start = -beyond;
   const end = length + beyond;
   const plazas: Road["plazas"] = {
@@ -252,7 +271,7 @@ export function createRoad(route: RouteSpec): Road {
   const openings = { left: openingsOn(-1), right: openingsOn(1) };
   const openingsAt = (side: number) => (side > 0 ? openings.right : openings.left);
 
-  return {
+  const road: Road = {
     route,
     length,
     start,
@@ -260,6 +279,11 @@ export function createRoad(route: RouteSpec): Road {
     plazas,
     pads: [...route.stops, ...padsOf(plazas.start), ...padsOf(plazas.finish)],
     openings: openingsAt,
+    halfWidthAt: () => TARMAC_HALF_WIDTH,
+    advance: (s, metres) => Math.min(Math.max(s + metres, start + 1), end - 1),
+    progress: (s) => s,
+    isOnFork: () => false,
+    forkPlace: (along) => along,
     edgeAt(s, side) {
       const inside = openingsAt(side).reduce((most, { start, end }) => Math.max(most, Math.min(s - start, end - s)), 0);
       return BARRIER_OFFSET + (FORECOURT_OFFSET - BARRIER_OFFSET) * Math.min(inside / OPENING_FLARE, 1);
@@ -299,4 +323,5 @@ export function createRoad(route: RouteSpec): Road {
     },
     steadyGripAt: (s, d) => GRIP[steadySurfaceAt(s, d)],
   };
+  return route.fork ? withFork(road, route.fork) : road;
 }

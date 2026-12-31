@@ -42,7 +42,7 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 ## Contracts
 
 - `Game` in `client/src/game/game.ts` is what features build on.
-- Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right. The route runs from 0 to `road.length`, and the road itself from `road.start` (below 0) to `road.end`.
+- Units are metres, seconds and radians. `s` is distance along the road, `d` is the offset from the centre line, positive to the right. The route runs from 0 to `road.length`, and the road itself from `road.start` (below 0) to `road.end`. A place on a fork is a far larger `s`, so compare places with `road.progress(s)` and move with `road.advance`, never by adding to `s`.
 - Physics runs at a fixed 120 Hz.
 - `Telemetry` in `client/src/sim/ride/telemetry.ts` is what the bike is doing. Sound, effects and displays read it, and only physics changes it.
 - Bikes, routes and outfits are one file each in `client/src/content`, described by `client/src/content/catalog.ts` and `client/src/sim/road/route.ts`.

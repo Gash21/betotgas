@@ -55,6 +55,29 @@ export interface HillSign {
   height: number;
 }
 
+/**
+ * A second way that leaves the road and comes back to it further on. The rider takes it by riding into it.
+ * Metres in here, other than `at` and `rejoin`, count along the fork from where it leaves.
+ */
+export interface Fork {
+  name: string;
+  /** Metres along the road where it leaves and where it comes back. */
+  at: number;
+  rejoin: number;
+  /** The side of the road it leaves on. 1 is right. */
+  side: -1 | 1;
+  /** Metres from the centre line to the edge of the tarmac. */
+  halfWidth: number;
+  /** As in `RouteSpec`. The shape is bent to meet the road at both ends, so it only has to come close. */
+  segments: RouteSpec["segments"];
+  slope: RouteSpec["slope"];
+  banks?: RouteSpec["banks"];
+  landmarks?: RouteSpec["landmarks"];
+  stops?: readonly Stop[];
+  potholes?: readonly Pothole[];
+  gravel?: readonly Patch[];
+}
+
 /** Everything that makes one road different from another. */
 export interface RouteSpec {
   /** Lowercase letters, digits and dashes, at most 24. Sent to the server. */
@@ -104,6 +127,7 @@ export interface RouteSpec {
   /** Black and white posts behind the rail, where the land falls away. */
   guidePosts?: boolean;
   stops: readonly Stop[];
+  fork?: Fork;
 }
 
 /** A flat place beside the road with a warung, or with the stall that has this model file. A side of 1 is right. */
