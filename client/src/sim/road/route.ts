@@ -32,6 +32,16 @@ export interface Building {
   sign?: readonly [string, string];
 }
 
+/** Still water seen from the road, such as a reservoir. */
+export interface Water {
+  /** Metres of the surface above the road at the start, so below 0 for water lower than that. */
+  level: number;
+  /** The corners of the shore in order, as world x and z. The road starts at 0, 0 and heads towards -Z. */
+  shore: readonly (readonly [x: number, z: number])[];
+  /** Where the road runs on the dam that holds the water, and the side the water is on. */
+  dam?: Stretch & { side: -1 | 1 };
+}
+
 /** Everything that makes one road different from another. */
 export interface RouteSpec {
   /** Lowercase letters, digits and dashes, at most 24. Sent to the server. */
@@ -65,6 +75,7 @@ export interface RouteSpec {
   /** Known places and bends in the order they are passed. The map names them. */
   landmarks?: readonly { s: number; name: string }[];
   buildings?: readonly Building[];
+  water?: Water;
   speedBumps: readonly number[];
   potholes?: readonly Pothole[];
   wetZone: Stretch;
