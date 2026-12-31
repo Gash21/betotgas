@@ -23,9 +23,10 @@ export const QUALITY_STEPS: readonly Quality[] = [
   { pixelRatio: 1.6, shadowSize: 2048, shadowReach: 16, drawDistance: 340, mirrorInterval: 2, hasMotionBlur: true, hasOverlay: true },
   { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340, mirrorInterval: 2, hasMotionBlur: true, hasOverlay: true },
   { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340, mirrorInterval: 2, hasMotionBlur: false, hasOverlay: true },
-  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 2, hasMotionBlur: false, hasOverlay: true },
-  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0, hasMotionBlur: false, hasOverlay: true },
-  { pixelRatio: 1.25, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0, hasMotionBlur: false, hasOverlay: true },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 340, mirrorInterval: 2, hasMotionBlur: false, hasOverlay: false },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 2, hasMotionBlur: false, hasOverlay: false },
+  { pixelRatio: 1.6, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0, hasMotionBlur: false, hasOverlay: false },
+  { pixelRatio: 1.25, shadowSize: 1024, shadowReach: 7, drawDistance: 230, mirrorInterval: 0, hasMotionBlur: false, hasOverlay: false },
   { pixelRatio: 1.25, shadowSize: 0, shadowReach: 0, drawDistance: 230, mirrorInterval: 0, hasMotionBlur: false, hasOverlay: false },
 ];
 const FASTEST = QUALITY_STEPS.length - 1;
