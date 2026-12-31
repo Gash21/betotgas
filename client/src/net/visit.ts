@@ -42,6 +42,8 @@ export class VisitReport {
   private ride: (VisitedRide & { number: number }) | null = null;
   private rideStartedAt = 0;
   private isRideKnown = false;
+  private crashes = 0;
+  private hasFinished = false;
   private rides = 0;
   /** By message, and whether the server has it. */
   private readonly errors = new Map<string, boolean>();
@@ -57,14 +59,18 @@ export class VisitReport {
     this.ride = { ...ride, number: ++this.rides };
     this.rideStartedAt = performance.now();
     this.isRideKnown = false;
+    this.crashes = 0;
+    this.hasFinished = false;
     this.sendRide();
   }
 
   crash(): void {
+    this.crashes++;
     this.send({ type: "crash" });
   }
 
   finish(): void {
+    this.hasFinished = true;
     this.send({ type: "finish" });
   }
 
@@ -107,7 +113,8 @@ export class VisitReport {
   private sendRide(): void {
     if (!this.ride) return;
     const seconds = Math.min(Math.round((performance.now() - this.rideStartedAt) / 1000), MAX_RIDE_SECONDS);
-    if (this.send({ type: "ride", ...this.ride, seconds, resumed: this.isRideKnown })) this.isRideKnown = true;
+    const { ride, crashes, hasFinished: finished, isRideKnown: resumed } = this;
+    if (this.send({ type: "ride", ...ride, seconds, crashes, finished, resumed })) this.isRideKnown = true;
   }
 
   private sendErrors(): void {

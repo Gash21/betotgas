@@ -22,6 +22,7 @@ const KEY_LETTERS: usize = 32;
 const MAX_FRAME_BYTES: usize = 1024;
 const MAX_MESSAGES_PER_MINUTE: u32 = 60;
 const MAX_RIDE_SECONDS: u32 = 86_400;
+const MAX_RIDES_PER_PAGE: u32 = 500;
 const WELCOME: &str = r#"{"type":"welcome"}"#;
 /// A slow phone that is still loading the game cannot say hello until it is done.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(30);
@@ -46,6 +47,10 @@ enum VisitMessage {
         room: Option<String>,
         /// How long the ride has been going, because the clock of a phone can be wrong.
         seconds: u32,
+        #[serde(default)]
+        crashes: u32,
+        #[serde(default)]
+        finished: bool,
         resumed: bool,
     },
     Crash,
@@ -182,6 +187,8 @@ fn apply(text: &str, visit: &Visit) -> Option<()> {
             body,
             room,
             seconds,
+            crashes,
+            finished,
             resumed,
         } => {
             let is_valid = is_id(&route)
@@ -193,6 +200,9 @@ fn apply(text: &str, visit: &Visit) -> Option<()> {
             if !is_valid {
                 return None;
             }
+            if number > MAX_RIDES_PER_PAGE {
+                return Some(());
+            }
             visit.start_ride(
                 Ride {
                     number,
@@ -200,8 +210,8 @@ fn apply(text: &str, visit: &Visit) -> Option<()> {
                     bike,
                     room,
                     started_at: unix_seconds() - i64::from(seconds),
-                    crashes: 0,
-                    has_finished: false,
+                    crashes,
+                    has_finished: finished,
                 },
                 name,
                 body,

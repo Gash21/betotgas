@@ -34,6 +34,9 @@ use crate::{
 };
 
 const MAX_VISITS: usize = 2000;
+/// Phones on mobile data share addresses, so this cannot be a handful.
+const MAX_VISITS_PER_ADDRESS: usize = 60;
+const MAX_ERRORS_PER_VISIT: u32 = 5;
 const EVENTS_SHOWN: usize = 100;
 const VISITOR_NAME_BYTES: usize = 3;
 const MAX_DETAIL_CHARS: usize = 200;
@@ -64,6 +67,8 @@ struct Visitor {
     rider: String,
     body: String,
     latency_ms: Option<u32>,
+    #[serde(skip)]
+    errors: u32,
     arrived_at: i64,
     ride: Option<Ride>,
     /// A phone that reconnects takes its visit over before the server notices the old connection died.
@@ -162,8 +167,13 @@ impl Monitor {
             .collect();
         let mut live = self.live();
         let from = Caller::at(caller.address);
+        let others = live.visitors.iter().filter(|(other, _)| **other != page);
+        let from_same_address = others
+            .filter(|(_, visitor)| Caller::at(visitor.caller.address) == from)
+            .count();
         if !live.limits.allow(Action::Visit, from, Instant::now())
             || live.visitors.len() >= MAX_VISITS
+            || from_same_address >= MAX_VISITS_PER_ADDRESS
         {
             return None;
         }
@@ -182,6 +192,7 @@ impl Monitor {
             rider: String::new(),
             body: String::new(),
             latency_ms: None,
+            errors: 0,
             arrived_at: live.visitors.get(&page).map_or(now, |old| old.arrived_at),
             ride: None,
             connection,
@@ -364,7 +375,10 @@ impl Visit {
     pub fn report_error(&self, message: &str) {
         let message = message.chars().filter(|letter| !letter.is_control());
         let message: String = message.take(MAX_DETAIL_CHARS).collect();
-        self.change(|_| Some(("error", message)));
+        self.change(|visitor| {
+            visitor.errors += 1;
+            (visitor.errors <= MAX_ERRORS_PER_VISIT).then_some(("error", message))
+        });
     }
 
     pub fn finish(&self) {

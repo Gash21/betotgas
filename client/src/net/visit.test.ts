@@ -78,7 +78,7 @@ test("what happened before the server welcomed this phone is told afterwards as 
   newest().welcome();
   const [hello, ride, error] = newest().sent;
   expect(hello).toMatchObject({ resumed: false });
-  expect(ride).toEqual({ type: "ride", ...RIDE, number: 1, seconds: 2, resumed: false });
+  expect(ride).toEqual({ type: "ride", ...RIDE, number: 1, seconds: 2, crashes: 0, finished: false, resumed: false });
   expect(error).toEqual({ type: "error", message: "broken" });
 });
 
@@ -87,19 +87,22 @@ test("after a lost connection the same ride goes on, and nothing is told twice",
   newest().welcome();
   report.startRide(RIDE);
   report.error("broken");
+  report.crash();
   const { page } = newest().sent[0]!;
   newest().drop();
+  report.crash();
+  report.finish();
   vi.advanceTimersByTime(2000);
   newest().welcome();
   expect(newest().sent).toHaveLength(2);
   expect(newest().sent[0]).toMatchObject({ page, resumed: true });
-  expect(newest().sent[1]).toMatchObject({ number: 1, resumed: true });
+  expect(newest().sent[1]).toMatchObject({ number: 1, crashes: 2, finished: true, resumed: true });
 
   newest().drop();
   report.startRide(RIDE);
   vi.advanceTimersByTime(2000);
   newest().welcome();
-  expect(newest().sent[1]).toMatchObject({ number: 2, resumed: false });
+  expect(newest().sent[1]).toMatchObject({ number: 2, crashes: 0, finished: false, resumed: false });
 });
 
 test("each ride gets the next number, and the menu ends it once", () => {
