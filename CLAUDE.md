@@ -1,6 +1,6 @@
 # Betot Gas
 
-A motorbike touring game for phone browsers. Up to 8 friends ride the same road together, joined by a room code, with no login.
+A motorbike touring game for phone browsers. Up to 10 friends ride the same road together, joined by a room code, with no login.
 
 Several people and agents work here at once. Stay inside one area per branch, and change a contract before the code that depends on it.
 
@@ -76,7 +76,7 @@ Build the client, then start the server and open <http://127.0.0.1:8080>:
 (cd client && npm ci && npm run build) && (cd server && cargo run)
 ```
 
-`npm run dev` in `client` adds hot reload, and `jumpTo(700)` in its console moves the bike to 700 m. `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 7` fills a room with seven bots.
+`npm run dev` in `client` adds hot reload, and `jumpTo(700)` in its console moves the bike to 700 m. `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 9` fills a room with nine bots.
 
 `npm run phone` in `client` starts the game and its rooms for every phone on the same Wi-Fi and shows a QR code to scan. Add a query to open a route or feature, such as `npm run phone -- "?route=puncak"`. Use it on trusted networks only.
 
