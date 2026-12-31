@@ -72,13 +72,18 @@ const HEAD_STAYS_LEVEL = 0.55;
 const STANDING_HANGS_OUT = -0.8;
 
 /** Radians the wrist drops from a shut to a wide open throttle. */
-const THROTTLE_TWIST = 0.5;
+const THROTTLE_TWIST = 0.65;
 /** The elbow sinks along with the wrist instead of sticking out. */
 const THROTTLE_ELBOW = new THREE.Vector3(-0.055, -0.06, 0);
-/** Stretched fingers are longer than curled ones, so they slide out of the palm as they open. */
-const FINGERS_STRETCH = 0.032;
-const FINGERS_OPEN = 0.4;
+/** Metres the curled fingers move ahead as they open at the knuckles. */
+const FINGERS_STRETCH = 0.018;
+const FINGERS_OPEN = 0.9;
 const ACROSS = new THREE.Vector3(1, 0, 0);
+/** Metres the knuckles lie further back for every metre towards the end of the grip. */
+export const KNUCKLE_SLANT = 0.4;
+const KNUCKLE_LINE: Record<Side, THREE.Vector3> = {
+  left: new THREE.Vector3(1, 0, -KNUCKLE_SLANT).normalize(), right: new THREE.Vector3(1, 0, KNUCKLE_SLANT).normalize(),
+};
 const RESTING_HOLD: ControlHold = { leftFingers: 0, rightFingers: 0, throttle: 0, leftToe: 0, rightToe: 0 };
 
 /** Metres the ball of the foot stands to the left of the bike, and the ankle in front of the hips. */
@@ -253,7 +258,7 @@ export class Joints {
     const fingers = position[`fingers_${side}`].subVectors(rest[`fingers_${side}`], rest[`hand_${side}`]);
     fingers.z -= reach * FINGERS_STRETCH;
     fingers.applyQuaternion(hand).add(position[`hand_${side}`]);
-    turn[`fingers_${side}`].setFromAxisAngle(ACROSS, reach * FINGERS_OPEN).premultiply(hand);
+    turn[`fingers_${side}`].setFromAxisAngle(KNUCKLE_LINE[side], reach * FINGERS_OPEN).premultiply(hand);
   }
 
   /** Takes the left foot from the footrest to the road, out first and then down, so it clears the bike. */
