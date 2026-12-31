@@ -1,6 +1,6 @@
 # Betot Gas
 
-A motorbike touring game for phone browsers. Ride 1.2 km of misty mountain road with up to 8 friends, joined by a room code. No install and no login.
+A motorbike touring game for phone browsers. Ride 1.2 km of misty mountain road in a group of up to 10, joined by a room code. No install and no login.
 
 Play it at <https://betotgas.arisjirat.com>.
 
@@ -30,7 +30,7 @@ You need Node.js 22 and Rust 1.95 or newer.
 (cd server && cargo run)
 ```
 
-Open <http://127.0.0.1:8080>. To fill a room with bots, run `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 7` in `client`.
+Open <http://127.0.0.1:8080>. To fill a room with bots, run `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 9` in `client`.
 
 ## How it works
 
