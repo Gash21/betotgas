@@ -5,7 +5,7 @@ import {
 } from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
-import { townOf } from "./town-stretch";
+import { junctionsOf, townOf } from "./town-stretch";
 import { waterLand } from "./water-land";
 
 const GRID_SPACING = 9;
@@ -827,7 +827,18 @@ export function createRoadSurface(road: Road): THREE.Group {
 /** The barrier between its openings. It starts and ends at a post. */
 export function railStretches(road: Road, side: number): Stretch[] {
   const town = townOf(road);
-  const edges = [road.start, ...road.openings(side).flatMap(({ start, end }) => [start, end]), road.end];
+  // The rail is not drawn across a side street. The bike is still held to the road there.
+  const gaps: Stretch[] = [];
+  const wanted = [
+    ...road.openings(side),
+    ...junctionsOf(road).filter((at) => at.sides.includes(side as -1 | 1)).map(({ s, half }) => ({ start: s - half - 1, end: s + half + 1 })),
+  ].sort((a, b) => a.start - b.start);
+  for (const { start, end } of wanted) {
+    const last = gaps.at(-1);
+    if (last && start <= last.end) gaps[gaps.length - 1] = { start: last.start, end: Math.max(last.end, end) };
+    else gaps.push({ start, end });
+  }
+  const edges = [road.start, ...gaps.flatMap(({ start, end }) => [start, end]), road.end];
   const stretches = Array.from({ length: edges.length / 2 }, (_, index) => ({ start: edges[index * 2]!, end: edges[index * 2 + 1]! }));
   // The top of a dam has its own wall and fence, drawn with the water.
   const dam = road.route.water?.dam;

@@ -3,7 +3,7 @@ import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/ro
 import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
-import { isInTown, isValleyView } from "./town-stretch";
+import { isAtJunction, isInTown, isValleyView } from "./town-stretch";
 import { waterLand } from "./water-land";
 
 const CHUNK_LENGTH = 70;
@@ -177,6 +177,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         const distance = Math.max(
           nearest + (farthest - nearest) * random() ** 1.5, leafReach + (isLow ? LOW_LEAF_EDGE : HIGH_LEAF_EDGE),
         );
+        // A side street keeps the plants off its tarmac.
+        if (distance < 27 && isAtJunction(road, s, side, 1 + leafReach / 2)) continue;
         const padReach = 5.5 + leafReach / 2;
         const isOnPad = road.pads.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
         if (!isLow && hidesTheView(road, s, side)) continue;

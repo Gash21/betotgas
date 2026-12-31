@@ -22,9 +22,9 @@ const SHOP_SIGNS = [
 const MOSQUE_SIGN = SHOP_SIGNS.length;
 const SQUARE_SIGN = SHOP_SIGNS.length + 1;
 const SIGNS = [
-  ...SHOP_SIGNS, "MASJID AGUNG AN-NUR", "ALUN-ALUN KOTA BATU", "BALAI KOTA AMONG TANI", "SEKOLAH", "SPBU",
+  ...SHOP_SIGNS, "MASJID AGUNG AN-NUR", "ALUN-ALUN KOTA BATU", "BALAI KOTA AMONG TANI", "SEKOLAH", "SPBU", "ALUN-ALUN \u2191   BALAI KOTA \u2191",
 ];
-export const SIGN_INDEX = { hall: SQUARE_SIGN + 1, school: SQUARE_SIGN + 2, fuel: SQUARE_SIGN + 3 };
+export const SIGN_INDEX = { hall: SQUARE_SIGN + 1, school: SQUARE_SIGN + 2, fuel: SQUARE_SIGN + 3, direction: SQUARE_SIGN + 4 };
 export const SIGN_PIXELS = { width: 512, height: 96 };
 
 const WALLS = [0xe6dcc0, 0xd9a58a, 0x9fc3b4, 0xb7c6d8, 0xe2c36b, 0xf0ece2, 0xc98f8f, 0xa9c48a];
@@ -85,9 +85,11 @@ export class Shapes {
     context.font = "800 62px 'Barlow Condensed', sans-serif";
     SIGNS.forEach((text, index) => {
       const top = index * SIGN_PIXELS.height;
-      context.fillStyle = ["#f4efe2", "#14466b", "#8a1c16", "#1f5c38"][index % 4]!;
+      // A sign that points the way is green, as on the real road.
+      const tone = text.includes("\u2191") ? 3 : index % 4;
+      context.fillStyle = ["#f4efe2", "#14466b", "#8a1c16", "#1f5c38"][tone]!;
       context.fillRect(0, top, SIGN_PIXELS.width, SIGN_PIXELS.height);
-      context.fillStyle = index % 4 === 0 ? "#8a1c16" : "#f4efe2";
+      context.fillStyle = tone === 0 ? "#8a1c16" : "#f4efe2";
       context.fillText(text, SIGN_PIXELS.width / 2, top + SIGN_PIXELS.height / 2 + 3, SIGN_PIXELS.width - 24);
     });
     const map = new THREE.CanvasTexture(canvas);
@@ -278,7 +280,7 @@ function createStreets(road: Road, terrain: Terrain, shapes: Shapes, town: Town,
     for (let s = town.start + (side > 0 ? 12 : 28); s < end; s += 32) {
       const d = side * 5.9;
       const { x, z } = road.toWorld(s, d);
-      if (terrain.distanceToRoad(x, z) < 5.4 || isByStop(s, side, 7)) continue;
+      if (terrain.distanceToRoad(x, z) < 5.4 || isByStop(s, side, 7) || isKeptClear(road, s, side)) continue;
       place(s, d);
       lamp(shapes);
     }

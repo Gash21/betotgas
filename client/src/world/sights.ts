@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { Road } from "../sim/road/road";
 import { facingRoad } from "./props";
-import { bankAt, ribbon, type Terrain } from "./terrain";
+import { createJunctions } from "./junctions";
+import type { Terrain } from "./terrain";
+import { isAtJunction, isKeptClear } from "./town-stretch";
 import { SIGN_INDEX, SIGN_PIXELS, Shapes, house, random, roof, tree } from "./town";
 
 /*
@@ -15,18 +17,18 @@ import { SIGN_INDEX, SIGN_PIXELS, Shapes, house, random, roof, tree } from "./to
  * through the haze, so they stand much nearer here.
  */
 const SETTLEMENT = [
-  { start: 1560, end: 1900, every: 9 },
-  { start: 1900, end: 2750, every: 3.5 },
-  { start: 2750, end: 3300, every: 6 },
-  { start: 3300, end: 3760, every: 4 },
+  { start: 1400, end: 1750, every: 9 },
+  { start: 1750, end: 2600, every: 3.5 },
+  { start: 2600, end: 3150, every: 6 },
+  { start: 3150, end: 3600, every: 4 },
 ] as const;
 /** The houses stand between these metres from the road. */
 const BELOW_ROAD = [30, 105] as const;
 
 /** Balai Kota Among Tani. It stands about 100 m back in the real town, and nearer here so that a rider sees it. */
-const HALL = { s: 5996, d: -62 };
-const PETROL = { s: 6624, d: -22 };
-const SCHOOL = { s: 6690, d: 24 };
+const HALL = { s: 5815, d: -62 };
+const PETROL = { s: 6442, d: -22 };
+const SCHOOL = { s: 6510, d: 24 };
 
 const WHITE = 0xe9e7e0;
 const HALL_WALL = 0xcfd0cb;
@@ -64,8 +66,9 @@ function settlement(road: Road, terrain: Terrain, shapes: Shapes): void {
 }
 
 /** A wall or hedge that follows the road, in pieces short enough for the bends. */
-function fence(place: Place, from: number, to: number, d: number, height: number, hex: number, cap?: number): void {
+function fence(road: Road, place: Place, from: number, to: number, d: number, height: number, hex: number, cap?: number): void {
   for (let s = from; s < to; s += 3) {
+    if (isAtJunction(road, s + 1.5, Math.sign(d), 2)) continue;
     const shapes = place(s + 1.5, d);
     shapes.box(3.1, height + 0.6, 0.35, 0, height / 2 - 0.3, 0, hex);
     if (cap !== undefined) shapes.box(3.1, 0.14, 0.5, 0, height + 0.05, 0, cap);
@@ -81,7 +84,7 @@ function roadTree(shapes: Shapes, size: number): void {
 
 /** Two little pillars with a roof of their own each, beside the warungs before the last bends. */
 function gazebos(place: Place): void {
-  for (const s of [3896, 3906]) {
+  for (const s of [3730, 3740]) {
     const shapes = place(s, -7.6);
     for (const x of [-0.7, 0.7]) for (const z of [-0.7, 0.7]) shapes.box(0.16, 2.3, 0.16, x, 1.1, z, TRUNK);
     shapes.box(1.8, 0.2, 1.8, 0, 0.1, 0, OLD_STONE);
@@ -90,35 +93,29 @@ function gazebos(place: Place): void {
 }
 
 /** The tree-lined stretch, the walled compound and the houses with hedges where the town begins. */
-function intoTown(place: Place): void {
+function intoTown(road: Road, place: Place): void {
   const next = random(61);
-  for (let s = 4180; s < 4820; s += 12) {
+  for (let s = 4020; s < 4640; s += 12) {
     for (const side of [-1, 1]) {
-      // The side lane at 4500 stays open, and nothing stands before the stalls.
-      if ((side > 0 && Math.abs(s - 4500) < 8) || (side < 0 && Math.abs(s - 4420) < 10) || (side > 0 && Math.abs(s - 4700) < 10)) continue;
+      // The side lanes stay open, and nothing stands before the stalls.
+      if (isAtJunction(road, s, side, 6) || road.route.stops.some((stop) => stop.side === side && Math.abs(stop.s - s) < 10)) continue;
       roadTree(place(s, side * 7.4), 0.85 + next() * 0.3);
     }
   }
-  fence(place, 4210, 4400, -8.8, 1.1, OLD_STONE);
-  fence(place, 4870, 5040, -9, 2.2, 0xd8d2c4, 0x8d877b);
-  for (const [from, to, side] of [[5110, 5190, -1], [5240, 5320, -1], [4880, 4980, 1], [5240, 5420, 1], [5460, 5940, -1], [6060, 6600, -1], [5460, 6300, 1]] as const) {
-    fence(place, from, to, side * 9.2, 0.8, HEDGE);
+  fence(road, place, 4040, 4230, -8.8, 1.1, OLD_STONE);
+  fence(road, place, 4670, 4850, -9, 2.2, 0xd8d2c4, 0x8d877b);
+  for (const [from, to, side] of [
+    [4890, 4970, -1], [5020, 5100, -1], [4660, 4800, 1], [5020, 5220, 1], [5240, 5760, -1], [5880, 6400, -1], [5240, 6100, 1],
+  ] as const) {
+    fence(road, place, from, to, side * 9.2, 0.8, HEDGE);
   }
-  for (let s = 4870; s < 6600; s += 27) {
+  for (let s = 4650; s < 6420; s += 27) {
     for (const side of [-1, 1]) {
-      if (side < 0 && ((s > 5040 && s < 5100) || (s > 5940 && s < 6055))) continue;
-      roadTree(place(s + next() * 8, side * 10.2), 0.7 + next() * 0.4);
+      const at = s + next() * 8;
+      if (isKeptClear(road, at, side) || (side < 0 && at > 4670 && at < 4850)) continue;
+      roadTree(place(at, side * 10.2), 0.7 + next() * 0.4);
     }
   }
-}
-
-/** A strip of tarmac that leaves the road and climbs to the right. */
-function sideLane(road: Road, s: number): THREE.Mesh {
-  const points = [3.6, 5.8, 8, 12, 20, 30].map((d) => ({ d, y: 0 }));
-  const lane = ribbon(road, points, s - 2.2, s + 2.2, 2.2, {
-    height: (at, d) => bankAt(road, at, d) + 0.08, color: () => [0.25, 0.25, 0.26],
-  });
-  return new THREE.Mesh(lane, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 }
 
 /** A hipped roof over a block of this width and depth. */
@@ -187,9 +184,9 @@ function petrolStation(place: Place): void {
   shapes.sign(SIGN_INDEX.fuel, 4.2, (4.2 * SIGN_PIXELS.height) / SIGN_PIXELS.width, 0, 5.2, 8.6);
 }
 
-function school(place: Place): void {
-  for (let s = 6656; s < 6726; s += 1.2) place(s, 8.4).box(0.09, 1.7, 0.09, 0, 0.75, 0, 0x2f5d43);
-  fence(place, 6656, 6726, 8.4, 0.5, WHITE);
+function school(road: Road, place: Place): void {
+  for (let s = 6476; s < 6546; s += 1.2) place(s, 8.4).box(0.09, 1.7, 0.09, 0, 0.75, 0, 0x2f5d43);
+  fence(road, place, 6476, 6546, 8.4, 0.5, WHITE);
   const shapes = place(SCHOOL.s, SCHOOL.d);
   shapes.box(46, 8, 9, 0, 3, 0, 0xe6dcc0);
   shapes.add(roof(46, 9, 2.6, 7), RED_TILE);
@@ -205,11 +202,11 @@ export function createSights(road: Road, terrain: Terrain): THREE.Group {
   const place = placing(road, terrain, shapes);
   settlement(road, terrain, shapes);
   gazebos(place);
-  intoTown(place);
+  intoTown(road, place);
   cityHall(place);
   hallKerb(place);
   petrolStation(place);
-  school(place);
-  root.add(sideLane(road, 4500), ...shapes.meshes());
+  school(road, place);
+  root.add(createJunctions(road, terrain, shapes), ...shapes.meshes());
   return root;
 }
