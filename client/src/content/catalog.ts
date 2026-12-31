@@ -6,6 +6,8 @@ export interface EngineSound {
   cylinders: number;
   /** Four without it. A two stroke fires on every turn, and never pops when the throttle shuts. */
   strokes?: 2 | 4;
+  /** The scooter recording, for a two stroke. Without it a two stroke is synthesized. */
+  recording?: "scooter-two-stroke";
   idleRpm: number;
   limiterRpm: number;
   /** Tones the exhaust rings with at every firing. Phone speakers play nothing below about 250 hertz. */
@@ -33,6 +35,8 @@ export interface BikeFit {
   wheelRadius: number;
   rightGrip: Point;
   rightFootrest: Point;
+  /** Set on a flat floor, where a rider stands straight up, and aims along a straight road, instead of crouching on the pegs. */
+  standsUpright?: boolean;
   /** Set `turnsWithBars` when the model's instruments sit on the handlebar instead of the body. */
   dashboard: { position: Point; tilt: number; turnsWithBars?: boolean };
   plate: { position: Point; tilt: number };
@@ -58,6 +62,8 @@ export interface SuspensionFit {
 export interface BikeSpec {
   id: string;
   name: string;
+  /** The paint it comes in, one of the menu's colours. The rider can still pick another. */
+  color?: string;
   /** Addresses of the detailed model and the one for a distance. */
   near: string;
   far: string;
