@@ -15,6 +15,8 @@ const BARRIER_CRASH_SPEED = 4.5;
 const REAR_SLIDE_CRASH_LEAN = 0.3;
 /** A rear tyre this far gone that grips again at once throws the bike over. */
 const HIGHSIDE_SLIDE = 0.7;
+/** Seconds a rear tyre has to settle after the road itself gives it more grip, enough to leave a deep slide. */
+const REGRIP_SECONDS = 0.13;
 /** Metres per second squared. Grass holds a fast bike back, but a bike that pulls away has to get out of it. */
 const VERGE_DRAG = { walking: 0.2, riding: 2.5 };
 const FULL_VERGE_DRAG_SPEED = 8;
@@ -383,7 +385,9 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const lostFront = frontSlide >= 1;
   const isLeaning = Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
-  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rearGripUse < SLIDE_START;
+  const rearWheel = -tuning.wheelbase / 2;
+  const isOnBetterRoad = gripUnder(rearWheel) > gripUnder(rearWheel - speed * REGRIP_SECONDS);
+  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rearGripUse < SLIDE_START && !isOnBetterRoad;
   if (wheelie > tuning.wheelieLimit) return fallDown(next, "flip");
   if (nextSpeed > CRASH_MIN_SPEED) {
     if (lostFront) return fallDown(next, "front");
