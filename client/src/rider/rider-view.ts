@@ -10,6 +10,7 @@ import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import type { Posture } from "./poise";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
+import { makeSkin } from "./skin";
 import { makeVisorGlass } from "./visor-glass";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
@@ -218,6 +219,7 @@ export class RiderView {
         material.color.set(color);
         this.clothes.push(material);
       }
+      if (name === "skin") makeSkin(material);
       if (name === "visor") makeVisorGlass(material);
       materials.set(name, material);
     }
