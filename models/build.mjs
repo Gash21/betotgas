@@ -57,6 +57,11 @@ const MAX_TRIANGLES = {
   lapak_susu: 4000,
   lapak_sayur: 4000,
   lapak_ruko: 4000,
+  lapak_apel: 3500,
+  lapak_keripik: 2500,
+  lapak_oleholeh: 2500,
+  rumah_oleholeh: 4000,
+  gerbang_batu: 6000,
   angkot: 2500,
   truk: 2500,
   truk_boks: 2500,
@@ -92,7 +97,7 @@ function withoutExtras(glb) {
 }
 
 /** Buildings and stalls, which the client copies into one mesh. Others are drawn from the file as it is. */
-const PACKED = /^(lapak|masjid|gerbang|huruf|tugu|pos_polisi|resto|bukit|jembatan|warpat)/;
+const PACKED = /^(lapak|masjid|gerbang|huruf|tugu|pos_polisi|resto|bukit|jembatan|warpat|rumah_)/;
 const SHORT = 5122;
 const BYTE = 5120;
 

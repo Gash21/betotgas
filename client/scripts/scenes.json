@@ -58,5 +58,8 @@
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
   { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } },
   { "name": "forecourt-lawu", "route": "lawu", "s": 2962, "speed": 4, "settings": { "graphics": "realistic" } },
-  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } }
+  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } },
+  { "name": "batu-payung", "route": "batu", "s": 1270, "speed": 11, "settings": { "graphics": "realistic" } },
+  { "name": "batu-gate", "route": "batu", "s": 1850, "speed": 11, "settings": { "graphics": "realistic" } },
+  { "name": "batu-gift-shops", "route": "batu", "s": 5040, "speed": 11, "settings": { "graphics": "realistic" } }
 ]
