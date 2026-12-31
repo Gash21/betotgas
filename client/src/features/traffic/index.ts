@@ -50,7 +50,7 @@ function mount(game: Game): void {
   let lastRideSeconds = 0;
 
   const startOver = () => {
-    traffic = new Traffic(road, `${road.route.id}/${game.roomCode ?? Math.random()}`);
+    traffic = new Traffic(road, `${road.route.id}/${game.roomCode ?? Math.random()}`, () => Date.now() / 1000);
     shared = new SharedTraffic(traffic, road.route.id, drivenLength(road), Math.floor(Math.random() * TOKENS));
     shared.restart(performance.now(), Date.now());
     contacts.reset();

@@ -14,6 +14,8 @@ const MOUTH_REACH = 180;
 const CLEAR_MARGIN = 0.4;
 /** How steeply a bank may rise again beyond that. */
 const BANK_RISE = 0.8;
+/** Metres. Beyond this the other road no longer matters. */
+const SQUARE = 40;
 
 const views = new WeakMap<Road, Road | null>();
 
@@ -87,19 +89,39 @@ function clearanceFrom(other: Road, stretches: readonly Stretch[]): Clearance {
     const s = start + index;
     return { ...other.at(s), half: other.halfWidthAt(s) };
   }));
-  const gapTo = (point: (typeof points)[number], x: number, z: number) => Math.hypot(x - point.x, z - point.z) - point.half;
-  // Far from every mouth nothing is in the way, which most places are.
-  const reach = 40;
-  const xs = points.map((point) => point.x);
-  const zs = points.map((point) => point.z);
-  const [left, right, back, front] = [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach];
-  const isAway = (x: number, z: number) => x < left || x > right || z < back || z > front;
+  // The points are filed by square, and only those in the squares around a place are looked at.
+  const squares = new Map<number, typeof points>();
+  const squareOf = (column: number, row: number) => column * 100_000 + row;
+  for (const point of points) {
+    const key = squareOf(Math.floor(point.x / SQUARE), Math.floor(point.z / SQUARE));
+    const inSquare = squares.get(key);
+    if (inSquare) inSquare.push(point);
+    else squares.set(key, [point]);
+  }
+  const eachNear = (x: number, z: number, visit: (gap: number, y: number) => void) => {
+    for (let column = Math.floor(x / SQUARE) - 1; column <= Math.floor(x / SQUARE) + 1; column++) {
+      for (let row = Math.floor(z / SQUARE) - 1; row <= Math.floor(z / SQUARE) + 1; row++) {
+        for (const point of squares.get(squareOf(column, row)) ?? []) {
+          visit(Math.hypot(x - point.x, z - point.z) - point.half, point.y);
+        }
+      }
+    }
+  };
   return {
-    ceiling: (x, z) => isAway(x, z) ? Infinity : points.reduce((lowest, point) => {
-      const beyond = Math.max(gapTo(point, x, z) - CLEAR_MARGIN, 0);
-      return Math.min(lowest, point.y - 0.05 + beyond * BANK_RISE);
-    }, Infinity),
-    isOnOtherRoad: (x, z, margin = CLEAR_MARGIN) => !isAway(x, z) && points.some((point) => gapTo(point, x, z) < margin),
+    ceiling: (x, z) => {
+      let lowest = Infinity;
+      eachNear(x, z, (gap, y) => {
+        lowest = Math.min(lowest, y - 0.05 + Math.max(gap - CLEAR_MARGIN, 0) * BANK_RISE);
+      });
+      return lowest;
+    },
+    isOnOtherRoad: (x, z, margin = CLEAR_MARGIN) => {
+      let isOn = false;
+      eachNear(x, z, (gap) => {
+        isOn ||= gap < margin;
+      });
+      return isOn;
+    },
   };
 }
 

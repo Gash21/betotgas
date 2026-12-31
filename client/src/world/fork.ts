@@ -54,24 +54,26 @@ function board(road: Road, s: number, d: number, lines: readonly string[], color
   return group;
 }
 
-/** The second way of a road: its tarmac, what grows and stands beside it, and the boards that lead into it. */
-export function createFork(road: Road, terrain: Terrain, models: Models): THREE.Group {
-  const root = new THREE.Group();
+/**
+ * The second way of a road: its tarmac, what grows and stands beside it, and the boards that lead into it. They come
+ * apart, so that `Scenery` can leave out the far end of the fork by itself.
+ */
+export function createFork(road: Road, terrain: Terrain, models: Models): THREE.Object3D[] {
   const view = forkView(road);
   const { fork } = road.route;
-  if (!view || !fork) return root;
+  if (!view || !fork) return [];
   const clearance = clearOfRoad(road);
-  root.add(createRoadSurface(view, { clearance, hasCentreLine: false }), plantRoadside(view, terrain, clearance));
+  const parts: THREE.Object3D[] = [createRoadSurface(view, { clearance, hasCentreLine: false }), plantRoadside(view, terrain, clearance)];
   for (const { s, side, stall } of view.route.stops) {
     const model = (stall && models.stalls.get(stall)) || models.warung;
-    root.add(mergeModels(view, [{ model, s, d: side * STALL_OFFSET, y: -0.1, turn: facingRoad(side) }]));
+    parts.push(mergeModels(view, [{ model, s, d: side * STALL_OFFSET, y: -0.1, turn: facingRoad(side) }]));
   }
   const arrow = fork.side < 0 ? "◀" : "▶";
-  root.add(
+  parts.push(
     board(road, fork.at - BOARD_LEAD, fork.side * BOARD_OFFSET, [
       `${arrow} SONGGORITI`, `lewat ${fork.name} · sempit & curam`,
     ], "#1f6b43", "#f4f1e6"),
     board(view, WARNING_AT, -BOARD_OFFSET + 1.2, ["TURUNAN CURAM", "Rem jangan ditahan terus"], "#e3a51c", "#1d1c1a"),
   );
-  return root;
+  return parts;
 }
