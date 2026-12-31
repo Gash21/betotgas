@@ -1,14 +1,13 @@
-const THROTTLE_ON_TOUCH = 0.5;
 export const FULL_RANGE_PIXELS = 88;
 
-/** One finger on the throttle. It lands on half, slides up for more and down for less. */
+/** One finger on the throttle. It lands on full and slides down for less. */
 export class ThrottleTouch {
-  throttle = THROTTLE_ON_TOUCH;
+  throttle = 1;
   /** Where the throttle is shut, in pixels from the top of the screen. */
   shutAt: number;
 
   constructor(readonly pointerId: number, y: number) {
-    this.shutAt = y + THROTTLE_ON_TOUCH * FULL_RANGE_PIXELS;
+    this.shutAt = y + FULL_RANGE_PIXELS;
   }
 
   moveTo(y: number): void {
