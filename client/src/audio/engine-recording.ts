@@ -46,7 +46,7 @@ export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, 
 
 /** Nothing when there is no recording of this kind of engine. */
 export async function loadRecording(context: BaseAudioContext, sound: EngineSound): Promise<EngineLoops | null> {
-  return sound.cylinders === 1 ? loadSingleCylinder(context) : null;
+  return sound.cylinders === 1 && sound.strokes !== 2 ? loadSingleCylinder(context) : null;
 }
 
 const loadSingleCylinder = oncePerContext(async (context): Promise<EngineLoops> => {
