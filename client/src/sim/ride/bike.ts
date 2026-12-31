@@ -344,7 +344,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     state.heading + (yawRate - point.curvature * progress) * STEP_SECONDS, -0.9, 0.9,
   );
   const sideways = nextSpeed * Math.sin(heading) + Math.sign(cornering) * -frontSlide * 0.8 - LOCKED_REAR_DRIFT * rearLock * rearSlide * lean;
-  const s = clamp(state.s + progress * STEP_SECONDS, road.start + 1, road.end - 1);
+  const s = road.advance(state.s, progress * STEP_SECONDS, state.d);
   const d = state.d + sideways * STEP_SECONDS;
 
   const wheelOn = (shift: number) => {
@@ -378,7 +378,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     wheelie, wheelieRate, standing,
     scraping: false,
     barrierTouch: Math.max(state.barrierTouch - JOLT_FADES_PER_SECOND * STEP_SECONDS, 0),
-    finished: state.finished || s >= road.length - FINISH_MARGIN,
+    finished: state.finished || road.progress(s) >= road.length - FINISH_MARGIN,
   };
 
   const lostFront = frontSlide >= 1;

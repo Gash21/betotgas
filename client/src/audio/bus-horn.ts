@@ -16,9 +16,9 @@ export class BusHorn {
   update(isHonking: boolean, ahead: number, side: number): void {
     if (!this.voice) {
       if (!isHonking || !output) return;
-      const { context, master } = output;
+      const { context, groups } = output;
       const panner = new StereoPannerNode(context);
-      panner.connect(master);
+      panner.connect(groups.others);
       this.voice = { horn: new HornVoice(context, panner, BUS_HORN), panner, context };
     }
     const { horn, panner, context } = this.voice;
