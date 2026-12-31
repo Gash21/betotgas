@@ -16,6 +16,7 @@ import { Dashboard } from "./dashboard";
 import { faceOf } from "./dashboard-faces";
 import { HandsFree } from "./hands-free";
 import { Lights } from "./lights";
+import { mergeParts } from "./merge-parts";
 import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
 import { RunningGear } from "./running-gear";
@@ -26,6 +27,8 @@ import { Thrown } from "./thrown";
 
 const WHEELBASE = 1.32;
 const FAR_DISTANCE = 45;
+/** Beyond this the instruments of a friend are too small to read. */
+const READABLE_DISTANCE = 6;
 const FALLEN_LEAN = 1.35;
 const GETS_UP_PER_SECOND = 8;
 const HANDS_OFF: Controls = { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 };
@@ -174,6 +177,8 @@ export class BikeView {
       this.mirrorGlass = createMirrorGlass(this.near);
       this.ownMaterials.push(this.mirrorGlass);
     }
+    mergeParts(this.near);
+    mergeParts(this.far);
     this.rearViewPoint.position.set(0, 1.3, 1.3);
     this.rearViewPoint.rotation.set(-0.05, Math.PI, 0, "YXZ");
 
@@ -254,7 +259,9 @@ export class BikeView {
     this.lights.update(pose.isFallen, seconds, camera);
     const isOwn = pose.engineSpeed !== undefined;
     if (isOwn) this.tank.burn(pose.s, pose.speed, engineLoad, seconds);
-    this.dashboard.show({
+    const distance = this.root.position.distanceTo(camera);
+    this.dashboard.mesh.visible = isOwn || distance < READABLE_DISTANCE;
+    if (this.dashboard.mesh.visible) this.dashboard.show({
       fuel: isOwn ? this.tank.level : undefined,
       isFuelLow: isOwn && this.tank.isLow,
       time: isOwn ? this.clock.read() : undefined,
@@ -268,7 +275,7 @@ export class BikeView {
       isHighBeam: this.lights.isPassing,
     });
 
-    const isNear = this.root.position.distanceTo(camera) < FAR_DISTANCE;
+    const isNear = distance < FAR_DISTANCE;
     this.near.visible = isNear;
     this.far.visible = !isNear;
     if (isNear) {
