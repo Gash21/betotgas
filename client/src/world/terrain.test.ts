@@ -1,9 +1,10 @@
 import { DoubleSide, Raycaster, Vector3, type MeshLambertMaterial } from "three";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import { ROUTES } from "../content/catalog";
 import { createRoad } from "../sim/road/road";
 import { clearOfFork } from "./fork-view";
 import { bankAt, bankHeight, createTerrain } from "./terrain";
+import { waterLand } from "./water-land";
 
 // A route with tea paints its texture on a canvas, which only a browser has. No test reads the pixels.
 vi.stubGlobal("document", {
@@ -59,6 +60,19 @@ describe.each(ROUTES.all)("groundAt on $id", (route) => {
       }
     }
   }, 30_000);
+});
+
+test.each(ROUTES.all.filter(({ water }) => water?.dam))("groundAt follows the whole face of the dam on $id", (route) => {
+  const road = createRoad(route);
+  const terrain = createTerrain(road);
+  const { start, end, side } = route.water!.dam!;
+  for (let s = start + 2; s < end; s += 7) {
+    for (let down = 0.05; down < 1; down += 0.1) {
+      const { d, y } = waterLand(road)!.damFace(s, down);
+      const face = road.toWorld(s, side * d);
+      expect(terrain.groundAt(face.x, face.z), `s ${s}, d ${d}`).toBeGreaterThan(face.y + y - 0.5);
+    }
+  }
 });
 
 describe("bankHeight", () => {
