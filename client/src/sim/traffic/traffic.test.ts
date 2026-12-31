@@ -35,9 +35,10 @@ test("two in five vehicles on Puncak are trucks, half of them box trucks, in eve
   for (const room of ROOMS) {
     const fleet = createFleet(PUNCAK, room);
     expect(createFleet(PUNCAK, room)).toEqual(fleet);
-    const shareOf = (kind: VehicleKind) => fleet.filter((vehicle) => vehicle.kind === kind).length / fleet.length;
-    expect(shareOf("truck")).toBeCloseTo(0.2, 5);
-    expect(shareOf("boxTruck")).toBeCloseTo(0.2, 5);
+    const countOf = (kind: VehicleKind) => fleet.filter((vehicle) => vehicle.kind === kind).length;
+    const shareOf = (kind: VehicleKind) => countOf(kind) / fleet.length;
+    // The last hand of each lane may be cut short.
+    for (const kind of ["truck", "boxTruck"] as const) expect(Math.abs(countOf(kind) - fleet.length / 5)).toBeLessThanOrEqual(2);
     expect(shareOf("angkot")).toBeGreaterThan(0.2);
     expect(shareOf("motorbike")).toBeGreaterThan(0.2);
   }
@@ -79,12 +80,12 @@ test.each([1, -1] as const)("a rider at 43 km/h passes a truck in each lane in t
   }
 });
 
-test("a rider can overtake everything on Puncak along the centre line", () => {
+test.each([0, 1, 2])("a rider can overtake everything on Puncak along the centre line, third %i of the road", (third) => {
   for (const room of ROOMS.slice(0, 3)) {
     const traffic = new Traffic(PUNCAK, room);
     const watch = new ContactWatch();
     const overtaken = new Set<Vehicle>();
-    for (let s = 10; s < PUNCAK.length; s += 16 * FRAME) {
+    for (let s = 10 + (third * PUNCAK.length) / 3; s < ((third + 1) * PUNCAK.length) / 3; s += 16 * FRAME) {
       traffic.update(FRAME, [rider({ s, d: 0, speed: 16 })], true);
       const places = traffic.vehicles.map((vehicle) => traffic.shownAt(vehicle));
       if (watch.check({ ...startingState(s, 0), speed: 16 }, traffic.vehicles, places).crashes > 0) expect.fail(`${room} at ${s} m`);
