@@ -12,7 +12,7 @@ export default {
         <button type="button" id="restart">Ulang dari awal</button>
         <button type="button" id="exit">Ke menu</button>
       </section>`);
-    find(menu, "#resume").after(slots.settings);
+    find(menu, "#resume").after(slots.pause);
     slots.tools.append(button);
     slots.screens.append(menu);
 

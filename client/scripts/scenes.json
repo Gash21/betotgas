@@ -36,6 +36,8 @@
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
   { "name": "pause-wide", "s": 24, "speed": 0, "keys": ["Escape"], "settings": { "steering": "tilt" }, "width": 640, "height": 300 },
   { "name": "pause-upright", "s": 24, "speed": 0, "keys": ["Escape"], "settings": { "steering": "tilt" }, "width": 360, "height": 640 },
+  { "name": "settings-wide", "s": 24, "speed": 0, "keys": ["Escape"], "taps": ["#settings-open-paused"], "settings": { "steering": "tilt" }, "width": 640, "height": 300 },
+  { "name": "settings-upright", "s": 24, "speed": 0, "keys": ["Escape"], "taps": ["#settings-open-paused"], "settings": { "steering": "tilt" }, "width": 360, "height": 640 },
   { "name": "puncak-letters", "route": "puncak", "s": 8680, "speed": 12 },
   { "name": "puncak-lake-gate", "route": "puncak", "s": 10692, "speed": 12 },
   { "name": "puncak-pass", "route": "puncak", "s": 10835, "speed": 12 },

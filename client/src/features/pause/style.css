@@ -1,6 +1,6 @@
 #tools > #pause { order: 3; padding: 0; }
-#settings { display: contents; }
-#settings > * { order: 1; }
+#pause-extras { display: contents; }
+#pause-extras > * { order: 1; }
 #restart, #exit { order: 2; }
 #pause-menu {
   grid-template-columns: repeat(2, minmax(0, 250px));
@@ -9,7 +9,7 @@
   overflow-y: auto;
   touch-action: pan-y;
 }
-#pause-menu > h2, #pause-menu > .primary, #settings > p { grid-column: 1 / -1; }
+#pause-menu > h2, #pause-menu > .primary, #pause-extras > p { grid-column: 1 / -1; }
 #pause-menu button { width: 100%; min-width: 0; padding-inline: 0.5rem; }
 #pause-menu > .primary { max-width: 250px; }
 body[data-screen="pause"] #pause-menu { display: grid; }
