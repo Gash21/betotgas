@@ -1,0 +1,23 @@
+# A row of three small shophouses, for the main street of Pujon town. The front faces the road.
+def dark(m) = m | mat("dark", color=(0.05,0.05,0.055), roughness=0.9)
+def roof(m) = m | mat("roof", color=(0.45,0.14,0.08), roughness=0.85)
+def white(m) = m | mat("white", color=(0.88,0.86,0.80), roughness=0.8)
+def shutter(m) = m | mat("shutter", color=(0.30,0.32,0.34), metallic=0.3, roughness=0.6)
+
+xs = [-3.3,0,3.3]
+floor = box(10.2,3.6,3.2,at=(0,0.3,-1.52)) | mat("concrete", color=(0.55,0.54,0.51), roughness=0.95)
+left = box(3.3,2.8,5.0,at=(-3.3,0.6,2.5)) | mat("ochre", color=(0.80,0.55,0.20), roughness=0.9)
+middle = box(3.3,2.8,5.5,at=(0,0.6,2.75)) | mat("teal", color=(0.16,0.45,0.45), roughness=0.9)
+right = box(3.3,2.8,4.7,at=(3.3,0.6,2.35)) | mat("rose", color=(0.70,0.36,0.30), roughness=0.9)
+tops = union([box(3.45,3.0,0.16,at=(x,0.6,z)) for (x,z) in [(-3.3,5.06),(0,5.56),(3.3,4.76)]]) | white()
+awning = extrude2d([(-1.9,2.45),(-0.8,2.85),(-0.8,2.91),(-1.9,2.51)],-5.0,5.0,plane="yz") | roof()
+doors = union([box(2.5,0.05,2.2,at=(x,-0.81,1.18)) for x in [-3.3,3.3]]) | shutter()
+slats = union([box(2.52,0.03,0.04,at=(x,-0.845,0.35+k*0.28)) for x in [-3.3,3.3] for k in range(7)]) | dark()
+open_door = box(2.6,0.05,2.2,at=(0,-0.81,1.18)) | dark()
+goods = union([box(0.42,0.3,h,at=(x,-0.98,h/2+0.08)) for (x,h) in [(-0.85,0.7),(-0.35,0.45),(0.4,0.9),(0.9,0.55)]]) | mat("ochre", color=(0.80,0.55,0.20), roughness=0.9)
+windows = union([box(0.8,0.05,0.95,at=(x+dx,-0.81,3.85)) for x in xs for dx in [-0.65,0.65]]) | dark()
+frames = union([box(0.92,0.03,0.08,at=(x+dx,-0.83,3.34)) for x in xs for dx in [-0.65,0.65]]) | white()
+boards = union([box(2.8,0.07,0.42,at=(x,-0.86,3.0)) for x in xs]) | white()
+t1 = text3d("TOKO TANI",height=0.25,depth=0.03) | rot(90,0,0) | align(x,center,-3.3) | align(z,center,3.0) | align(y,max,-0.89) | dark()
+t2 = text3d("KELONTONG",height=0.25,depth=0.03) | rot(90,0,0) | align(x,center,0) | align(z,center,3.0) | align(y,max,-0.89) | dark()
+t3 = text3d("BAKSO",height=0.25,depth=0.03) | rot(90,0,0) | align(x,center,3.3) | align(z,center,3.0) | align(y,max,-0.89) | dark()
