@@ -130,9 +130,10 @@ export class Traffic {
 
   private drive(direction: 1 | -1, riders: readonly RoadUser[]): void {
     const lane = this.vehicles.filter((vehicle) => vehicle.direction === direction && vehicle.isOnRoad);
-    const accelerations = lane.map((vehicle) => this.accelerationOf(vehicle, lane, riders));
-    lane.forEach((vehicle, index) => {
-      const acceleration = accelerations[index]!;
+    const inOrder = [...lane].sort((one, other) => one.place - other.place);
+    const accelerations = new Map(inOrder.map((vehicle, index) => [vehicle, this.accelerationOf(vehicle, inOrder, index, riders)]));
+    lane.forEach((vehicle) => {
+      const acceleration = accelerations.get(vehicle)!;
       const speed = Math.max(vehicle.speed + acceleration * STEP_SECONDS, 0);
       vehicle.place += ((vehicle.speed + speed) / 2) * STEP_SECONDS;
       vehicle.speed = speed;
@@ -142,7 +143,7 @@ export class Traffic {
   }
 
   /** Follows the Intelligent Driver Model of Treiber et al. 2000 behind whatever is in the way. */
-  private accelerationOf(vehicle: Vehicle, lane: readonly Vehicle[], riders: readonly RoadUser[]): number {
+  private accelerationOf(vehicle: Vehicle, inOrder: readonly Vehicle[], index: number, riders: readonly RoadUser[]): number {
     const { acceleration, length, width } = KINDS[vehicle.kind];
     const { place, speed, direction } = vehicle;
     let wanted = Math.min((this.freeSpeed(vehicle) - speed) / SPEED_RESPONSE_SECONDS, acceleration);
@@ -153,7 +154,11 @@ export class Traffic {
       const wantedGap = STANDING_GAP + Math.max(speed * HEADWAY_SECONDS + closing, 0);
       wanted = Math.min(wanted, acceleration * (1 - (wantedGap / gap) ** 2));
     };
-    for (const other of lane) if (other !== vehicle) keepBehind(other.place - place, KINDS[other.kind].length / 2, other.speed);
+    for (let next = index + 1; next < inOrder.length; next++) {
+      const other = inOrder[next]!;
+      if (other.place - place > SIGHT) break;
+      keepBehind(other.place - place, KINDS[other.kind].length / 2, other.speed);
+    }
     for (const rider of riders) {
       if (Math.abs(rider.d - vehicle.d) > width / 2 + (rider.isDown ? SIDE_ROOM_WHEN_DOWN : SIDE_ROOM)) continue;
       keepBehind(placeOf(this.road, direction, rider.s) - place, RIDER_HALF_LENGTH, rider.speed * direction);

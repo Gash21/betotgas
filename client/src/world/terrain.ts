@@ -253,7 +253,7 @@ export function createTerrain(road: Road): Terrain {
 
   const groundAt = (x: number, z: number) => {
     let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
-    samples.forEach((sample, index) => {
+    const readSample = (sample: (typeof samples)[number], index: number) => {
       const right = x - sample.x;
       const forward = z - sample.z;
       if (right ** 2 + forward ** 2 > (BANK_REACH + ROAD_SAMPLE_SPACING) ** 2) return;
@@ -265,7 +265,11 @@ export function createTerrain(road: Road): Terrain {
       const s = road.start + index * ROAD_SAMPLE_SPACING + along;
       const bank = bankAt(road, s, d);
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
-    });
+    };
+    for (const { middle, radius, from, to } of stretches) {
+      if (Math.hypot(x - middle[0]!, z - middle[2]!) > radius + BANK_REACH + ROAD_SAMPLE_SPACING) continue;
+      for (let index = from / PACKED_NUMBERS; index < to / PACKED_NUMBERS; index++) readSample(samples[index]!, index);
+    }
     return height;
   };
 
