@@ -73,14 +73,14 @@ export class Atmosphere {
   private clearFogEnd: number;
 
   constructor(
-    scene: THREE.Scene, { air = "dusk", mountain }: Pick<RouteSpec, "air" | "mountain">,
+    scene: THREE.Scene, { air = "dusk", mountain, skyline }: Pick<RouteSpec, "air" | "mountain" | "skyline">,
     reflectionsOf: (sky: THREE.Object3D) => THREE.Texture,
   ) {
     this.air = AIRS[air];
     const { haze, sunlight, sunStrength, fromSky, fromGround, skylight } = this.air;
     this.sun = new THREE.DirectionalLight(sunlight, sunStrength);
     this.fog = new THREE.Fog(haze, FOG_START);
-    this.sky = new Sky(this.air, mountain, this.fog.color);
+    this.sky = new Sky(this.air, mountain, this.fog.color, skyline);
     this.clearFogEnd = this.fog.far;
     replaceFog(this.air);
     scene.environment = reflectionsOf(new Sky(this.air));

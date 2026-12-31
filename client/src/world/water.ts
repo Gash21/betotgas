@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { TessellateModifier } from "three/addons/modifiers/TessellateModifier.js";
 import type { Road } from "../sim/road/road";
+import { createDamCrest } from "./dam-crest";
 import { noise } from "./terrain";
 import { waterLand } from "./water-land";
 
@@ -27,12 +28,12 @@ export function createWater(road: Road): THREE.Group {
   const flat = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, land.level, 0);
   const surface = new TessellateModifier(WATER_EDGE, 12).modify(flat);
   group.add(new THREE.Mesh(surface, waterMaterial()));
-  if (water.dam) group.add(createDam(road, water.dam));
+  if (water.dam) group.add(createDam(road, water.dam), createDamCrest(road, water.dam));
   return group;
 }
 
 function waterMaterial(): THREE.Material {
-  const material = new THREE.MeshPhongMaterial({ color: 0x2f6470, specular: 0x3c5250, shininess: 70 });
+  const material = new THREE.MeshPhongMaterial({ color: 0x586a6c, specular: 0x55605e, shininess: 90 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       "#include <fog_vertex>",
