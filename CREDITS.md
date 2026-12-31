@@ -20,6 +20,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Shore of the Selorejo reservoir, `client/src/content/routes/shapes/selorejo_water.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/way/38187147> | ODbL 1.0 | Northern arms cut off, shifted with the road shape and simplified |
 | Places and names of the landmarks in `client/src/content/routes/selorejo.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The signs beside the reservoir and the dam stand where the game shows them |
 | Places and names of the landmarks in `client/src/content/routes/pujon.ts`, and the place of the Coban Rondo turn | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The gate, the cow statue and the stalls are our own models, placed by hand |
+| Places and names of Kipar, Babakanpeundeuy and Tugu Ciboleger in `client/src/content/routes/baduy.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The monument, the house and the stalls are our own models, placed by hand |
 | Road heights, `client/src/content/routes/shapes` | NASA SRTM | <https://www.earthdata.nasa.gov/data/instruments/srtm> | Public domain | Sampled along the road and smoothed |
 
 Libraries: [Three.js](https://threejs.org) (MIT). Models are built with [Sculta](https://github.com/wrong-nebula/sculta).
