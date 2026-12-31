@@ -16,6 +16,8 @@
   { "name": "matic-sport-cockpit", "s": 82, "speed": 12, "bike": "matic-sport", "keys": ["KeyC"] },
   { "name": "ayam-jago", "s": 82, "speed": 12, "bike": "ayam-jago" },
   { "name": "ayam-jago-cockpit", "s": 82, "speed": 12, "bike": "ayam-jago", "keys": ["KeyC"] },
+  { "name": "raja", "s": 82, "speed": 12, "bike": "raja" },
+  { "name": "raja-cockpit", "s": 82, "speed": 12, "bike": "raja", "keys": ["KeyC"] },
   { "name": "cockpit-upright", "s": 100, "speed": 12, "keys": ["KeyC"], "width": 390, "height": 844 },
   { "name": "footrest-sparks", "s": 205, "speed": 15, "thumbSteer": -200, "frames": 10, "seed": 2 },
   { "name": "bend-cockpit", "s": 205, "speed": 14, "thumbSteer": -200, "keys": ["KeyC"], "seed": 2 },
