@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { OutfitSpec } from "../content/catalog";
 import type { Models } from "../content/models";
 import { bodyPlanOf } from "./body";
-import { wrapInCloth } from "./cloth";
+import { makeSarong, wrapInCloth } from "./cloth";
 import { BONES, LIMBS, type JointName } from "./joints";
 
 /** As drawn: the front is +Z, so the rider's left is +X. */
@@ -120,4 +120,15 @@ test.each(["male", "female"] as const)("the waist of a %s body stays at the same
 
 test("clothes that do not exist are named in the error", () => {
   expect(() => bodyPlanOf(models, { ...outfit, jacket: "missing" })).toThrow("no jacket called missing");
+});
+
+test("sarong cloth builds a shared woven checkered map and normal map", () => {
+  const first = new THREE.MeshStandardMaterial({ name: "sarong" });
+  const second = new THREE.MeshStandardMaterial({ name: "sarong" });
+  makeSarong(first);
+  makeSarong(second);
+  expect(first.map).toBeInstanceOf(THREE.DataTexture);
+  expect(first.normalMap).toBeInstanceOf(THREE.DataTexture);
+  expect(second.map).toBe(first.map);
+  expect(second.normalMap).toBe(first.normalMap);
 });

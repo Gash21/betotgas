@@ -4,7 +4,7 @@ import type { Models } from "../content/models";
 import type { WornOutfit } from "../content/rider-look";
 import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
-import { makeCloth } from "./cloth";
+import { makeCloth, makeSarong } from "./cloth";
 import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import type { Posture } from "./poise";
@@ -105,11 +105,15 @@ export class RiderView {
       this.head.add(mesh);
     }
 
-    sharedPrint ??= jacketPrint();
-    const print = sharedPrint.clone();
-    shapeTorsoPoint(print.position.copy(PRINT_PLACE), proportionsOf(outfit)).add(rest.torso).sub(rest.chest);
-    print.rotation.x = -0.26;
-    this.bones[BONES.indexOf("chest")]!.add(print);
+    const hiddenTorso: THREE.Object3D[] = [];
+    if (!plan.wornBy.has("sarong")) {
+      sharedPrint ??= jacketPrint();
+      const print = sharedPrint.clone();
+      shapeTorsoPoint(print.position.copy(PRINT_PLACE), proportionsOf(outfit)).add(rest.torso).sub(rest.chest);
+      print.rotation.x = -0.26;
+      this.bones[BONES.indexOf("chest")]!.add(print);
+      hiddenTorso.push(print);
+    }
 
     const inverses = BONES.map((name) => new THREE.Matrix4().makeTranslation(rest[name].clone().negate()));
     this.skeleton = new THREE.Skeleton(this.bones, inverses);
@@ -124,7 +128,7 @@ export class RiderView {
       return mesh;
     };
     plan.limbs.forEach(addSkinned);
-    this.hiddenInCockpit.push(print, ...plan.torso.map(addSkinned));
+    this.hiddenInCockpit.push(...hiddenTorso, ...plan.torso.map(addSkinned));
   }
 
   update(pose: RiderPose): void {
@@ -188,6 +192,7 @@ export class RiderView {
     for (const [name, { piece, mesh }] of wornBy) {
       const worn = personalize(piece.getObjectByName(mesh)!) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       if (CLOTH.has(name)) makeCloth(worn.material);
+      if (name === "sarong") makeSarong(worn.material);
       const color = colors[name as keyof typeof colors];
       const material = color ? worn.material.clone() : worn.material;
       if (color) {
