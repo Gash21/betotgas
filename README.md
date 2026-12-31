@@ -1,6 +1,6 @@
 # Betot Gas
 
-A motorbike touring game for phone browsers. Ride 1.2 km of misty mountain road with up to 8 friends, joined by a room code. No install and no login.
+A motorbike touring game for phone browsers. Ride misty mountain roads, such as parts of the real ones over Puncak and Gunung Lawu, in a room of up to 8 riders joined by a code. No install and no login.
 
 Play it at <https://betotgas.arisjirat.com>.
 
