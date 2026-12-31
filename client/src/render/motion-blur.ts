@@ -4,13 +4,14 @@ import type { Quality } from "./graphics";
 
 const SHARP_LAYER = 4;
 /** Metres per second at which the blur starts and at which it is complete. */
-const START_SPEED = 11;
-const FULL_SPEED = 25;
+const START_SPEED = 14;
+const FULL_SPEED = 30;
 /** Faster than any bike, so the camera has jumped to another place. */
 const JUMP_SPEED = 80;
-const SHUTTER_SECONDS = 1 / 50;
-/** Typical metres from the camera's path to the road below it and the roadside next to it. */
-const ROAD_DISTANCE = 2.5;
+/** What riders set on a helmet camera. */
+const SHUTTER_SECONDS = 1 / 120;
+/** Typical metres from the camera's path to what fills the edges: the road is nearer and the hills are further. */
+const EDGE_DISTANCE = 5;
 /** How fast the blur follows the camera, per second. */
 const FOLLOW_RATE = 6;
 
@@ -35,7 +36,7 @@ void main() {
   float ownSharp = texture2D(sharp, place).r;
   vec2 away = place - center;
   // Near things are far from the centre and pass faster, so the blur grows with the square of the distance.
-  vec2 smear = away * min(length(away * vec2(aspect, 1.0)) * amount, 0.12);
+  vec2 smear = away * min(length(away * vec2(aspect, 1.0)) * amount, 0.06);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 sum = own.rgb * 0.01;
   float weight = 0.01;
@@ -71,7 +72,7 @@ export function blurOf(velocity: THREE.Vector3, camera: THREE.PerspectiveCamera,
   const point = direction.multiplyScalar(Math.sign(forward)).add(camera.position).project(camera);
   blur.center.set((point.x + 1) / 2, (point.y + 1) / 2);
   const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
-  blur.amount = share * speed * SHUTTER_SECONDS * viewHeight / ROAD_DISTANCE;
+  blur.amount = share * speed * SHUTTER_SECONDS * viewHeight / EDGE_DISTANCE;
   return blur;
 }
 

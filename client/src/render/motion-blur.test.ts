@@ -14,10 +14,16 @@ function blurAt(kmh: number, direction = new Vector3(0, 0, -1)) {
 
 test("a slow ride stays sharp, and more speed gives more blur", () => {
   expect(blurAt(0).amount).toBe(0);
-  expect(blurAt(35).amount).toBe(0);
-  const amounts = [45, 60, 80, 100].map((kmh) => blurAt(kmh).amount);
+  expect(blurAt(45).amount).toBe(0);
+  const amounts = [60, 80, 100, 130].map((kmh) => blurAt(kmh).amount);
   expect(amounts[0]).toBeGreaterThan(0);
   expect(amounts).toEqual([...amounts].sort((a, b) => a - b));
+});
+
+test("at 100 km/h the edge of the picture smears by less than 3 % of its width", () => {
+  const toEdge = 0.5;
+  const aspect = 2;
+  expect(toEdge * toEdge * aspect * blurAt(100).amount).toBeLessThan(0.03);
 });
 
 test("the picture blurs away from the point the camera moves towards", () => {
