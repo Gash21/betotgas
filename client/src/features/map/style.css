@@ -12,6 +12,7 @@ body.is-flying #controls > #route-map { opacity: 1; }
 #route-map button {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: center;
   gap: 8px;
   width: 100%;
