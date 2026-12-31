@@ -143,6 +143,8 @@ export class Bus {
   moveOver(seconds: number, vehicle: Vehicle, riders: readonly RoadUser[]): void {
     const { kind, direction } = vehicle;
     const { laneOffset, length, width } = KINDS[kind];
+    // Nearly every step the bus is away and there is nothing to work out.
+    if (!this.vehicle.isOnRoad && vehicle.d === -direction * laneOffset) return;
     const other = obstacleOfVehicle(this.road, vehicle);
     const ahead = other.s - this.s;
     const behind = halfLength + other.halfLength + (direction > 0 ? 2 : 10);
