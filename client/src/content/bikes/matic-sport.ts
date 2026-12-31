@@ -11,7 +11,7 @@ export default {
     wheelRadius: 0.27,
     rightGrip: [0.3, 1.022, -0.234],
     rightFootrest: [0.18, 0.282, -0.12],
-    dashboard: { position: [0, 1.052, -0.198], tilt: -0.8, turnsWithBars: true },
+    dashboard: { position: [0, 1.077, -0.221], tilt: -0.8, turnsWithBars: true },
     plate: { position: [0, 0.632, 0.852], tilt: -0.28 },
     suspension: {
       rake: 0.485,
