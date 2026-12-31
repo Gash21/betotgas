@@ -61,6 +61,8 @@ const DAMPER_LIMIT = 22;
 const SMOOTH_PUSH = 4;
 /** Metres per second squared at which a hit is as hard as it gets. */
 const HARDEST_PUSH = 40;
+/** The most a hit counts for on gravel, since its stones are a rattle and not a row of bumps. */
+const GRAVEL_RATTLE_PUSH = 4;
 const JOLT_FADES_PER_SECOND = 5;
 /** Radians per second squared for each unit of sideways slope under the front wheel. */
 const EDGE_PULL = 25;
@@ -358,6 +360,8 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     state.rearHeight, state.rearHeightRate, rearRoad.height + loadShift * tuning.suspensionTravel, rearRoad.rate, tuning,
   );
   const frontPush = frontIsUp ? 0 : frontSpring.push;
+  const feltPush = (push: number, shift: number) =>
+    road.surfaceAt(s + shift, d) === "gravel" ? Math.min(push, GRAVEL_RATTLE_PUSH) : push;
 
   const landingRate = frontIsUp && wheelie === 0 ? state.wheelieRate * 0.4 : 0;
 
@@ -369,7 +373,8 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
     rearHeight: rearSpring.height, rearHeightRate: rearSpring.rate,
     frontPush, rearPush: rearSpring.push,
-    frontJolt: nextJolt(state.frontJolt, frontPush), rearJolt: nextJolt(state.rearJolt, rearSpring.push),
+    frontJolt: nextJolt(state.frontJolt, feltPush(frontPush, tuning.wheelbase / 2)),
+    rearJolt: nextJolt(state.rearJolt, feltPush(rearSpring.push, -tuning.wheelbase / 2)),
     wheelie, wheelieRate, standing,
     scraping: false,
     barrierTouch: Math.max(state.barrierTouch - JOLT_FADES_PER_SECOND * STEP_SECONDS, 0),
