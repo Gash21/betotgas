@@ -74,7 +74,10 @@ export class Traffic {
       [-1]: speedLimits(road, KINDS[kind].bendComfort, -1),
     }) as Record<1 | -1, Float64Array>;
     const truckLimits = limitsOf("truck");
-    this.limits = { angkot: limitsOf("angkot"), truck: truckLimits, boxTruck: truckLimits, motorbike: limitsOf("motorbike"), bus: limitsOf("bus") };
+    this.limits = {
+      angkot: limitsOf("angkot"), truck: truckLimits, boxTruck: truckLimits, chickenTruck: truckLimits,
+      pigPickup: limitsOf("pigPickup"), motorbike: limitsOf("motorbike"), bus: limitsOf("bus"),
+    };
     this.vehicles = createFleet(road, seed);
     this.bus = BUS_ROUTES.includes(road.route.id) ? new Bus(road, seed) : null;
     for (const vehicle of this.vehicles) vehicle.speed = this.freeSpeed(vehicle);

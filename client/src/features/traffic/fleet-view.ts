@@ -4,16 +4,19 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import angkotUrl from "../../content/models/angkot.glb?url";
 import busUrl from "../../content/models/bus.glb?url";
 import motorbikeUrl from "../../content/models/motor_warga.glb?url";
+import pigPickupUrl from "../../content/models/pikap_babi.glb?url";
 import truckUrl from "../../content/models/truk.glb?url";
+import chickenTruckUrl from "../../content/models/truk_ayam.glb?url";
 import boxTruckUrl from "../../content/models/truk_boks.glb?url";
 import { GRAVITY } from "../../sim/ride/crash";
 import type { Road } from "../../sim/road/road";
 import { KINDS, type Vehicle, type VehicleKind } from "../../sim/traffic/fleet";
 import { BusView } from "./bus-view";
-import { TruckArt } from "./truck-art";
+import { BRUSH_FONT, TruckArt } from "./truck-art";
 
 const MODEL_URLS: Record<VehicleKind, string> = {
-  angkot: angkotUrl, truck: truckUrl, boxTruck: boxTruckUrl, motorbike: motorbikeUrl, bus: busUrl,
+  angkot: angkotUrl, truck: truckUrl, boxTruck: boxTruckUrl,
+  chickenTruck: chickenTruckUrl, pigPickup: pigPickupUrl, motorbike: motorbikeUrl, bus: busUrl,
 };
 /** The bus is alone and keeps its own colours, so it is not drawn in instances. */
 type FleetKind = Exclude<VehicleKind, "bus">;
@@ -21,6 +24,8 @@ const PAINTS: Record<FleetKind, number[]> = {
   angkot: [0x2f6f9f, 0x2f7d4f, 0xb5402c, 0xd8a02a],
   truck: [0xc98b22, 0x3f6f8f, 0x9c3b2c, 0x4c7a4c],
   boxTruck: [0x2a5d86, 0xb23a2e, 0x2f7a63, 0xd07a1f],
+  chickenTruck: [0x2f6f9f, 0xb23a2e, 0x3d7a48, 0xd9d6cc],
+  pigPickup: [0xd9d6cc, 0x26282b, 0x3f6f8f, 0x8d9196],
   motorbike: [0x4f6b46, 0x26282b, 0x2b4f86, 0x8d9196],
 };
 /** Middle of the painted board on each truck: metres above the road and behind the middle of the truck. */
@@ -114,9 +119,11 @@ export class FleetView {
   static async load(road: Road, mostVehicles: number): Promise<FleetView> {
     const loader = new GLTFLoader();
     const load = async (kind: VehicleKind) => partsOf((await loader.loadAsync(MODEL_URLS[kind])).scene);
-    const [angkot, truck, boxTruck, motorbike, bus] = await Promise.all(
-      [load("angkot"), load("truck"), load("boxTruck"), load("motorbike"), load("bus")]);
-    return new FleetView(road, { angkot, truck, boxTruck, motorbike, bus }, mostVehicles);
+    const [angkot, truck, boxTruck, chickenTruck, pigPickup, motorbike, bus] = await Promise.all([
+      load("angkot"), load("truck"), load("boxTruck"), load("chickenTruck"), load("pigPickup"), load("motorbike"), load("bus"),
+    ]);
+    await document.fonts.load(BRUSH_FONT).catch(() => []);
+    return new FleetView(road, { angkot, truck, boxTruck, chickenTruck, pigPickup, motorbike, bus }, mostVehicles);
   }
 
   private constructor(private readonly road: Road, parts: Record<VehicleKind, Parts>, mostVehicles: number) {
@@ -129,7 +136,8 @@ export class FleetView {
       brake: instances(parts[kind].brake, brake, mostVehicles),
     });
     this.kinds = {
-      angkot: meshesOf("angkot"), truck: meshesOf("truck"), boxTruck: meshesOf("boxTruck"), motorbike: meshesOf("motorbike"),
+      angkot: meshesOf("angkot"), truck: meshesOf("truck"), boxTruck: meshesOf("boxTruck"),
+      chickenTruck: meshesOf("chickenTruck"), pigPickup: meshesOf("pigPickup"), motorbike: meshesOf("motorbike"),
     };
     this.shadow = instances(softShadow(), new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,

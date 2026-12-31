@@ -1,3 +1,4 @@
+import "@fontsource/kaushan-script/latin-400.css";
 import { BusHorn } from "../../audio/bus-horn";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";

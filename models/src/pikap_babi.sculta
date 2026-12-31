@@ -1,0 +1,41 @@
+# A small pickup with farm pigs behind an iron cage. The design is our own.
+def paint(m) = m | mat("paint", color=(0.75,0.75,0.72), roughness=0.4)
+def pane(m) = m | mat("pane", color=(0.07,0.10,0.11), roughness=0.15)
+def dark(m) = m | mat("dark", color=(0.07,0.07,0.075), roughness=0.8)
+def metal(m) = m | mat("metal", color=(0.42,0.43,0.44), metallic=0.4, roughness=0.6)
+def trim(m) = m | mat("trim", color=(0.82,0.80,0.72), roughness=0.7)
+def pink(m) = m | mat("pig", color=(0.84,0.53,0.47), roughness=0.9)
+def snout(m) = m | mat("snout", color=(0.70,0.36,0.34), roughness=0.9)
+def straw(m) = m | mat("straw", color=(0.66,0.53,0.27), roughness=0.95)
+
+_cab = extrude2d([(-2.18,0.36),(-0.42,0.36),(-0.42,1.70),(-0.52,1.78),(-1.18,1.78),(-1.30,1.72),(-1.72,1.14),(-2.14,1.02),(-2.20,0.86)],-0.80,0.80,plane="yz")
+cab = _cab | bevel(all,0.035,segs=1) | cut(cyl(0.36,3,segs=12,axis="x",at=(0,-1.42,0.30))) | paint()
+windscreen = extrude2d([(-1.725,1.17),(-1.325,1.70),(-1.295,1.69),(-1.695,1.16)],-0.68,0.68,plane="yz") | pane()
+cab_windows = [extrude2d([(-1.55,1.16),(-0.60,1.16),(-0.60,1.63),(-1.22,1.63)],s*0.80-0.012,s*0.80+0.012,plane="yz") for s in [-1,1]] | pane()
+rear_window = box(1.10,0.02,0.36,at=(0,-0.415,1.42)) | pane()
+grille = box(0.80,0.03,0.14,at=(0,-2.19,0.76)) | dark()
+bumper = box(1.62,0.12,0.18,at=(0,-2.20,0.46)) | trim()
+lamps = [box(0.26,0.05,0.15,at=(s*0.60,-2.18,0.78)) for s in [-1,1]] | mat("lamp", color=(0.95,0.92,0.80), roughness=0.2)
+mirrors = [box(0.12,0.10,0.16,at=(s*0.86,-1.48,1.22)) for s in [-1,1]] | dark()
+
+chassis = box(1.10,2.60,0.14,at=(0,0.90,0.44)) | dark()
+floor = box(1.60,2.60,0.08,at=(0,0.90,0.62)) | metal()
+bedding = box(1.50,2.50,0.04,at=(0,0.90,0.68)) | straw()
+bed_sides = [box(0.05,2.60,0.34,at=(s*0.80,0.90,0.82)) for s in [-1,1]]+[box(1.60,0.05,0.34,at=(0,2.18,0.82)),box(1.60,0.05,0.34,at=(0,-0.36,0.82))] | paint()
+cage_rails = [box(0.035,2.56,0.035,at=(s*0.80,0.90,z)) for s in [-1,1] for z in [1.20,1.62]]+[box(1.62,0.035,0.035,at=(0,y,z)) for y in [-0.36,2.18] for z in [1.20,1.62]]+[box(1.62,0.035,0.035,at=(0,y,1.62)) for y in [0.48,1.33]] | metal()
+cage_posts = [box(0.035,0.035,0.66,at=(s*0.80,-0.36+i*0.635,1.30)) for s in [-1,1] for i in range(5)]+[box(0.035,0.035,0.66,at=(x,2.18,1.30)) for x in [-0.4,0,0.4]] | metal()
+
+# Each pig faces -Y until it is turned. Its feet stand in the straw.
+def place(m,x,y,r) = m | rot(0,0,r) | move(x,y,0.70)
+def bulk() = [ellipsoid(0.19,0.40,0.19,segs=7,rings=4,at=(0,0,0.33)) | smooth(60),ellipsoid(0.13,0.18,0.135,segs=6,rings=4,at=(0,-0.44,0.42)) | smooth(60)]+[box(0.07,0.08,0.2,at=(s*0.11,y,0.10)) for s in [-1,1] for y in [-0.24,0.24]]
+def face() = [cyl(0.062,0.10,segs=6,axis="y",at=(0,-0.63,0.39))]+[loft([(0.50,[(s*0.05,-0.42),(s*0.13,-0.42),(s*0.13,-0.38),(s*0.05,-0.38)] if s>0 else [(s*0.13,-0.42),(s*0.05,-0.42),(s*0.05,-0.38),(s*0.13,-0.38)]),(0.62,[(s*0.12-0.01,-0.47),(s*0.12+0.01,-0.47),(s*0.12+0.01,-0.45),(s*0.12-0.01,-0.45)])]) for s in [-1,1]]
+SPOTS = [(-0.50,1.38,180),(0.02,1.28,174),(0.52,1.40,184),(-0.02,0.55,-80),(0.02,0.08,84)]
+pigs = [place(m,p[0],p[1],p[2]) for p in SPOTS for m in bulk()] | pink()
+faces = [place(m,p[0],p[1],p[2]) for p in SPOTS for m in face()] | snout()
+
+rear_beam = box(1.60,0.10,0.14,at=(0,2.20,0.50)) | trim()
+plate = box(0.40,0.02,0.13,at=(0,2.26,0.50)) | dark()
+turn_lamps = [box(0.10,0.04,0.14,at=(s*0.56,2.215,0.80)) for s in [-1,1]] | mat("amber", color=(0.90,0.42,0.06), roughness=0.3)
+brake_lamps = [box(0.13,0.04,0.18,at=(s*0.70,2.215,0.80)) for s in [-1,1]] | mat("brake", color=(0.6,0.03,0.03), roughness=0.3)
+tyres = [cyl(0.30,0.18,segs=14,axis="x",at=(s*0.71,y,0.30)) for s in [-1,1] for y in [-1.42,1.25]] | dark()
+rims = [cyl(0.17,0.195,segs=9,axis="x",at=(s*0.71,y,0.30)) for s in [-1,1] for y in [-1.42,1.25]] | metal()
