@@ -8,7 +8,7 @@ const HIT_SECONDS = 0.16;
 const GLIDE_SECONDS = 0.03;
 const FULL_SPEED = 12;
 /** How loud a bike on its side is over each surface. */
-const LOUDNESS_ON: Record<Surface, number> = { dry: 1, wet: 0.8, verge: 0.35 };
+const LOUDNESS_ON: Record<Surface, number> = { dry: 1, wet: 0.8, gravel: 0.7, verge: 0.35 };
 
 /** The parts that hit the road: hollow plastic, the frame, and bars and pegs that ring. */
 const PARTS = [

@@ -1,13 +1,17 @@
 /** What rises or falls beside the road. */
 export type Bank = "cliff" | "valley";
 
-/** A hole in the tarmac, in metres. The middle is at `s` and `d`. */
-export interface Pothole {
+/** An oval place on the tarmac, in metres. The middle is at `s` and `d`. */
+export interface Patch {
   s: number;
   d: number;
   /** Along the road. */
   length: number;
   width: number;
+}
+
+/** A hole in the tarmac. */
+export interface Pothole extends Patch {
   depth: number;
 }
 
@@ -67,6 +71,8 @@ export interface RouteSpec {
   buildings?: readonly Building[];
   speedBumps: readonly number[];
   potholes?: readonly Pothole[];
+  /** Loose stones on dry tarmac. The rain washes them away, so keep them out of `wetZone`. */
+  gravel?: readonly Patch[];
   wetZone: Stretch;
   /** Black and white posts behind the rail, where the land falls away. */
   guidePosts?: boolean;

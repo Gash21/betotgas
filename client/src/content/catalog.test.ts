@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { Stop } from "../sim/road/route";
+import { TARMAC_HALF_WIDTH } from "../sim/road/road";
+import type { RouteSpec, Stop } from "../sim/road/route";
 import { BIKES, OUTFITS, ROUTES } from "./catalog";
 import { STALLS } from "./stalls";
 import { WARDROBE } from "./wardrobe";
@@ -34,6 +35,17 @@ test("a route keeps its features on the road", () => {
     for (const s of [...speedBumps, wetZone.start, wetZone.end, ...stops.map((stop) => stop.s), ...named]) {
       expect(s).toBeGreaterThan(0);
       expect(s).toBeLessThan(length);
+    }
+  }
+});
+
+test("gravel lies on dry tarmac and leaves a way past it", () => {
+  for (const { id, gravel = [], wetZone } of ROUTES.all as readonly RouteSpec[]) {
+    for (const { s, d, length, width } of gravel) {
+      expect(s + length / 2 < wetZone.start || s - length / 2 > wetZone.end, `${id} at ${s} m`).toBe(true);
+      const [left, right] = [d - width / 2, d + width / 2];
+      expect(Math.max(left, right, -left, -right), `${id} at ${s} m`).toBeLessThanOrEqual(TARMAC_HALF_WIDTH);
+      expect(Math.max(left + TARMAC_HALF_WIDTH, -right), `${id} at ${s} m`).toBeGreaterThan(0.8);
     }
   }
 });

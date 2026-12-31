@@ -571,8 +571,8 @@ function createBuildings(road: Road, models: Models): THREE.Object3D[] {
 export function createProps(road: Road, models: Models): THREE.Group {
   const props = new THREE.Group();
   props.add(
-    createLandmarks(road, models), ...createChevrons(road), ...createGuidePosts(road),...createPlaces(road, models), ...createBuildings(road, models),
+    createLandmarks(road, models), ...createChevrons(road), ...createGuidePosts(road), ...createPlaces(road, models),
+    ...createBuildings(road, models), ...createNameSigns(road),
   );
-  props.add(...createNameSigns(road));
   return props;
 }
