@@ -44,6 +44,7 @@ const MAX_TRIANGLES = {
   truk: 2500,
   truk_boks: 2500,
   motor_warga: 2500,
+  bus: 3000,
   spbu: 9000,
   rest_area: 9000,
 };
