@@ -9,7 +9,9 @@ The route file says what grows and where the mist is. The world draws it. Never 
 
 | Field | Effect | Drawn by |
 |---|---|---|
-| `climate` | `highland` has pines, `lowland` has bananas and palms | `world/planting.ts`, `world/foliage.ts` |
+| `climate` | `lowland` has bananas and palms, `highland` has pines, `mountain` (above about 1,500 m) is forest without bamboo and taro | `world/planting.ts`, `world/foliage.ts` |
+| `air` | The time of day: `dusk` or `morning` | `render/air.ts` |
+| `mountain` | One mountain on the horizon, in its real direction | `render/sky.ts` |
 | `tea` | Hedges near the road and painted rows on the hills beyond | `world/tea.ts`, `world/terrain.ts` |
 | `mist` | Fog, sky, sun and light, thickest in the middle of a stretch | `render/atmosphere.ts`, `render/sky.ts` |
 | `wetZone` | Rain and a wet road | `world/rain.ts` |

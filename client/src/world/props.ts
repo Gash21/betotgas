@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Models } from "../content/models";
-import { FINISH_MARGIN, type Road } from "../sim/road/road";
-import type { Building } from "../sim/road/route";
+import { BARRIER_OFFSET, FINISH_MARGIN, type Road } from "../sim/road/road";
+import type { Building, Stop } from "../sim/road/route";
 import { bankAt, bankHeight, type RoadsidePad } from "./terrain";
 
 const SIGN_OFFSET = 5.6;
@@ -37,7 +37,10 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
   place(models.gate, 28, 0, 0);
   place(models.arrivalGate, road.length - FINISH_MARGIN, 0, 0);
   const lonelyStops = stopRuns(road).filter((run) => !isPlace(run)).flat();
-  for (const { s, side } of lonelyStops) place(models.warung, s, side * 8.4, facingRoad(side));
+  for (const { s, side, stall } of lonelyStops) {
+    if (stall) landmarks.add(mergeModels(road, [{ model: models.stalls.get(stall)!, s, d: side * 8.4, y: -0.1, turn: facingRoad(side) }]));
+    else place(models.warung, s, side * 8.4, facingRoad(side));
+  }
   for (let s = 60; s < road.length - 60; s++) {
     const isBend = (at: number) => Math.abs(road.at(at).curvature) >= SHARP_BEND;
     if (isBend(s) || !isBend(s + 1)) continue;
@@ -67,6 +70,29 @@ function createChevrons(road: Road): THREE.Mesh[] {
   return [new THREE.Mesh(mergeGeometries(boards), chevronMaterial()), new THREE.Mesh(mergeGeometries(posts), steel)];
 }
 
+const GUIDE_POST_SPACING = 10;
+const GUIDE_POST_OFFSET = BARRIER_OFFSET + 0.75;
+
+function createGuidePosts(road: Road): THREE.Mesh[] {
+  if (!road.route.guidePosts) return [];
+  const part = (height: number, y: number, shade: number) => {
+    const box = new THREE.BoxGeometry(0.2, height, 0.2).translate(0, y, 0);
+    const colors = new Float32Array(box.getAttribute("position").count * 3).fill(shade);
+    return box.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  };
+  const post = mergeGeometries([part(0.75, 0.2, 0.85), part(0.22, 0.685, 0.03), part(0.16, 0.875, 0.85)]);
+  const posts: THREE.BufferGeometry[] = [];
+  for (let s = road.start + GUIDE_POST_SPACING; s < road.end; s += GUIDE_POST_SPACING) {
+    for (const side of [-1, 1]) {
+      const isOnPad = road.pads.some((pad) => pad.side === side && Math.abs(pad.s - s) < PLANT_CLEARANCE);
+      if (isOnPad || road.cliffShareAt(s, side) > 0) continue;
+      const { x, y, z } = road.toWorld(s, side * GUIDE_POST_OFFSET);
+      posts.push(post.clone().rotateY(-road.at(s).heading).translate(x, y, z));
+    }
+  }
+  return posts.length ? [new THREE.Mesh(mergeGeometries(posts), new THREE.MeshLambertMaterial({ vertexColors: true }))] : [];
+}
+
 /** Stops closer than this along the road clear one long piece of land. */
 const RUN_SPACING = 12;
 const STOPS_IN_PLACE = 3;
@@ -74,8 +100,8 @@ const STOPS_IN_PLACE = 3;
 const PLANT_CLEARANCE = 5;
 
 /** A stop on its own has a warung. Three or more in a run make a place: rice, tea and a village, in turn. */
-function stopRuns(road: Road): RoadsidePad[][] {
-  const runs: RoadsidePad[][] = [];
+function stopRuns(road: Road): Stop[][] {
+  const runs: Stop[][] = [];
   for (const stop of [...road.route.stops].sort((a, b) => a.s - b.s || a.side - b.side)) {
     const run = runs.at(-1);
     if (run && stop.s - run.at(-1)!.s <= RUN_SPACING) run.push(stop);
@@ -545,7 +571,7 @@ function createBuildings(road: Road, models: Models): THREE.Object3D[] {
 export function createProps(road: Road, models: Models): THREE.Group {
   const props = new THREE.Group();
   props.add(
-    createLandmarks(road, models), ...createChevrons(road), ...createPlaces(road, models), ...createBuildings(road, models),
+    createLandmarks(road, models), ...createChevrons(road), ...createGuidePosts(road),...createPlaces(road, models), ...createBuildings(road, models),
   );
   props.add(...createNameSigns(road));
   return props;

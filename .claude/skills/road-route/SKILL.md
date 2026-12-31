@@ -40,6 +40,8 @@ Every route gets a plaza at each end, and road beyond both ends that bends out o
 
 A stop makes a flat place with a warung. Three or more stops in a row, each at most 12 m after the last, become rice, tea or a village. For a row of warungs use 13 m.
 
+To put another stall there, name its model with `stall: "lapak_sate"`. Any `lapak_*` file works, and only a route that uses it downloads it. `guidePosts: true` puts black and white posts along the valley.
+
 ## A famous building
 
 ```ts

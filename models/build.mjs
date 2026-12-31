@@ -34,6 +34,8 @@ const MAX_TRIANGLES = {
   jemuran: 800,
   masjid_attaawun: 9000,
   gerbang_cemoro_sewu: 5000,
+  lapak_sate: 4000,
+  lapak_stroberi: 4000,
   angkot: 2500,
   truk: 2500,
   truk_boks: 2500,
