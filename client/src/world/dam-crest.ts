@@ -112,9 +112,12 @@ function createHillSign(road: Road, { text, s, d, height }: HillSign): THREE.Gro
   canvas.height = 96;
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#f4f4ee";
+  context.strokeStyle = "#2f4a2a";
+  context.lineWidth = 12;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.font = "900 76px Arial, Helvetica, sans-serif";
+  context.strokeText(text, 512, 50, 1010);
   context.fillText(text, 512, 50, 1010);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

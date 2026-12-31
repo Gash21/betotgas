@@ -15,7 +15,7 @@ export default {
   water: {
     level: -55,
     shore,
-    dam: { start: 4060, end: 4500, side: 1, sign: { text: "BENDUNGAN SELOREJO", s: 4535, d: 20, height: 4.5 } },
+    dam: { start: 4060, end: 4500, side: 1, sign: { text: "BENDUNGAN SELOREJO", s: 4535, d: 20, height: 7 } },
   },
   landmarks: [
     { s: 40, name: "Ngantang" }, { s: 425, name: "Kali Konto" }, { s: 3520, name: "Pandansari" },
