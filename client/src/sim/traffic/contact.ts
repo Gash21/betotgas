@@ -79,10 +79,12 @@ function pushedAway(
   }
   const forward = Math.max(along + vehicleSpeed, slowest);
   const heading = Math.min(Math.max(Math.atan2(across, Math.max(forward, 1e-6)), -WIDEST_SLIDE), WIDEST_SLIDE);
+  // A bike on an open forecourt is already past the line of the rail.
+  const widest = Math.max(Math.abs(ride.d), BARRIER_OFFSET);
   return {
     ...ride,
     s: Math.max(ride.s + normalS * depth, 0),
-    d: Math.min(Math.max(ride.d + normalD * depth, -BARRIER_OFFSET), BARRIER_OFFSET),
+    d: Math.min(Math.max(ride.d + normalD * depth, -widest), widest),
     speed: Math.hypot(forward, forward * Math.tan(heading)),
     heading: forward > 0 ? heading : ride.heading,
   };
