@@ -17,8 +17,12 @@ const MAX_TRIANGLES = {
   adventure_far: 2000,
   matic_sport: 20000,
   matic_sport_far: 2000,
+  niaga: 20000,
+  niaga_far: 2000,
   ayam_jago: 20000,
   ayam_jago_far: 2000,
+  raja: 20000,
+  raja_far: 2000,
   pengendara: 1400,
   warung: 4000,
   gapura: 4000,
@@ -31,7 +35,18 @@ const MAX_TRIANGLES = {
   gerbang_telaga_warna: 4000,
   tugu_puncak_pass: 4000,
   pos_polisi: 4000,
-  resto_lereng: 4000,
+  resto_rindu_alam: 5000,
+  jembatan_riung_gunung: 4000,
+  tugu_kecap: 4000,
+  warpat: 6000,
+  lapak_gemblong: 3500,
+  lapak_mochi: 3500,
+  lapak_jagung: 2500,
+  lapak_buah: 3500,
+  lapak_calo: 1500,
+  lapak_asongan: 2000,
+  gerbang_taman_safari: 4000,
+  gerbang_gunung_mas: 2000,
   bukit_paralayang: 4000,
   jemuran: 800,
   masjid_attaawun: 9000,
@@ -48,7 +63,10 @@ const MAX_TRIANGLES = {
   angkot: 2500,
   truk: 2500,
   truk_boks: 2500,
+  truk_ayam: 3800,
+  pikap_babi: 2500,
   motor_warga: 2500,
+  motor_ibu: 2500,
   bus: 3000,
   spbu: 9000,
   rest_area: 9000,
@@ -77,6 +95,85 @@ function withoutExtras(glb) {
   return Buffer.concat([header, json, glb.subarray(jsonEnd)]);
 }
 
+/** Buildings and stalls, which the client copies into one mesh. Others are drawn from the file as it is. */
+const PACKED = /^(lapak|masjid|gerbang|huruf|tugu|pos_polisi|resto|bukit|jembatan|warpat)/;
+const SHORT = 5122;
+const BYTE = 5120;
+
+/** Stores positions in 16 and normals in 8 bits instead of 32, which halves the file. */
+function packed(glb) {
+  const binaryStart = 20 + glb.readUInt32LE(12) + 8;
+  const scene = JSON.parse(glb.toString("utf8", 20, binaryStart - 8));
+  const chunks = [];
+  let length = 0;
+  const store = (bytes, target) => {
+    scene.newViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length, ...target });
+    const padding = Buffer.alloc((4 - (bytes.length % 4)) % 4);
+    chunks.push(bytes, padding);
+    length += bytes.length + padding.length;
+    return scene.newViews.length - 1;
+  };
+  scene.newViews = [];
+  const startOf = ({ bufferView, byteOffset = 0 }) => binaryStart + (scene.bufferViews[bufferView].byteOffset ?? 0) + byteOffset;
+  const floatsOf = (accessor) => {
+    const stride = scene.bufferViews[accessor.bufferView].byteStride ?? 12;
+    return Array.from({ length: accessor.count }, (_, at) => [0, 4, 8].map((part) => glb.readFloatLE(startOf(accessor) + at * stride + part)));
+  };
+  const accessors = [];
+  const add = (accessor) => accessors.push(accessor) - 1;
+  const placements = scene.meshes.map(({ primitives }) => {
+    const points = primitives.flatMap(({ attributes }) => floatsOf(scene.accessors[attributes.POSITION]));
+    const low = [0, 1, 2].map((axis) => points.reduce((least, point) => Math.min(least, point[axis]), Infinity));
+    const high = [0, 1, 2].map((axis) => points.reduce((most, point) => Math.max(most, point[axis]), -Infinity));
+    const translation = low.map((least, axis) => (least + high[axis]) / 2);
+    const size = Math.max(...low.map((least, axis) => (high[axis] - least) / 2), 1e-3);
+    for (const primitive of primitives) {
+      const { POSITION, NORMAL, ...others } = primitive.attributes;
+      if (Object.keys(others).length || NORMAL === undefined) throw new Error("only positions and normals can be packed");
+      const whole = floatsOf(scene.accessors[POSITION]).map((point) => point.map((value, axis) => Math.round(((value - translation[axis]) / size) * 32767)));
+      const positions = Buffer.alloc(whole.length * 8);
+      whole.forEach((point, at) => point.forEach((value, axis) => positions.writeInt16LE(value, at * 8 + axis * 2)));
+      const directions = floatsOf(scene.accessors[NORMAL]);
+      const normals = Buffer.alloc(directions.length * 4);
+      directions.forEach((normal, at) => normal.forEach((value, axis) => normals.writeInt8(Math.round(value * 127), at * 4 + axis)));
+      const indices = scene.accessors[primitive.indices];
+      const indexBytes = indices.count * (indices.componentType === 5125 ? 4 : 2);
+      primitive.attributes = {
+        POSITION: add({
+          bufferView: store(positions, { byteStride: 8, target: 34962 }), componentType: SHORT, normalized: true, count: whole.length, type: "VEC3",
+          min: [0, 1, 2].map((axis) => whole.reduce((least, point) => Math.min(least, point[axis]), Infinity)),
+          max: [0, 1, 2].map((axis) => whole.reduce((most, point) => Math.max(most, point[axis]), -Infinity)),
+        }),
+        NORMAL: add({ bufferView: store(normals, { byteStride: 4, target: 34962 }), componentType: BYTE, normalized: true, count: directions.length, type: "VEC3" }),
+      };
+      primitive.indices = add({
+        bufferView: store(glb.subarray(startOf(indices), startOf(indices) + indexBytes), { target: 34963 }),
+        componentType: indices.componentType, count: indices.count, type: "SCALAR",
+      });
+    }
+    return { translation, scale: [size, size, size] };
+  });
+  for (const node of [...scene.nodes]) {
+    if (node.mesh === undefined) continue;
+    scene.nodes.push({ mesh: node.mesh, ...placements[node.mesh] });
+    node.children = [...(node.children ?? []), scene.nodes.length - 1];
+    delete node.mesh;
+  }
+  const { newViews, ...rest } = scene;
+  const quantized = [...new Set([...(scene.extensionsUsed ?? []), "KHR_mesh_quantization"])];
+  const text = Buffer.from(JSON.stringify({
+    ...rest, accessors, bufferViews: newViews, buffers: [{ byteLength: length }], extensionsUsed: quantized,
+    extensionsRequired: [...(scene.extensionsRequired ?? []), "KHR_mesh_quantization"],
+  }));
+  const json = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, " ")]);
+  const header = Buffer.from(glb.subarray(0, 20));
+  header.writeUInt32LE(28 + json.length + length, 8);
+  header.writeUInt32LE(json.length, 12);
+  const binaryHeader = Buffer.from(glb.subarray(binaryStart - 8, binaryStart));
+  binaryHeader.writeUInt32LE(length, 0);
+  return Buffer.concat([header, json, binaryHeader, ...chunks]);
+}
+
 async function buildModel(name) {
   const glb = join(outputDir, `${name}.glb`);
   const preview = join(outputDir, `${name}.png`);
@@ -88,7 +185,8 @@ async function buildModel(name) {
   const limit = MAX_TRIANGLES[name] ?? MAX_PIECE_TRIANGLES[name.split("_")[0]];
   if (limit === undefined) throw new Error(`${name}: add a triangle budget to build.mjs`);
   if (triangles > limit) throw new Error(`${name}: ${triangles} triangles, budget is ${limit}`);
-  await writeFile(join(clientDir, `${name}.glb`), withoutExtras(await readFile(glb)));
+  const slim = withoutExtras(await readFile(glb));
+  await writeFile(join(clientDir, `${name}.glb`), PACKED.test(name) ? packed(slim) : slim);
   return `${name}: ${triangles} of ${limit} triangles`;
 }
 

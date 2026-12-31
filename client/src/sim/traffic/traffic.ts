@@ -1,5 +1,6 @@
 import type { Road } from "../road/road";
 import { Bus, BUS_ROUTES } from "./bus";
+import { Convoy } from "./convoy";
 import { createFleet, KINDS, type Vehicle, type VehicleKind } from "./fleet";
 
 const STEP_SECONDS = 1 / 60;
@@ -65,6 +66,8 @@ export class Traffic {
   readonly vehicles: Vehicle[];
   /** Null on the routes it does not drive. It is not one of `vehicles`. */
   readonly bus: Bus | null;
+  /** Group of 3-4 scooters riding ahead of the players. Not part of `vehicles`. */
+  readonly convoy: Convoy;
   private readonly limits: Record<VehicleKind, Record<1 | -1, Float64Array>>;
   private leftoverSeconds = 0;
 
@@ -74,15 +77,20 @@ export class Traffic {
       [-1]: speedLimits(road, KINDS[kind].bendComfort, -1),
     }) as Record<1 | -1, Float64Array>;
     const truckLimits = limitsOf("truck");
-    this.limits = { angkot: limitsOf("angkot"), truck: truckLimits, boxTruck: truckLimits, motorbike: limitsOf("motorbike"), bus: limitsOf("bus") };
+    this.limits = {
+      angkot: limitsOf("angkot"), truck: truckLimits, boxTruck: truckLimits, chickenTruck: truckLimits,
+      pigPickup: limitsOf("pigPickup"), motorbike: limitsOf("motorbike"), scooter: limitsOf("scooter"), bus: limitsOf("bus"),
+    };
     this.vehicles = createFleet(road, seed);
     this.bus = BUS_ROUTES.includes(road.route.id) ? new Bus(road, seed) : null;
+    this.convoy = new Convoy(road, seed);
     for (const vehicle of this.vehicles) vehicle.speed = this.freeSpeed(vehicle);
   }
 
-  /** Every vehicle that can be seen and hit: the fleet, then the bus. */
+  /** Every vehicle that can be seen and hit: the fleet, the bus, then the convoy. */
   get everyVehicle(): readonly Vehicle[] {
-    return this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles;
+    const special = this.bus ? [this.bus.vehicle, ...this.convoy.vehicles] : this.convoy.vehicles;
+    return [...this.vehicles, ...special];
   }
 
   /** Where a vehicle is drawn and can be hit, in metres along the road. */
@@ -96,7 +104,8 @@ export class Traffic {
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
       for (const direction of DIRECTIONS) this.drive(direction, riders);
-      this.bus?.step(STEP_SECONDS, riders, this.vehicles, letsIn);
+      this.bus?.step(STEP_SECONDS, riders, [...this.vehicles, ...this.convoy.vehicles], letsIn);
+      this.convoy.step(STEP_SECONDS, riders, this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles, letsIn);
       for (const vehicle of this.vehicles) this.bus?.moveOver(STEP_SECONDS, vehicle, riders);
       this.leftoverSeconds -= STEP_SECONDS;
     }
@@ -141,9 +150,10 @@ export class Traffic {
 
   private drive(direction: 1 | -1, riders: readonly RoadUser[]): void {
     const lane = this.vehicles.filter((vehicle) => vehicle.direction === direction && vehicle.isOnRoad);
-    const accelerations = lane.map((vehicle) => this.accelerationOf(vehicle, lane, riders));
-    lane.forEach((vehicle, index) => {
-      const acceleration = accelerations[index]!;
+    const inOrder = [...lane].sort((one, other) => one.place - other.place);
+    const accelerations = new Map(inOrder.map((vehicle, index) => [vehicle, this.accelerationOf(vehicle, inOrder, index, riders)]));
+    lane.forEach((vehicle) => {
+      const acceleration = accelerations.get(vehicle)!;
       const speed = Math.max(vehicle.speed + acceleration * STEP_SECONDS, 0);
       vehicle.place += ((vehicle.speed + speed) / 2) * STEP_SECONDS;
       vehicle.speed = speed;
@@ -153,7 +163,7 @@ export class Traffic {
   }
 
   /** Follows the Intelligent Driver Model of Treiber et al. 2000 behind whatever is in the way. */
-  private accelerationOf(vehicle: Vehicle, lane: readonly Vehicle[], riders: readonly RoadUser[]): number {
+  private accelerationOf(vehicle: Vehicle, inOrder: readonly Vehicle[], index: number, riders: readonly RoadUser[]): number {
     const { acceleration, length, width } = KINDS[vehicle.kind];
     const { place, speed, direction } = vehicle;
     let wanted = Math.min((this.freeSpeed(vehicle) - speed) / SPEED_RESPONSE_SECONDS, acceleration);
@@ -164,11 +174,20 @@ export class Traffic {
       const wantedGap = STANDING_GAP + Math.max(speed * HEADWAY_SECONDS + closing, 0);
       wanted = Math.min(wanted, acceleration * (1 - (wantedGap / gap) ** 2));
     };
-    for (const other of lane) if (other !== vehicle) keepBehind(other.place - place, KINDS[other.kind].length / 2, other.speed);
+    for (let next = index + 1; next < inOrder.length; next++) {
+      const other = inOrder[next]!;
+      if (other.place - place > SIGHT) break;
+      keepBehind(other.place - place, KINDS[other.kind].length / 2, other.speed);
+    }
     const bus = this.bus?.vehicle;
     if (bus?.isOnRoad && Math.abs(bus.d - vehicle.d) < (width + KINDS.bus.width) / 2) {
       const busS = alongRoad(this.road, bus.direction, bus.place);
       keepBehind(placeOf(this.road, direction, busS) - place, KINDS.bus.length / 2, bus.speed * direction);
+    }
+    for (const scooter of this.convoy.vehicles) {
+      if (!scooter.isOnRoad || Math.abs(scooter.d - vehicle.d) >= (width + KINDS.scooter.width) / 2) continue;
+      const scooterS = alongRoad(this.road, scooter.direction, scooter.place);
+      keepBehind(placeOf(this.road, direction, scooterS) - place, KINDS.scooter.length / 2, scooter.speed * direction);
     }
     for (const rider of riders) {
       if (Math.abs(rider.d - vehicle.d) > width / 2 + (rider.isDown ? SIDE_ROOM_WHEN_DOWN : SIDE_ROOM)) continue;
@@ -185,6 +204,7 @@ export class Traffic {
       if (riders.some((rider) => Math.abs(rider.s - s) < OUT_OF_SIGHT)) continue;
       if (lane.some((other) => Math.abs(other.place - place) < ENTRY_HEADWAY)) continue;
       if (this.bus?.vehicle.isOnRoad && Math.abs(this.bus.s - s) < ENTRY_HEADWAY) continue;
+      if (this.convoy.vehicles.some((scooter) => scooter.isOnRoad && Math.abs(this.convoy.sOf(scooter) - s) < ENTRY_HEADWAY)) continue;
       Object.assign(vehicle, { place, drift: 0, isOnRoad: true, isBraking: false });
       vehicle.speed = this.freeSpeed(vehicle);
       return;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FINISH_MARGIN, type Road } from "../sim/road/road";
+import { createTeaPickers, type Standing } from "./tea-pickers";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
 
 const CHUNK_LENGTH = 70;
@@ -13,6 +14,10 @@ const PATH_SPACING = 34;
 const PATH_WIDTH = 1.6;
 const PAD_CLEARANCE = 7;
 const BANK_REACH = 24;
+/** Pickers share a mesh for this many metres of road. */
+const PICKER_STRETCH = 280;
+const PICKER_SHARE = 0.4;
+const PICKER_DISTANCES = [8, 20] as const;
 
 const LEAF_GREENS = [0x6f9142, 0x7c9b4b, 0x65853d, 0x86a354].map((hex) => new THREE.Color(hex));
 
@@ -85,6 +90,33 @@ function hedgeGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+/** Small groups on the footpaths between the hedges. */
+function pickersOf(road: Road, terrain: Terrain): Standing[][] {
+  const random = seededRandom(53);
+  const groups: Standing[][] = [];
+  for (let path = PATH_SPACING / 2; path < road.length; path += PATH_SPACING) {
+    const group = (groups[Math.floor(path / PICKER_STRETCH)] ??= []);
+    for (const side of [-1, 1]) {
+      if (random() > PICKER_SHARE) continue;
+      const count = 1 + Math.floor(random() * 3);
+      const [nearest, farthest] = PICKER_DISTANCES;
+      const first = nearest + random() * (farthest - nearest);
+      for (let picker = 0; picker < count; picker++) {
+        const distance = first + picker * 1.9;
+        const at = path - distance * 0.4 + (random() - 0.5) * 0.5;
+        const turn = random() * Math.PI * 2;
+        const stretch = 1 - side * distance * road.at(at).curvature;
+        const isOnStop = road.pads.some((pad) => pad.side === side && Math.abs(pad.s - at) < PAD_CLEARANCE);
+        if (stretch < 0.25 || isOnStop || road.teaShareAt(at) < 0.9) continue;
+        const { x, y, z } = road.toWorld(at, side * distance);
+        if (terrain.distanceToRoad(x, z) < distance - 2 || lawnShareAt(road, at, side * distance) > 0.25) continue;
+        group.push({ x, y: Math.max(y + bankAt(road, at, side * distance), terrain.heightAt(x, z)), z, turn });
+      }
+    }
+  }
+  return groups;
+}
+
 /** Rows of tea that follow the road over the slopes, with footpaths for the pickers. */
 export function plantTea(road: Road, terrain: Terrain): THREE.Group {
   const tea = new THREE.Group();
@@ -134,5 +166,6 @@ export function plantTea(road: Road, terrain: Terrain): THREE.Group {
       tea.add(mesh);
     }
   }
+  tea.add(...createTeaPickers(pickersOf(road, terrain)));
   return tea;
 }

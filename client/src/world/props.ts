@@ -7,6 +7,8 @@ import type { Building } from "../sim/road/route";
 import { bankAt, bankHeight, type RoadsidePad } from "./terrain";
 
 const SIGN_OFFSET = 5.6;
+/** Metres from the centre of the road to a warung or stall. */
+export const STALL_OFFSET = 8.4;
 /** Out of the way of a bike that pulls onto a forecourt. */
 const OPEN_SIGN_OFFSET = 6.4;
 const SHARP_BEND = 0.011;
@@ -40,8 +42,8 @@ function createLandmarks(road: Road, models: Models): THREE.Group {
   place(models.gate, 28, 0, 0);
   place(models.arrivalGate, road.length - FINISH_MARGIN, 0, 0);
   for (const { s, side, stall } of lonelyStops(road.route)) {
-    if (stall) landmarks.add(mergeModels(road, [{ model: models.stalls.get(stall)!, s, d: side * 8.4, y: -0.1, turn: facingRoad(side) }]));
-    else place(models.warung, s, side * 8.4, facingRoad(side));
+    if (stall) landmarks.add(mergeModels(road, [{ model: models.stalls.get(stall)!, s, d: side * STALL_OFFSET, y: -0.1, turn: facingRoad(side) }]));
+    else place(models.warung, s, side * STALL_OFFSET, facingRoad(side));
   }
   for (let s = 60; s < road.length - 60; s++) {
     const isBend = (at: number) => Math.abs(road.at(at).curvature) >= SHARP_BEND;
@@ -116,7 +118,7 @@ function fieldsOf(road: Road, run: RoadsidePad[]): (Field & { isUphill: boolean 
     if (along.length === 0) return [];
     const from = Math.min(...along) - PLANT_CLEARANCE;
     const to = Math.max(...along) + PLANT_CLEARANCE;
-    return [{ side, from, to, isUphill: road.cliffShareAt((from + to) / 2, side) > 0.5 }];
+    return [{ side, from, to, isUphill: road.cliffShareAt((from + to) / 2, side) > 0.5 && road.flatShareAt((from + to) / 2, side) < 0.5 }];
   });
 }
 
@@ -209,6 +211,12 @@ export interface Item {
   paint?: number;
 }
 
+/** Model files hold small whole numbers, which cannot be moved far from the origin. */
+function inFloats(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.Float32BufferAttribute {
+  const numbers = Array.from({ length: attribute.count * 3 }, (_, index) => attribute.getComponent(Math.floor(index / 3), index % 3));
+  return new THREE.Float32BufferAttribute(numbers, 3);
+}
+
 /** Many models in one mesh, so a whole place costs one draw call. */
 export function mergeModels(road: Road, items: Item[]): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = [];
@@ -225,8 +233,8 @@ export function mergeModels(road: Road, items: Item[]): THREE.Mesh {
       const tint = replaced[name] === undefined ? color : new THREE.Color(replaced[name]);
       const source: THREE.BufferGeometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry;
       const part = new THREE.BufferGeometry();
-      part.setAttribute("position", source.getAttribute("position").clone());
-      part.setAttribute("normal", source.getAttribute("normal").clone());
+      part.setAttribute("position", inFloats(source.getAttribute("position")));
+      part.setAttribute("normal", inFloats(source.getAttribute("normal")));
       const colors = Array.from({ length: source.getAttribute("position").count }, () => [tint.r, tint.g, tint.b]).flat();
       part.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
       parts.push(part.applyMatrix4(node.matrixWorld).applyMatrix4(placement));
@@ -429,7 +437,7 @@ function createRiceTerraces(road: Road, run: RoadsidePad[], models: Models): THR
     new THREE.Mesh(mergeGeometries(earth), leafMaterial()),
     new THREE.Mesh(mergeGeometries(water), mirror),
     rice,
-    mergeModels(road, huts),
+    ...(huts.length ? [mergeModels(road, huts)] : []),
   ];
 }
 
@@ -443,7 +451,7 @@ function createTeaField(road: Road, run: RoadsidePad[], models: Models): THREE.O
   const huts: Item[] = [];
   for (const { side, from, to, isUphill } of fieldsOf(road, run)) {
     const ground = (s: number, distance: number) => {
-      const bank = bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side));
+      const bank = bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side), road.flatShareAt(s, side));
       const slope = isUphill ? 0.42 * Math.max(distance - 6.4, 0) - 0.1 : bank;
       return Math.max(slope, bank);
     };
@@ -472,7 +480,7 @@ function createTeaField(road: Road, run: RoadsidePad[], models: Models): THREE.O
       }
     }
   }
-  return [new THREE.Mesh(mergeGeometries(field), leafMaterial()), mergeModels(road, huts)];
+  return [new THREE.Mesh(mergeGeometries(field), leafMaterial()), ...(huts.length ? [mergeModels(road, huts)] : [])];
 }
 
 const HOUSE_COLORS = [0xd9cba6, 0x8fb7a6, 0xd9a58a, 0xa9bccb, 0xd8c072];
@@ -483,7 +491,7 @@ function createVillage(road: Road, run: RoadsidePad[], models: Models): THREE.Ob
   run.forEach(({ s, side }, index) => {
     const spot = { s, y: -0.1, turn: facingRoad(side) };
     if (index === 1) items.push({ ...spot, model: models.guardPost, d: side * 8.2 });
-    else if (index === 4) items.push({ ...spot, model: models.warung, d: side * 8.4 });
+    else if (index === 4) items.push({ ...spot, model: models.warung, d: side * STALL_OFFSET });
     else {
       const wall = HOUSE_COLORS[index % HOUSE_COLORS.length]!;
       items.push({ ...spot, model: models.house, d: side * between(10, 10.4), wall });

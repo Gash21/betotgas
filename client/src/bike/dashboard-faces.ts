@@ -263,6 +263,33 @@ const wideScreen: Face = {
   },
 };
 
+const UTILITY_DIAL: Dial = { x: 184, y: 186, radius: 146, from: Math.PI * 0.78, to: Math.PI * 2.22, labelRadius: 100, labelSize: 36 };
+/** Rugged commercial utility cluster: round analog speedometer beside a bold gear indicator and fuel bar. */
+const utilityCluster: Face = {
+  width: 0.19,
+  height: 0.11,
+  corners: [[-0.095, -0.055, 0.018], [0.095, -0.055, 0.018], [0.095, 0.055, 0.018], [-0.095, 0.055, 0.018]],
+  draw(pen, shown) {
+    drawScale(pen, UTILITY_DIAL);
+    write(pen, "km/h", 184, 286, 28, "#9aa7ad");
+    write(pen, String(shown.kilometresPerHour), 184, 246, 56, INK, "800");
+    drawNeedle(pen, UTILITY_DIAL, shown.kilometresPerHour, -22, 9);
+    pen.fillStyle = "#2c3236";
+    pen.beginPath();
+    pen.arc(184, 186, 18, 0, Math.PI * 2);
+    pen.fill();
+    drawArrow(pen, 396, 46, -1, shown.isLeftLit);
+    drawArrow(pen, 540, 46, 1, shown.isRightLit);
+    drawRevs(pen, shown.revs, [362, 114, 214, 34]);
+    pen.fillStyle = "#181d20";
+    pen.fillRect(362, 126, 108, 124);
+    if (shown.gear !== undefined) write(pen, String(shown.gear), 416, 190, 120, AMBER, "800");
+    if (shown.time) write(pen, shown.time, 526, 158, 38, INK);
+    drawFuel(pen, shown, 480, 198, 12);
+    drawLamps(pen, shown, 404, 298, 66);
+  },
+};
+
 /** Compact sport-underbone cluster with a prominent high-revving rev counter and shift lamp. */
 const revCluster: Face = {
   width: 0.176,
@@ -304,11 +331,74 @@ const revCluster: Face = {
   },
 };
 
+const SPEED_DIAL: Dial = { x: 132, y: 160, radius: 120, from: Math.PI * 0.75, to: Math.PI * 2.25, labelRadius: 80, labelSize: 30 };
+const REV_DIAL: Dial = { ...SPEED_DIAL, x: 508 };
+
+function drawRevDial(pen: Pen, dial: Dial, { bars, lit, redFrom }: NonNullable<Shown["revs"]>): void {
+  const angleOf = (bar: number) => dial.from + ((dial.to - dial.from) * bar) / bars;
+  pen.save();
+  pen.translate(dial.x, dial.y);
+  pen.strokeStyle = RED;
+  pen.lineWidth = 8;
+  pen.beginPath();
+  pen.arc(0, 0, dial.radius - 4, angleOf(redFrom), dial.to);
+  pen.stroke();
+  for (let bar = 0; bar <= bars; bar += 2) {
+    const angle = angleOf(bar);
+    pen.save();
+    pen.rotate(angle);
+    pen.fillStyle = INK;
+    pen.fillRect(dial.radius - 20, -3, 20, 6);
+    pen.restore();
+    write(pen, String(bar / 2), Math.cos(angle) * dial.labelRadius, Math.sin(angle) * dial.labelRadius, dial.labelSize, INK);
+  }
+  pen.rotate(angleOf(lit));
+  pen.fillStyle = RED;
+  pen.beginPath();
+  for (const [along, across] of [[-22, -7], [dial.radius - 8, -2], [dial.radius - 8, 2], [-22, 7]] as const) pen.lineTo(along, across);
+  pen.fill();
+  pen.restore();
+}
+
+/** Two round dials with needles, as on a street bike of the nineties, and the lamps between them. */
+const twinDials: Face = {
+  width: 0.2,
+  height: 0.1,
+  corners: [[-0.1, -0.05, 0.014], [0.1, -0.05, 0.014], [0.1, 0.05, 0.014], [-0.1, 0.05, 0.014]],
+  draw(pen, shown) {
+    drawScale(pen, SPEED_DIAL);
+    write(pen, "km/h", 132, 212, 26, INK);
+    if (shown.time) write(pen, shown.time, 132, 262, 34, "#9aa7ad");
+    drawNeedle(pen, SPEED_DIAL, shown.kilometresPerHour, -22, 7);
+    if (shown.revs) drawRevDial(pen, REV_DIAL, shown.revs);
+    drawFuel(pen, shown, 452, 246, 14);
+    pen.fillStyle = "#2c3236";
+    for (const { x, y } of [SPEED_DIAL, REV_DIAL]) {
+      pen.beginPath();
+      pen.arc(x, y, 16, 0, Math.PI * 2);
+      pen.fill();
+    }
+    for (const [x, way, isLit] of [[291, -1, shown.isLeftLit], [349, 1, shown.isRightLit]] as const) {
+      pen.save();
+      pen.translate(x, 36);
+      pen.scale(0.75, 0.75);
+      drawArrow(pen, 0, 0, way, isLit);
+      pen.restore();
+    }
+    if (shown.gear !== undefined) write(pen, String(shown.gear), 320, 108, 92, AMBER, "800");
+    drawHighBeam(pen, 320, 180, shown.isHighBeam);
+    drawEngineLamp(pen, 320, 232, shown.hasStalled);
+    drawSlideLamp(pen, 320, 286, shown.isSliding);
+  },
+};
+
 const FACES: Readonly<Record<string, Face>> = {
   matic: dialAndLcd,
   "matic-sport": dialAroundLcd,
   adventure: wideScreen,
   "ayam-jago": revCluster,
+  niaga: utilityCluster,
+  raja: twinDials,
 };
 
 export function faceOf(bike: string, hasSteplessGearbox: boolean): Face {

@@ -1,3 +1,4 @@
+import "@fontsource/kaushan-script/latin-400.css";
 import { BusHorn } from "../../audio/bus-horn";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
@@ -6,6 +7,7 @@ import { warns } from "../../sim/traffic/bus";
 import { ContactWatch } from "../../sim/traffic/contact";
 import { drivenLength, Traffic, type RoadUser } from "../../sim/traffic/traffic";
 import { busSignals } from "./bus-signals";
+import { convoyBlink } from "./convoy-view";
 import { FleetView } from "./fleet-view";
 import { PLACES_MESSAGE, SharedTraffic } from "./shared-traffic";
 
@@ -36,6 +38,7 @@ function mount(game: Game): void {
   const contacts = new ContactWatch();
   const busHorn = new BusHorn();
   let warningSeconds = 0;
+  let convoyBlinkSeconds = 0;
   let traffic: Traffic;
   let shared: SharedTraffic;
   let view: FleetView | null = null;
@@ -99,9 +102,11 @@ function mount(game: Game): void {
     if (message) game.roomMessages.send(PLACES_MESSAGE, message);
 
     traffic.update(seconds, ridersOf(game), !shared.isFollowing(now));
+    const isConvoySignaling = traffic.convoy.isSignalingLeft && game.screen === "ride";
+    convoyBlinkSeconds = isConvoySignaling ? convoyBlinkSeconds + seconds : 0;
     const vehicles = traffic.everyVehicle;
     const places = vehicles.map((vehicle) => traffic.shownAt(vehicle));
-    view.update(vehicles, places, game.stage.camera.position, signalBus(seconds));
+    view.update(vehicles, places, game.stage.camera.position, signalBus(seconds), isConvoySignaling && convoyBlink(convoyBlinkSeconds));
     if (game.screen !== "ride") {
       contacts.reset();
       return;

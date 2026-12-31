@@ -35,11 +35,21 @@ test("two in five vehicles on Puncak are trucks, half of them box trucks, in eve
   for (const room of ROOMS) {
     const fleet = createFleet(PUNCAK, room);
     expect(createFleet(PUNCAK, room)).toEqual(fleet);
-    const shareOf = (kind: VehicleKind) => fleet.filter((vehicle) => vehicle.kind === kind).length / fleet.length;
-    expect(shareOf("truck")).toBeCloseTo(0.2, 5);
-    expect(shareOf("boxTruck")).toBeCloseTo(0.2, 5);
+    const countOf = (kind: VehicleKind) => fleet.filter((vehicle) => vehicle.kind === kind).length;
+    const shareOf = (kind: VehicleKind) => countOf(kind) / fleet.length;
+    // The last hand of each lane may be cut short.
+    for (const kind of ["truck", "boxTruck"] as const) expect(Math.abs(countOf(kind) - fleet.length / 5)).toBeLessThanOrEqual(2);
     expect(shareOf("angkot")).toBeGreaterThan(0.2);
     expect(shareOf("motorbike")).toBeGreaterThan(0.2);
+  }
+});
+
+test("both lanes on Puncak have a chicken truck and a pickup with pigs, in every room", () => {
+  for (const room of ROOMS) {
+    for (const direction of [1, -1]) {
+      const kinds = createFleet(PUNCAK, room).filter((vehicle) => vehicle.direction === direction).map(({ kind }) => kind);
+      expect(kinds).toEqual(expect.arrayContaining(["chickenTruck", "pigPickup"]));
+    }
   }
 });
 
@@ -79,12 +89,12 @@ test.each([1, -1] as const)("a rider at 43 km/h passes a truck in each lane in t
   }
 }, 30_000);
 
-test("a rider can overtake everything on Puncak along the centre line", () => {
+test.each([0, 1, 2])("a rider can overtake everything on Puncak along the centre line, third %i of the road", (third) => {
   for (const room of ROOMS.slice(0, 3)) {
     const traffic = new Traffic(PUNCAK, room);
     const watch = new ContactWatch();
     const overtaken = new Set<Vehicle>();
-    for (let s = 10; s < PUNCAK.length; s += 16 * FRAME) {
+    for (let s = 10 + (third * PUNCAK.length) / 3; s < ((third + 1) * PUNCAK.length) / 3; s += 16 * FRAME) {
       traffic.update(FRAME, [rider({ s, d: 0, speed: 16 })], true);
       const places = traffic.vehicles.map((vehicle) => traffic.shownAt(vehicle));
       if (watch.check({ ...startingState(s, 0), speed: 16 }, traffic.vehicles, places).crashes > 0) expect.fail(`${room} at ${s} m`);
@@ -139,7 +149,7 @@ test.each(ROADS)("vehicles slow down for the bends of $route.id", (road) => {
   expect(slowest).toBeLessThan(0.85);
 });
 
-test.each(["angkot", "truck", "boxTruck", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
+test.each(["angkot", "truck", "boxTruck", "chickenTruck", "pigPickup", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
   const { traffic, vehicle } = lonely(kind, 1);
   const ahead = rider({ s: 130, d: vehicle.d, speed: 3 });
   let hasBraked = false;

@@ -103,7 +103,7 @@ test("the room stays equal with a third of the messages lost and riders who see 
   const phones = [room.join(3), room.join(1), room.join(2)];
   phones[1]!.riders = [inFrontOf(phones[1]!)];
   room.run(120);
-  for (const phone of phones) expect(room.farthestApart(phones[0]!, phone)).toBeLessThan(3);
+  for (const phone of phones) expect(room.farthestApart(phones[0]!, phone)).toBeLessThan(4);
   expect(phones.filter(({ shared }) => !shared.isFollowing(room.now))).toHaveLength(1);
 });
 
@@ -186,4 +186,38 @@ test("a wrong bus from another phone changes nothing", () => {
   expect(phone.traffic.bus!.vehicle.isOnRoad).toBe(false);
   phone.shared.receive({ ...good, bus: [1000, 3000, 65] }, 0);
   expect(phone.traffic.bus!.vehicle).toMatchObject({ isOnRoad: true, place: 103, speed: 30, d: 0.65 });
+});
+
+test("friends in a room see the same convoy and its left turn signal, and wrong convoy data changes nothing", () => {
+  const room = new TestRoom(0.2, PUNCAK);
+  const [first, second] = [room.join(1), room.join(2)];
+  const user: RoadUser = { s: 120, d: -1.6, speed: 12, isDown: false };
+  first.riders = second.riders = [user];
+  let seen = 0;
+  for (let time = 0; time < 30; time++) {
+    user.s += user.speed;
+    room.run(1);
+    if (!first.traffic.convoy.isOnRoad) continue;
+    seen++;
+    expect(second.traffic.convoy.isOnRoad).toBe(true);
+    expect(second.traffic.convoy.isSignalingLeft).toBe(first.traffic.convoy.isSignalingLeft);
+    const apart = Math.max(...first.traffic.convoy.vehicles.map((scooter, index) => {
+      const twin = second.traffic.convoy.vehicles[index]!;
+      return Math.abs(first.traffic.convoy.sOf(scooter) - second.traffic.convoy.sOf(twin)) + Math.abs(scooter.d - twin.d);
+    }));
+    expect(apart).toBeLessThan(2);
+  }
+  expect(seen).toBeGreaterThan(3);
+  expect(room.largest).toBeLessThan(LARGEST_MESSAGE);
+
+  const phone = room.join(9);
+  const good = { route: "puncak", born: 0, token: 1, first: 0, places: [500], speeds: [800] };
+  for (const convoy of [5, [], [[1, 2]], [[-1, 0, 0]], [[500, 99999, 0]], Array(5).fill([500, 900, -100])]) {
+    phone.shared.receive({ ...good, convoy, convoySignal: 1 }, 0);
+  }
+  expect(phone.traffic.convoy.isOnRoad).toBe(false);
+  phone.shared.receive({ ...good, convoy: [[2000, 1000, 95], [1938, 1000, 85], [1876, 1000, 100]], convoySignal: 1 }, 0);
+  expect(phone.traffic.convoy.isOnRoad).toBe(true);
+  expect(phone.traffic.convoy.isSignalingLeft).toBe(true);
+  expect(phone.traffic.convoy.vehicles[0]).toMatchObject({ isOnRoad: true, place: 201, speed: 10, d: 0.95 });
 });

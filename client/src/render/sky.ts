@@ -15,6 +15,9 @@ const MOUNTAIN_RADIUS = 296;
 /** Radians from the summit to where the slope meets the horizon. */
 const MOUNTAIN_REACH = 0.95;
 const MOUNTAIN_SEGMENTS = 72;
+const SKYLINE_SEGMENTS = 360;
+/** The green that forest keeps through kilometres of air. */
+const FOREST_FAR = 0x3f5a50;
 
 const glsl = (values: THREE.Vector3 | THREE.Color) => `vec3(${values.toArray().map((value) => value.toFixed(5)).join(", ")})`;
 
@@ -174,16 +177,32 @@ function createMountain(air: Air, { bearing, rise }: NonNullable<RouteSpec["moun
   return mountain;
 }
 
+/** The measured hills of a place, dark with forest, in front of the rows of haze. */
+function createSkyline(air: Air, rises: NonNullable<RouteSpec["skyline"]>) {
+  const peaks = Array.from({ length: SKYLINE_SEGMENTS + 1 }, (_, segment) => {
+    const at = ((segment % SKYLINE_SEGMENTS) / SKYLINE_SEGMENTS) * rises.length;
+    const index = Math.floor(at);
+    const rise = THREE.MathUtils.lerp(rises[index]!, rises[(index + 1) % rises.length]!, at - index);
+    const trees = 0.5 * Math.sin(segment * 2.1) + 0.3 * Math.sin(segment * 5.3);
+    return [Math.PI - (segment / SKYLINE_SEGMENTS) * Math.PI * 2, 2 + Math.tan(rise) * MOUNTAIN_RADIUS + trees] as const;
+  });
+  const color = new THREE.Color(air.ridges[2]).lerp(new THREE.Color(FOREST_FAR), 0.6);
+  const hills = createSilhouette(air, MOUNTAIN_RADIUS, -40, color, peaks);
+  hills.renderOrder = -5;
+  return hills;
+}
+
 /** Follows the camera, so the horizon never gets closer. */
 export class Sky extends THREE.Group {
   private readonly dome: ReturnType<typeof createDome>;
   private readonly ridges: ReturnType<typeof createSilhouette>[];
 
   /** The dome reads `haze` every frame, so it can change colour. */
-  constructor(air: Air, mountain?: RouteSpec["mountain"], haze = air.haze) {
+  constructor(air: Air, mountain?: RouteSpec["mountain"], haze = air.haze, skyline?: RouteSpec["skyline"]) {
     super();
     this.dome = createDome(air, haze);
-    this.ridges = [...(mountain ? [createMountain(air, mountain)] : []), ...RIDGES.map((_, index) => createRidge(air, index))];
+    const far = skyline ? [createSkyline(air, skyline)] : mountain ? [createMountain(air, mountain)] : [];
+    this.ridges = [...far, ...RIDGES.map((_, index) => createRidge(air, index))];
     this.add(this.dome, ...this.ridges);
     this.traverse((node) => (node.frustumCulled = false));
   }

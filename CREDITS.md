@@ -5,6 +5,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Asset | Author | Source | Licence | Changes |
 |---|---|---|---|---|
 | Barlow and Barlow Condensed fonts | The Barlow Project Authors | <https://github.com/jpt/barlow> | SIL OFL 1.1 | None |
+| Kaushan Script font, on the back of the trucks | Pablo Impallari and Igino Marini | <https://github.com/googlefonts/KaushanScript> | SIL OFL 1.1 | None |
 | Exhaust loops, `client/src/audio/recordings/single-cylinder.mp3` | richwise | [Single Cylinder Motorcycle](https://freesound.org/s/361407/), from the preview file | CC0 1.0 | Single firings cut out, filtered and rebuilt into ten loops at five engine speeds |
 | Weight of a falling bike, `client/src/audio/recordings/crash.mp3` | mickyman5000 | [Car_Door_Hit](https://freesound.org/s/340539/), from the preview file | CC0 1.0 | Slowed down and mixed with the four below and a synthesized thump |
 | Crunch, in the same file | squareal | [Car Crash](https://freesound.org/s/237375/), from the preview file | CC0 1.0 | The hit cut out, slowed down and filtered |
@@ -13,7 +14,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Slide over the road, in the same file | dslrguide | [Scraping Stone](https://freesound.org/s/321488/), from the preview file | CC0 1.0 | Filtered and built into a loop |
 | Crickets, `client/src/audio/recordings/cricket.mp3` | TRP | [200906 Cricket, single close loud](https://freesound.org/s/568820/), from the preview file | CC0 1.0 | Two parts cut out, low sounds filtered away, mixed to mono |
 | Road shapes, `client/src/content/routes/shapes` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0, which also covers the files in that folder | One section cut out, smoothed and turned into bends |
-| Places and names of the six other landmark models in `client/src/content/routes/puncak.ts`, and the outlines behind `resto_lereng` and `pos_polisi` in `models/src` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road, then moved farther from or closer to it. The models are our own |
+| Places and names of the landmark models in `client/src/content/routes/puncak.ts`, the junctions to Taman Safari and Gunung Mas, and the outlines behind `resto_rindu_alam` and `pos_polisi` in `models/src` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road, then moved farther from or closer to it. The models are our own |
 | Place of the landmarks and of Masjid Atta'awun in `client/src/content/routes/puncak.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The model is our own, sized after the outline |
 | Place of the landmarks and of the Cemoro Sewu gate in `client/src/content/routes/lawu.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/copyright> | ODbL 1.0 | Measured along the road. The gate stands 10 m farther from the road, and its model is our own |
 | Shore of the Selorejo reservoir, `client/src/content/routes/shapes/selorejo_water.ts` | © OpenStreetMap contributors | <https://www.openstreetmap.org/way/38187147> | ODbL 1.0 | Northern arms cut off, shifted with the road shape and simplified |
