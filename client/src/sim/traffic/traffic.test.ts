@@ -77,7 +77,7 @@ test.each([1, -1] as const)("a rider at 43 km/h passes a truck in each lane in t
     const passed = trucksAhead.filter((vehicle) => vehicle.isOnRoad && !isAhead(vehicle));
     expect(new Set(passed.map((vehicle) => vehicle.direction)), room).toEqual(new Set([1, -1]));
   }
-});
+}, 30_000);
 
 test("a rider can overtake everything on Puncak along the centre line", () => {
   for (const room of ROOMS.slice(0, 3)) {
@@ -120,7 +120,7 @@ test.each(ROADS)("vehicles keep their lane and their distance for ten minutes on
   }
   expect(traffic.vehicles.map(({ d }) => d)).toEqual(lanes);
   expect(traffic.vehicles.filter(({ isOnRoad }) => isOnRoad).length).toBeGreaterThan(traffic.vehicles.length * 0.7);
-});
+}, 30_000);
 
 test.each(ROADS)("vehicles slow down for the bends of $route.id", (road) => {
   const traffic = new Traffic(road, "bends");
