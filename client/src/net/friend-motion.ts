@@ -1,7 +1,6 @@
 import { RideFlag, type NetworkRideState } from "./codec";
+import { SEND_INTERVAL_MS } from "./send-clock";
 
-/** How often a phone sends its ride. The sequence number counts these, so it tells when a state was sent. */
-const SEND_INTERVAL_MS = 100;
 /** A friend rides on at full speed for this long without news, then rolls to a stop. */
 const FULL_SPEED_MS = 1000;
 const ROLL_OUT_MS = 1000;
@@ -87,7 +86,7 @@ export class FriendMotion {
   poseAt(now: number): FriendPose {
     const { latest, error } = this;
     const age = now - this.latestAt;
-    const sinceError = Math.max(now - this.receivedAt, 0);
+    const sinceError = now - this.receivedAt;
     const { seconds, share } = rollOut(age);
     const sidewaysAhead = Math.min(age, MAX_SIDEWAYS_PREDICTION_MS) / 1000;
     const s = latest.s + latest.speed * Math.cos(latest.heading) * seconds + error.s.at(sinceError);
@@ -109,7 +108,7 @@ export class FriendMotion {
   private ratesAt(now: number): { s: number; d: number; heading: number; lean: number } {
     const { latest, error } = this;
     const age = now - this.latestAt;
-    const sinceError = Math.max(now - this.receivedAt, 0);
+    const sinceError = now - this.receivedAt;
     const sideways = age < MAX_SIDEWAYS_PREDICTION_MS ? latest.speed * Math.sin(latest.heading) : 0;
     return {
       s: latest.speed * Math.cos(latest.heading) * rollOut(age).share + error.s.rateAt(sinceError),

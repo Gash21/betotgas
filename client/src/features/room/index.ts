@@ -4,6 +4,7 @@ import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { build, find, icon, showNotice, slots } from "../../game/shell";
 import { MAX_PLAYERS, RideFlag } from "../../net/codec";
+import { placeAt, SEND_INTERVAL_MS, SendClock } from "../../net/send-clock";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
 import { nextStep } from "./gathering";
@@ -11,7 +12,6 @@ import { createLobby } from "./lobby";
 import { Preparation } from "./preparation";
 import { checkRoute, rejoinAfterLoading, takeRejoin } from "./room-route";
 
-const SEND_INTERVAL_MS = 100;
 const SHARE_STEP = 0.05;
 const SHARE_REPEAT_MS = 2000;
 const INVITE = `<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c0-3.6 2.8-5.6 6.2-5.6s6.2 2 6.2 5.6M18.5 8v6M15.5 11h6"/>`;
@@ -25,7 +25,8 @@ const ROUTE_PROBLEMS = {
   moved: "Room ini udah ganti rute. Masuk lagi buat ikut.",
 };
 
-function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game): void {
+/** The ride was last worked out at `rodeAt`, and counts as sent at `moment`. */
+function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game, rodeAt: number, moment: number): void {
   const isPaused = document.hidden || screen === "pause";
   let flags = 0;
   if (input.frontBrake > 0.05 || input.rearBrake > 0.05) flags |= RideFlag.brake;
@@ -33,10 +34,11 @@ function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game
   if (ride.crashSecondsLeft > 0) flags |= RideFlag.crashed;
   if (isPaused) flags |= RideFlag.paused;
   if (ride.standing > 0.5) flags |= RideFlag.standing;
-  const { s, d, heading, lean, wheelie } = ride;
+  const { heading, lean, wheelie } = ride;
+  const speed = isPaused ? 0 : ride.speed;
   room.send({
-    flags, s, d, heading, lean, wheelie,
-    speed: isPaused ? 0 : ride.speed, steer: input.steer, gesture: 0, engine: telemetry.engineSpeed,
+    flags, ...placeAt({ ...ride, speed }, rodeAt, moment), heading, lean, wheelie, speed,
+    steer: input.steer, gesture: 0, engine: telemetry.engineSpeed,
   });
 }
 
@@ -181,9 +183,14 @@ export default {
     // The game shows its menu right after the features are mounted, so this has to wait for that.
     if (rejoinCode) queueMicrotask(() => game.start(rejoinCode));
 
-    game.onFrame((seconds, now) => friends.update(seconds, now));
+    const sendClock = new SendClock();
+    let rodeAt = 0;
+    game.onFrame((seconds, now) => {
+      rodeAt = now;
+      friends.update(seconds, now);
+    });
     setInterval(() => {
-      if (room && game.isPlaying) sendRide(room, game);
+      if (room && game.isPlaying) sendRide(room, game, rodeAt, sendClock.next(performance.now()));
       if (game.screen === "lobby") sendShare();
     }, SEND_INTERVAL_MS);
   },
