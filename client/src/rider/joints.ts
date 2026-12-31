@@ -52,6 +52,8 @@ const HANGING_STRETCH = 0.96;
 const HIPS_FORWARD = 0.1;
 const HIPS_BACK = 0.09;
 const HANGING_HIPS_BACK = 0.16;
+/** On a low seat under high bars, leaning ahead takes the shoulders down and away, so the hips move first. */
+const LOW_SEAT_HIPS_FORWARD = 0.14;
 /** The neck bends back as the chest goes down, so the head moves less than the collar. */
 const HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
 /** The head is drawn ahead of the shoulders, which makes a straight back look hunched. */
@@ -179,7 +181,7 @@ export class Joints {
 
   solve(pose: RiderPose, mayWave = true): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture, standsUpright = false, aim = 0 } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture, standsUpright = false, seatDrop = 0, aim = 0 } = pose;
     const tuck = posture?.tuck ?? 0;
     const { footDown, stride, strideLift, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
     const planted = eased(footDown) * (1 - standing);
@@ -195,6 +197,7 @@ export class Joints {
     const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE + aiming * AIM_TURN;
 
     position.torso.copy(rest.torso).addScaledVector(standsUpright ? UPRIGHT_HIP_SHIFT : STANDING_HIP_SHIFT, standing);
+    position.torso.y -= seatDrop * (1 - standing);
     position.torso.x += toRight * HIP_TO_INSIDE - planted * HIPS_TO_PLANTED_FOOT;
     for (const side of SIDES) {
       const hand = position[`hand_${side}`];
@@ -235,6 +238,13 @@ export class Joints {
         missing = Math.max(missing, position[`upper_arm_${side}`].distanceTo(position[`hand_${side}`]) - longestArm);
       }
       if (missing === 0) break;
+      if (seatDrop > 0) {
+        const room = position.torso.z - (rest.torso.z - LOW_SEAT_HIPS_FORWARD);
+        const moved = THREE.MathUtils.clamp(missing * 1.5, 0, Math.max(room, 0)) * (1 - standing);
+        position.torso.z -= moved;
+        for (const side of SIDES) this.carry(`thigh_${side}`);
+        missing = Math.max(missing - moved, 0);
+      }
       extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
     }
     this.carryWithChest("head");

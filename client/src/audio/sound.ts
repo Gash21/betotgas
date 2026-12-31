@@ -44,7 +44,7 @@ interface Voices extends Output {
   slide: SlideVoice;
 }
 
-/** Every sound is synthesized, except the crickets, and a four stroke single cylinder exhaust and a crash once their recordings have loaded. */
+/** Every sound is synthesized, except the crickets, cars and trucks, and an exhaust and a crash once their recordings have loaded. */
 export class Sound {
   private voices: Voices | null = null;
   private engine: EngineVoice | null = null;
