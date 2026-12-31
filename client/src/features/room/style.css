@@ -84,3 +84,19 @@ body[data-screen="lobby"] #hud > :not(#notice) { display: none; }
   #share { padding: 0; }
   #share span { display: none; }
 }
+
+/* Upright, the names stand under the small map, clear of the road. Beside the large map they would cover it in the cockpit. */
+@media (max-width: 480px) {
+  body:not(:has(#route-map.is-large)) #riders {
+    top: calc(var(--top) + 118px);
+    left: var(--left);
+    right: auto;
+    width: 150px;
+    grid-template-rows: repeat(5, auto);
+    column-gap: 8px;
+  }
+  body.is-cockpit:not(.is-droning):has(#route-map.is-large) #riders { display: none; }
+}
+@media (max-width: 480px) and (max-height: 600px) {
+  body:not(:has(#route-map.is-large)) #riders { width: 176px; grid-template-rows: repeat(3, auto); font-size: 0.8rem; line-height: 1.05; }
+}
