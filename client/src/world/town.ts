@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FINISH_MARGIN, TARMAC_HALF_WIDTH, type Road } from "../sim/road/road";
+import { personGeometry, SEAT_HEIGHT, type Placing } from "./people";
 import { facingRoad } from "./props";
 import { bankAt, ribbon, type Terrain } from "./terrain";
 import { isKeptClear, townOf, type Town } from "./town-stretch";
@@ -61,6 +62,11 @@ export class Shapes {
 
   box(width: number, height: number, depth: number, x: number, y: number, z: number, hex: number): void {
     this.add(unitBox.clone().scale(width, height, depth).translate(x, y, z), hex);
+  }
+
+  /** A shape that has its colours already, as `people.ts` makes them. */
+  addPainted(part: THREE.BufferGeometry): void {
+    this.parts.push(part.applyMatrix4(this.frame));
   }
 
   /** A flat board facing the front, for a door or a window. */
@@ -152,10 +158,36 @@ function scooter(shapes: Shapes, x: number, z: number, hex: number): void {
   shapes.box(0.62, 0.07, 0.07, x, 1.07, z + 0.45, STEEL);
 }
 
-export function person(shapes: Shapes, x: number, z: number, next: () => number): void {
-  shapes.box(0.3, 0.8, 0.2, x, 0.4, z, 0x2a2e38);
-  shapes.box(0.44, 0.62, 0.26, x, 1.11, z, pick(SHIRTS, next));
-  shapes.box(0.25, 0.27, 0.25, x, 1.57, z, 0xb9825c);
+/** One person, where the next shapes stand. One number from `next` settles the look, so the rest of the town stays put. */
+function person(shapes: Shapes, placing: Placing, next: () => number): void {
+  const own = random(Math.floor(next() * 2 ** 32));
+  // The first numbers of near seeds are alike.
+  own();
+  shapes.addPainted(personGeometry(placing, own));
+}
+
+/** What a few people do together on the pavement. The frame faces the road, so the road runs along X. */
+function pavementGroup(shapes: Shapes, next: () => number): void {
+  const members: { z: number; seed: number }[] = [];
+  // Draws as many numbers as the group of boxes did, so the bikes and houses after it stay where they were.
+  for (let one = 0; one < 1 + next() * 2; one++) members.push({ z: next() * 0.8, seed: Math.floor(next() * 2 ** 32) });
+  const own = random(members[0]!.seed);
+  own();
+  const [count, z] = [members.length, members[0]!.z];
+  const doing = own();
+  const way = own() < 0.5 ? -Math.PI / 2 : Math.PI / 2;
+  for (let one = 0; one < count; one++) {
+    const x = one * 0.75;
+    if (doing < 0.35) person(shapes, { x, z: z + one * 0.2, turn: way, pose: "walk" }, own);
+    // Face to face.
+    else if (doing < 0.6) person(shapes, { x: x * 1.3, z, turn: count > 1 ? (one % 2 ? -1 : 1) * (Math.PI / 2 - 0.3) : 0 }, own);
+    else if (doing < 0.75) {
+      shapes.box(0.4, SEAT_HEIGHT - 0.04, 0.32, x, (SEAT_HEIGHT - 0.04) / 2, z - 0.4, 0x2f5f8a);
+      person(shapes, { x, z: z - 0.4, turn: (own() - 0.5) * 0.5, pose: "sit" }, own);
+    } else person(shapes, { x, z, turn: (own() - 0.5) * 1.2 }, own);
+  }
+  // Now and then a child is with them.
+  if (own() < 0.2) person(shapes, { x: -0.6, z, turn: doing < 0.35 ? way : 0, pose: doing < 0.35 ? "walk" : "stand", isChild: true }, own);
 }
 
 /** A round crown on a thin trunk. */
@@ -275,7 +307,7 @@ function createStreets(road: Road, terrain: Terrain, shapes: Shapes, town: Town,
       place(s, d);
       // Parked with the back wheel to the road.
       if (roll < 0.18) for (let bike = 0; bike < 1 + next() * 3; bike++) scooter(shapes, bike * 0.75, -0.4, pick(BIKES, next));
-      else if (roll < 0.3) for (let one = 0; one < 1 + next() * 2; one++) person(shapes, one * 0.6, next() * 0.8, next);
+      else if (roll < 0.3) pavementGroup(shapes, next);
     }
     for (let s = town.start + (side > 0 ? 12 : 28); s < end; s += 32) {
       const d = side * 5.9;
@@ -285,6 +317,29 @@ function createStreets(road: Road, terrain: Terrain, shapes: Shapes, town: Town,
       lamp(shapes);
     }
   }
+}
+
+const FOUNTAIN = { s: 8388, d: -30 };
+/** Radians a second. */
+const RUNNING = 0.35;
+/** Metres from the middle of the fountain to the children who run round it. */
+const RING = 5.6;
+
+/** Children running round the fountain: one mesh that only turns, so it moves at no cost and has to stay out of the scenery. */
+export function createPlayground(road: Road, terrain: Terrain): { root: THREE.Object3D; update(seconds: number): void } | null {
+  if (!townOf(road)?.square) return null;
+  const { x, z } = road.toWorld(FOUNTAIN.s, FOUNTAIN.d);
+  const y = terrain.groundAt(x, z) + 0.08;
+  const next = random(53);
+  const children = [0, 0.7, 2.2, 3.1, 4.5].map((at) => {
+    const [across, along] = [Math.sin(at) * RING, Math.cos(at) * RING];
+    const rise = terrain.groundAt(x + across, z + along) + 0.08 - y;
+    return personGeometry({ x: across, y: rise, z: along, turn: at + Math.PI / 2, pose: "run", isChild: true }, next);
+  });
+  const root = new THREE.Mesh(mergeGeometries(children), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  root.name = "playground";
+  root.position.set(x, y, z);
+  return { root, update: (seconds) => (root.rotation.y = (root.rotation.y + seconds * RUNNING) % (Math.PI * 2)) };
 }
 
 const BANK_POINTS = [4.6, 5.8, 6.6, 7.5, 8.7];
@@ -310,6 +365,8 @@ function createPavements(road: Road, town: Town): THREE.Mesh {
 /** A sign, the mosque, and everything on the square that a visitor knows it by. */
 function createSquare(road: Road, terrain: Terrain, shapes: Shapes, outline: THREE.Vector2[]): THREE.Object3D[] {
   const next = random(41);
+  // For those who were not there before, so the trees, carts and umbrellas stay as they were.
+  const more = random(67);
   /** Stands the next shapes at metre `s`, `d` metres beside the road, facing it. */
   const place = (s: number, d: number, turn = 0) => {
     const { x, z } = road.toWorld(s, d);
@@ -353,7 +410,10 @@ function createSquare(road: Road, terrain: Terrain, shapes: Shapes, outline: THR
       shapes.box(1.8, 0.1, 0.5, 4, 0.45, 0, 0x8a5a32);
       shapes.box(1.8, 0.45, 0.08, 4, 0.75, -0.24, 0x8a5a32);
       for (const leg of [3.3, 4.7]) shapes.box(0.1, 0.45, 0.4, leg, 0.22, 0, STEEL);
-      if (next() < 0.7) person(shapes, 4, 0.6, next);
+      if (next() < 0.7) {
+        person(shapes, { x: 3.6, z: 0.02, pose: "sit" }, next);
+        if (s % 28 < 14) person(shapes, { x: 4.45, z: 0.02, pose: "sit" }, more);
+      }
     }
   }
   // Sellers with their carts along the pavement of the square.
@@ -363,7 +423,10 @@ function createSquare(road: Road, terrain: Terrain, shapes: Shapes, outline: THR
     for (const x of [-0.5, 0.5]) shapes.add(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 8).rotateX(Math.PI / 2).translate(x, 0.3, 0.45), 0x222426);
     shapes.box(0.06, 1.3, 0.06, 0, 1.9, 0, STEEL);
     shapes.add(new THREE.ConeGeometry(1.25, 0.55, 8).translate(0, 2.7, 0), pick(SHIRTS, next));
-    person(shapes, 1.2, 0, next);
+    // Behind the cart's end, over the food.
+    person(shapes, { x: 0.98, turn: -Math.PI / 2, pose: "sell" }, next);
+    // A buyer at every other cart.
+    if (s % 38 === 8070 % 38) person(shapes, { x: -0.1, z: 0.85, turn: Math.PI }, more);
   }
 
   // The apple in the middle of the square.
@@ -390,7 +453,7 @@ function createSquare(road: Road, terrain: Terrain, shapes: Shapes, outline: THR
   shapes.pane(1.2, 2, 7.5, 1, 2.75, GLASS);
 
   // The fountain in the play area, with its coloured jets.
-  const fountain = road.toWorld(8388, -30);
+  const fountain = road.toWorld(FOUNTAIN.s, FOUNTAIN.d);
   stand(fountain.x, fountain.z);
   shapes.add(new THREE.CylinderGeometry(4.6, 4.8, 0.45, 18).translate(0, 0.22, 0), 0xcfc8b8);
   shapes.add(new THREE.CylinderGeometry(4.1, 4.1, 0.05, 18).translate(0, 0.47, 0), 0x3f8fb8);
@@ -399,7 +462,12 @@ function createSquare(road: Road, terrain: Terrain, shapes: Shapes, outline: THR
     shapes.add(new THREE.ConeGeometry(0.14, 1.6, 5).translate(Math.sin(turn) * 3, 1.3, Math.cos(turn) * 3), [0xbfe8ff, 0xffd0e8, 0xfff0a8][jet % 3]!);
   }
   shapes.add(new THREE.ConeGeometry(0.35, 3.6, 7).translate(0, 2.3, 0), 0xdcf2ff);
-  for (let child = 0; child < 7; child++) person(shapes, Math.sin(child * 2) * 6, Math.cos(child * 2) * 6, next);
+  // Children and their parents about the fountain. Those who run round it are apart, as they move.
+  for (let one = 0; one < 7; one++) {
+    const turn = one * 0.9;
+    const [x, z] = [Math.sin(turn) * 7.4, Math.cos(turn) * 7.4];
+    person(shapes, { x, z, turn: turn + Math.PI + (one % 3) - 1, pose: one % 4 === 3 ? "walk" : "stand", isChild: one % 3 !== 2 }, next);
+  }
 
   // The name of the square, turned to the riders on their way to the finish.
   place(road.length - FINISH_MARGIN - 8, -11.5, -0.6);

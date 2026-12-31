@@ -68,6 +68,27 @@ test("the vehicles that cross on red move on screen in a settled world", () => {
   });
 }, BUILDING);
 
+test("children run round the fountain, outside the still scenery and on its ground", () => {
+  const world = new World(road, models);
+  const playground = world.root.getObjectByName("playground") as THREE.Mesh;
+  const scene = new THREE.Scene().add(world.root);
+  const view = {
+    camera: new THREE.Vector3(), drawDistance: 340, rearWheel: new THREE.Vector3(), rubs: [], s: 0, speed: 0,
+  };
+  scene.updateMatrixWorld();
+  const before = playground.matrixWorld.clone();
+  world.update(view, 1);
+  scene.updateMatrixWorld();
+
+  expect(playground.parent).toBe(world.root);
+  expect(playground.matrixWorld.equals(before)).toBe(false);
+  const position = playground.geometry.getAttribute("position");
+  for (let corner = 0; corner < position.count; corner += 7) {
+    const at = new THREE.Vector3().fromBufferAttribute(position, corner).applyMatrix4(playground.matrixWorld);
+    expect(at.y - world.groundHeight(at.x, at.z)).toBeGreaterThan(-0.2);
+  }
+}, BUILDING);
+
 test("the lamps still change colour in a settled world", () => {
   const world = new World(road, models);
   const lamps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];

@@ -20,7 +20,7 @@ import { Scenery } from "./scenery";
 import { Spray } from "./spray";
 import { plantTea } from "./tea";
 import { createSights } from "./sights";
-import { createTown } from "./town";
+import { createPlayground, createTown } from "./town";
 import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
 import { createWater } from "./water";
 
@@ -45,6 +45,7 @@ export class World {
   private readonly grillSmoke: GrillSmoke;
   private readonly crossTraffic: CrossTraffic;
   private readonly terrain: Terrain;
+  private readonly playground: ReturnType<typeof createPlayground>;
 
   constructor(private readonly road: Road, models: Models) {
     const terrain = createTerrain(road);
@@ -52,6 +53,7 @@ export class World {
     this.paragliders = new Paragliders(road);
     this.grillSmoke = new GrillSmoke(road);
     this.crossTraffic = createCrossTraffic(road);
+    this.playground = createPlayground(road, terrain);
     const clearance = clearOfFork(road);
     this.scenery.add(
       terrain.mesh, createRoadSurface(road, { clearance }), createPotholes(road), createGravel(road), plantRoadside(road, terrain, clearance),
@@ -64,6 +66,7 @@ export class World {
       this.scenery, this.rain.lines, this.spray.points, this.friction.root, this.paragliders.root, this.grillSmoke.points,
       this.crossTraffic.root,
     );
+    if (this.playground) this.root.add(this.playground.root);
   }
 
   groundHeight(x: number, z: number): number {
@@ -78,6 +81,7 @@ export class World {
     this.paragliders.update(seconds);
     this.grillSmoke.update(camera, seconds);
     this.crossTraffic.update(camera);
+    this.playground?.update(seconds);
     this.rain.update(camera, this.road.route.wetZone, s, seconds);
   }
 }
