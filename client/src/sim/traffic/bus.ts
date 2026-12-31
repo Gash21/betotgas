@@ -1,5 +1,6 @@
 import { BARRIER_OFFSET, type Road } from "../road/road";
 import { KINDS, randomFrom, type Vehicle } from "./fleet";
+import { lineToStopAt } from "./signals";
 import type { RoadUser } from "./traffic";
 
 /** The bus only runs the East Java roads. */
@@ -17,6 +18,10 @@ const STEER = 2;
 const ACCELERATION = 4;
 const HARDEST_BRAKING = 9;
 const PLANNED_BRAKING = 5;
+/** It aims this far before a stop line, as it is late to slow down. */
+const SHORT_OF_LINE = 1;
+/** From flat out it still clears the line before the yellow ends. */
+const LIGHT_BRAKING = 8;
 const STANDING_GAP = 3;
 const HEADWAY_SECONDS = 0.3;
 const RIDER_HALF_LENGTH = 0.95;
@@ -110,7 +115,7 @@ export class Bus {
   }
 
   /** One step of driving. It only sets out when `letsIn` is true. */
-  step(seconds: number, riders: readonly RoadUser[], vehicles: readonly Vehicle[], letsIn: boolean): void {
+  step(seconds: number, riders: readonly RoadUser[], vehicles: readonly Vehicle[], letsIn: boolean, clock: number): void {
     if (riders.length === 0 && !this.vehicle.isOnRoad) return;
     if (!this.vehicle.isOnRoad) {
       this.waitSeconds -= seconds;
@@ -122,7 +127,7 @@ export class Bus {
       ...vehicles.filter(({ isOnRoad }) => isOnRoad).map((vehicle) => obstacleOfVehicle(this.road, vehicle)),
     ];
     const line = this.lineFor(others);
-    this.drive(seconds, riders, others, line);
+    this.drive(seconds, riders, others, line, clock);
     this.steer(seconds, others, line);
     if (this.isGone(riders)) this.leave();
   }
@@ -192,7 +197,7 @@ export class Bus {
     return Math.min(chase, Math.max(forBend, next.speed + closing), FASTEST_BUS);
   }
 
-  private drive(seconds: number, riders: readonly RoadUser[], others: readonly Obstacle[], line: number): void {
+  private drive(seconds: number, riders: readonly RoadUser[], others: readonly Obstacle[], line: number, clock: number): void {
     const { vehicle } = this;
     let acceleration = Math.min((this.wantedSpeed(riders) - vehicle.speed) / 0.5, ACCELERATION);
     for (const other of others) {
@@ -204,6 +209,8 @@ export class Bus {
       const safe = Math.max(other.speed, 0) + Math.sqrt(2 * PLANNED_BRAKING * Math.max(gap, 0));
       acceleration = Math.min(acceleration, (safe - vehicle.speed) / 0.25);
     }
+    const stopIn = lineToStopAt(this.road, clock, 1, this.s + halfLength, vehicle.speed, LIGHT_BRAKING);
+    if (stopIn !== null) acceleration = Math.min(acceleration, (Math.sqrt(2 * PLANNED_BRAKING * Math.max(stopIn - SHORT_OF_LINE, 0)) - vehicle.speed) / 0.25);
     acceleration = Math.max(acceleration, -HARDEST_BRAKING);
     const speed = Math.max(vehicle.speed + acceleration * seconds, 0);
     vehicle.place += ((vehicle.speed + speed) / 2) * seconds;
