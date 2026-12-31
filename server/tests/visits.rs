@@ -49,6 +49,11 @@ async fn start_server(stats: Option<&Path>) -> Server {
 
 impl Server {
     async fn visit(&self, page: char, is_resumed: bool) -> Socket {
+        self.visit_page(&page.to_string().repeat(32), is_resumed)
+            .await
+    }
+
+    async fn visit_page(&self, page: &str, is_resumed: bool) -> Socket {
         let mut request = format!("ws://{}/ws/visit", self.game)
             .into_client_request()
             .unwrap();
@@ -59,7 +64,7 @@ impl Server {
         let (mut socket, _) = connect_async(request).await.unwrap();
         let hello = json!({
             "type": "hello", "version": 1, "visitor": "a".repeat(32),
-            "page": page.to_string().repeat(32), "resumed": is_resumed,
+            "page": page, "resumed": is_resumed,
         });
         send(&mut socket, hello).await;
         socket
@@ -111,7 +116,7 @@ async fn send(socket: &mut Socket, message: Value) {
 fn ride(route: &str, room: Value) -> Value {
     json!({
         "type": "ride", "number": 1, "route": route, "bike": "matic", "name": "Aris", "body": "male",
-        "room": room, "seconds": 30, "resumed": false,
+        "room": room, "seconds": 30, "crashes": 0, "finished": false, "resumed": false,
     })
 }
 
@@ -186,6 +191,8 @@ async fn a_reconnect_replaces_the_old_connection_without_new_events() {
     let mut new = server.visit('1', true).await;
     let mut resumed = ride("puncak", json!("ABC234"));
     resumed["resumed"] = json!(true);
+    resumed["crashes"] = json!(3);
+    resumed["finished"] = json!(true);
     server
         .live_until(|live| live["counts"]["in_menu"] == 1)
         .await;
@@ -197,6 +204,8 @@ async fn a_reconnect_replaces_the_old_connection_without_new_events() {
     while old.next().await.is_some_and(|message| message.is_ok()) {}
     let live = server.live_until(|_| true).await;
     assert_eq!(live["visitors"].as_array().unwrap().len(), 1);
+    assert_eq!(live["visitors"][0]["ride"]["crashes"], 3);
+    assert_eq!(live["visitors"][0]["ride"]["has_finished"], true);
     assert_eq!(event_names(&live), ["start", "arrive", "restart"]);
 }
 
@@ -219,6 +228,22 @@ async fn a_bad_message_ends_the_visit() {
         });
         closed.await.expect("the server hangs up");
     }
+}
+
+#[tokio::test]
+async fn one_address_cannot_take_every_place() {
+    let server = start_server(None).await;
+    let mut phones = Vec::new();
+    for number in 0..61 {
+        phones.push(server.visit_page(&format!("{number:032x}"), false).await);
+    }
+    let mut refused = phones.pop().unwrap();
+    let answer = timeout(Duration::from_secs(2), refused.next()).await;
+    assert!(answer.unwrap().unwrap().unwrap().is_close());
+    let live = server
+        .live_until(|live| live["counts"]["in_menu"] == 60)
+        .await;
+    assert_eq!(live["visitors"].as_array().unwrap().len(), 60);
 }
 
 #[tokio::test]

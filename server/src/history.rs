@@ -22,7 +22,12 @@ const DAY_SECONDS: i64 = 86_400;
 /// Names and addresses of players, which only events and open questions need.
 const PERSONAL_KEPT_SECONDS: i64 = 14 * DAY_SECONDS;
 const INTRUDERS_KEPT_SECONDS: i64 = 90 * DAY_SECONDS;
-const SAMPLES_KEPT_SECONDS: i64 = 400 * DAY_SECONDS;
+const COUNTS_KEPT_SECONDS: i64 = 400 * DAY_SECONDS;
+/// A flood pushes out old rows instead of filling the disk.
+const MOST_ROWS: i64 = 200_000;
+/// Reached only when a flood outruns the hourly cleaning. With pages of 4 KiB this is 512 MiB.
+const MAX_DATABASE_PAGES: u32 = 131_072;
+const CLEAN_INTERVAL_SECONDS: i64 = 3600;
 const REPORTED_DAYS: i64 = 30;
 const REPORTED_HOURS: i64 = 48;
 const RANKED_ROWS: u32 = 8;
@@ -192,8 +197,13 @@ impl History {
         connection.pragma_update(None, "journal_mode", "wal")?;
         connection.pragma_update(None, "synchronous", "normal")?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        connection.query_row(
+            &format!("PRAGMA max_page_count = {MAX_DATABASE_PAGES}"),
+            [],
+            |_| Ok(()),
+        )?;
         prepare(&mut connection)?;
-        clean(&connection, now)?;
+        clean(&connection, now, MOST_ROWS)?;
         let (entries, waiting) = sync_channel(WAITING_ENTRIES);
         thread::Builder::new()
             .name("history".into())
@@ -365,7 +375,7 @@ fn prepare(connection: &mut Connection) -> StoreResult<()> {
     Ok(())
 }
 
-fn clean(connection: &Connection, now: i64) -> rusqlite::Result<()> {
+fn clean(connection: &Connection, now: i64, most_rows: i64) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE visits SET address = NULL WHERE address IS NOT NULL AND last_seen_at < ?1",
         [now - PERSONAL_KEPT_SECONDS],
@@ -378,15 +388,23 @@ fn clean(connection: &Connection, now: i64) -> rusqlite::Result<()> {
         "DELETE FROM events WHERE at < ?1",
         [now - PERSONAL_KEPT_SECONDS],
     )?;
-    connection.execute(
-        "DELETE FROM samples WHERE at < ?1",
-        [now - SAMPLES_KEPT_SECONDS],
-    )?;
+    for (table, time) in [("samples", "at"), ("visits", "last_seen_at")] {
+        connection.execute(
+            &format!("DELETE FROM {table} WHERE {time} < ?1"),
+            [now - COUNTS_KEPT_SECONDS],
+        )?;
+    }
+    for table in ["events", "visits", "rides"] {
+        connection.execute(
+            &format!("DELETE FROM {table} WHERE id <= (SELECT max(id) FROM {table}) - ?1"),
+            [most_rows],
+        )?;
+    }
     Ok(())
 }
 
 fn write_entries(mut connection: Connection, waiting: &Receiver<Entry>) {
-    let mut cleaned_on = 0;
+    let mut clean_at = 0;
     while let Ok(first) = waiting.recv() {
         let mut latest = 0;
         let written = connection.transaction().and_then(|transaction| {
@@ -399,10 +417,9 @@ fn write_entries(mut connection: Connection, waiting: &Receiver<Entry>) {
             }
             transaction.commit()
         });
-        let day = latest / DAY_SECONDS;
-        let cleaned = if day > cleaned_on {
-            cleaned_on = day;
-            clean(&connection, latest)
+        let cleaned = if latest > clean_at {
+            clean_at = latest + CLEAN_INTERVAL_SECONDS;
+            clean(&connection, latest, MOST_ROWS)
         } else {
             Ok(())
         };
@@ -641,6 +658,33 @@ mod tests {
         assert_eq!(report.days[0].rides, 1);
         assert_eq!(report.days[0].mean_ride_seconds, 120.0);
         assert_eq!(count(&history, "SELECT count(*) FROM visits"), 1);
+    }
+
+    #[test]
+    fn a_flood_pushes_out_the_oldest_visits_with_their_rides() {
+        let folder = tempfile::tempdir().unwrap();
+        let history = History::open(folder.path(), NOW).unwrap();
+        for page in 1..=5 {
+            write_all(
+                &history,
+                [visit([page; 16], page, NOW), ride([page; 16], 1, true, NOW)],
+            );
+        }
+        let connection = Connection::open(&history.database).unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", true)
+            .unwrap();
+        clean(&connection, NOW, 2).unwrap();
+        for table in ["visits", "rides", "events"] {
+            assert_eq!(
+                count(&history, &format!("SELECT count(*) FROM {table}")),
+                2,
+                "{table}"
+            );
+        }
+        assert_eq!(count(&history, "SELECT min(visit_id) FROM rides"), 4);
+        clean(&connection, NOW + COUNTS_KEPT_SECONDS + 1, 2).unwrap();
+        assert_eq!(count(&history, "SELECT count(*) FROM visits"), 0);
     }
 
     #[test]

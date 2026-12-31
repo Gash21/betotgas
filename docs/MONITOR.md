@@ -20,9 +20,11 @@ Set the headers only behind a proxy that always writes them, since anyone can se
 | Data | Where | How long |
 |---|---|---|
 | Name and address of a player, events, errors in the game | `stats.db` | 14 days |
-| Random visitor number (hashed), device, city, country, rides with route, bike and length | `stats.db` | Until deleted |
+| Random visitor number (hashed), device, city, country, rides with route, bike and length | `stats.db` | 400 days |
 | How many people play, once a minute | `stats.db` | 400 days |
 | Addresses that look for holes, and the fake password each was given | `stats.db` | 90 days after the last try |
+
+Only the newest 200,000 events, visits and rides are kept, and `stats.db` never grows past 512 MiB, so a flood cannot fill the disk. One address adds at most 5000 of them a day, so it cannot push out what others did.
 
 A room code is shown while the room is open and never stored.
 
@@ -33,11 +35,11 @@ Each open page of the game holds one WebSocket at `/ws/visit`, also without a ro
 | Message from the phone | Meaning |
 |---|---|
 | `{"type":"hello","version":1,"visitor":"<32 hex>","page":"<32 hex>","resumed":false}` | Must be the first frame, within 30 seconds. The server answers `{"type":"welcome"}`, and the rest waits for that. `visitor` stays on the phone, `page` is new for each page load |
-| `{"type":"ride","number":1,"route":"puncak","bike":"matic","name":"Aris","body":"male","room":null,"seconds":0,"resumed":false}` | A ride started, or goes on after a lost connection. `number` counts the rides of this page |
+| `{"type":"ride","number":1,"route":"puncak","bike":"matic","name":"Aris","body":"male","room":null,"seconds":0,"crashes":0,"finished":false,"resumed":false}` | A ride started, or goes on after a lost connection. Waiting in the lobby is no ride. `number` counts the rides of this page |
 | `{"type":"crash"}`, `{"type":"finish"}`, `{"type":"menu"}` | What happened in that ride |
 | `{"type":"error","message":"..."}` | Something in the game broke, at most 200 characters |
 
-The server closes a socket after an invalid message, more than 60 frames in a minute or 20 seconds of silence. It pings every 5 seconds, which also measures the latency.
+The server closes a socket after an invalid message, more than 60 frames in a minute or 20 seconds of silence. One address can hold 60 of them. It pings every 5 seconds, which also measures the latency.
 
 ## Honeypot
 

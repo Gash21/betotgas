@@ -14,12 +14,11 @@ export default {
     };
     let screenBefore: Screen = game.screen;
 
-    game.events.on("start", startRide);
     game.events.on("crash", () => report.crash());
     game.events.on("leave", () => report.returnToMenu());
     game.events.on("screen", (screen) => {
       if (screen === "finish") report.finish();
-      if (screen === "ride" && screenBefore === "finish") startRide(game.roomCode);
+      if (screen === "ride" && screenBefore !== "pause") startRide(game.roomCode);
       screenBefore = screen;
     });
     window.addEventListener("error", ({ message, filename, lineno }) => {
