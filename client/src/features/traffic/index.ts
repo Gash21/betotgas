@@ -1,5 +1,6 @@
 import "@fontsource/kaushan-script/latin-400.css";
 import { BusHorn } from "../../audio/bus-horn";
+import { TrafficVoices } from "../../audio/traffic-voices";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { RideFlag } from "../../net/codec";
@@ -40,6 +41,7 @@ function mount(game: Game): void {
   const { road } = game;
   const contacts = new ContactWatch();
   const busHorn = new BusHorn();
+  const engines = new TrafficVoices();
   let warningSeconds = 0;
   let convoyBlinkSeconds = 0;
   let traffic: Traffic;
@@ -54,6 +56,10 @@ function mount(game: Game): void {
     shared = new SharedTraffic(traffic, road.route.id, drivenLength(road), Math.floor(Math.random() * TOKENS));
     shared.restart(performance.now(), Date.now());
     contacts.reset();
+  };
+  const silence = () => {
+    busHorn.update(false, 0, 0);
+    engines.silence();
   };
   /** The horn and lights of the bus while it comes up behind this rider or a friend. */
   const signalBus = (seconds: number) => {
@@ -93,13 +99,13 @@ function mount(game: Game): void {
     lastFrame = now;
     if (!game.isPlaying) {
       game.solids = [];
-      return void busHorn.update(false, 0, 0);
+      return silence();
     }
 
     const isAlone = game.roomCode === null;
     if (isAlone && game.rideSeconds < lastRideSeconds) startOver();
     lastRideSeconds = game.rideSeconds;
-    if (isAlone && game.screen === "pause") return void busHorn.update(false, 0, 0);
+    if (isAlone && game.screen === "pause") return silence();
 
     const hasFriends = game.friends.size > 0;
     if (gap > ASLEEP_MS || (hadFriends && !hasFriends)) shared.restart(now, Date.now());
@@ -114,6 +120,7 @@ function mount(game: Game): void {
     const places = vehicles.map((vehicle) => traffic.shownAt(vehicle));
     game.solids = solidsOf(vehicles, places);
     view.update(vehicles, places, game.stage.camera.position, signalBus(seconds), isConvoySignaling && convoyBlink(convoyBlinkSeconds));
+    engines.update(vehicles, places, game.ride, road);
     if (game.screen !== "ride") {
       contacts.reset();
       return;
