@@ -1,6 +1,6 @@
 .release { margin: 0; font-size: 0.85rem; opacity: 0.75; user-select: text; -webkit-user-select: text; }
-#settings > .release { order: 3; text-align: center; }
+#pause-extras > .release { order: 3; text-align: center; }
 
 @media (max-height: 460px) {
-  #settings > .release { grid-column: 1 / -1; }
+  #pause-extras > .release { grid-column: 1 / -1; }
 }

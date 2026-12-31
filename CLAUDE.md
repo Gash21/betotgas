@@ -31,7 +31,7 @@ Create `client/src/features/<name>/index.ts` with a default export that has `mou
 
 - Add elements to a place in `slots` from `game/shell.ts`, and keep the styles in the feature's own `style.css`.
 - Read `game.ride`, `game.input` and `game.friends`. Listen with `game.events.on` and `game.onFrame`.
-- Add a camera with `game.cameraViews`, and a pause menu entry with `slots.settings`.
+- Add a camera with `game.cameraViews`, a pause menu entry with `slots.pause`, and a choice on the settings screen with `slots.settings` and `game/setting-rows.ts`.
 - Set `isOffByDefault: true` while it is unfinished, and open the game with `?with=<name>` to try it.
 - Keep a choice on the phone with `defineSetting` from `game/settings.ts`.
 - Change the route with `chooseRoute` from `game/chosen-route.ts`, or `visitRoute` to follow a room. Both load the page again. `game/route-map.ts` draws the shape of a road.
