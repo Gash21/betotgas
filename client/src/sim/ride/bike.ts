@@ -1,4 +1,4 @@
-import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
+import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../road/road";
 import { brakePower, FRONT_WHEEL, HARDEST_BRAKE_USE, LOCKED_BRAKE_LOSS, nextHeat, nextLock, REAR_WHEEL } from "./brakes";
 import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
 import {
@@ -18,6 +18,8 @@ const HIGHSIDE_SLIDE = 0.7;
 /** Metres per second squared. Grass holds a fast bike back, but a bike that pulls away has to get out of it. */
 const VERGE_DRAG = { walking: 0.2, riding: 2.5 };
 const FULL_VERGE_DRAG_SPEED = 8;
+/** Metres per second squared. */
+const GRAVEL_DRAG = 0.5;
 /** Metres per second and per second squared at which the feet push the bike backwards. */
 const BACKING_SPEED = 1;
 const BACKING_PUSH = 1.5;
@@ -254,7 +256,9 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   }
 
   const point = road.at(state.s);
-  const grip = tuning.tyreGrip * road.gripAt(state.s, state.d);
+  const gripUnder = (shift: number) =>
+    tuning.tyreGrip * road.gripAt(state.s + shift * Math.cos(state.heading), state.d + shift * Math.sin(state.heading));
+  const steadyGrip = tuning.tyreGrip * road.steadyGripAt(state.s, state.d);
   const throttle = clamp(input.throttle, 0, 1);
   const steer = clamp(input.steer, -1, 1);
   const frontIsUp = state.wheelie > 0;
@@ -263,7 +267,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const { speed } = state;
   const isBackingUp = Boolean(input.isBackingUp) && speed <= 0 && throttle === 0 && !state.finished;
 
-  const leanLimit = Math.min(tuning.maxLean, Math.atan(grip * LEAN_GRIP_SHARE));
+  const leanLimit = Math.min(tuning.maxLean, Math.atan(steadyGrip * LEAN_GRIP_SHARE));
   const targetLean = steer * leanLimit * clamp(speed / 4, 0, 1) * (1 - 0.6 * clamp(state.wheelie / 0.4, 0, 1));
   const leanResponse = tuning.leanResponse * (1 - SPEED_SLOWS_LEAN * clamp(speed / TOP_SPEED, 0, 1));
   const leanAcceleration = leanResponse ** 2 * (targetLean - state.lean) - 1.9 * leanResponse * state.leanRate;
@@ -303,10 +307,12 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const frontBrake = frontLever * tuning.frontBrake * brakePower(state.frontHeat);
   const rearBrake = rearLever * tuning.rearBrake * brakePower(state.rearHeat);
   const front = tyreForce(-frontBrake, frontLoad, {
-    cornering, grip, lock: state.frontLock, sidewaysLoss: FRONT_WHEEL.sidewaysLoss,
+    cornering, grip: gripUnder(tuning.wheelbase / 2), lock: state.frontLock, sidewaysLoss: FRONT_WHEEL.sidewaysLoss,
     demandCost: 1 + LEANED_BRAKE_COST * Math.tan(Math.abs(lean)),
   });
-  const rear = tyreForce(drive - rearBrake, rearLoad, { cornering, grip, lock: state.rearLock, sidewaysLoss: REAR_WHEEL.sidewaysLoss });
+  const rear = tyreForce(drive - rearBrake, rearLoad, {
+    cornering, grip: gripUnder(-tuning.wheelbase / 2), lock: state.rearLock, sidewaysLoss: REAR_WHEEL.sidewaysLoss,
+  });
   // The brakes only hold a wheel that stands still, however hard they are pulled.
   const frontGripUse = speed > 0 ? front.gripUse : 0;
   const rearGripUse = speed > 0 ? rear.gripUse : 0;
@@ -317,10 +323,11 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const frontSlide = nextSlide(state.frontSlide, frontGripUse);
   const rearSlide = nextSlide(state.rearSlide, rearGripUse, rearBrake > drive ? BRAKED_REAR_RESPONSE : SLIDE_RESPONSE);
 
-  const isOnVerge = Math.abs(state.d) > TARMAC_HALF_WIDTH;
+  const surface = road.surfaceAt(state.s, state.d);
+  const looseDrag = surface === "verge" ? vergeDrag(speed, standing) : surface === "gravel" ? GRAVEL_DRAG : 0;
   const coasting =
     tuning.rollingDrag + tuning.airDrag * speed ** 2 * (1 + standing * (STANDING_AIR_DRAG - 1)) +
-    (isFreewheeling ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? vergeDrag(speed, standing) : 0);
+    (isFreewheeling ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + looseDrag;
   const slope = -GRAVITY * point.grade * Math.cos(state.heading);
   const isHeldStill = speed === 0 && drive + slope <= coasting + frontLever + rearLever;
   const riddenSpeed = isHeldStill
