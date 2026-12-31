@@ -5,6 +5,7 @@ Betot Gas uses no outside models or textures. Add a row here before adding any o
 | Asset | Author | Source | Licence | Changes |
 |---|---|---|---|---|
 | Barlow and Barlow Condensed fonts | The Barlow Project Authors | <https://github.com/jpt/barlow> | SIL OFL 1.1 | None |
+| Kaushan Script font, on the back of the trucks | Pablo Impallari and Igino Marini | <https://github.com/googlefonts/KaushanScript> | SIL OFL 1.1 | None |
 | Exhaust loops, `client/src/audio/recordings/single-cylinder.mp3` | richwise | [Single Cylinder Motorcycle](https://freesound.org/s/361407/), from the preview file | CC0 1.0 | Single firings cut out, filtered and rebuilt into ten loops at five engine speeds |
 | Weight of a falling bike, `client/src/audio/recordings/crash.mp3` | mickyman5000 | [Car_Door_Hit](https://freesound.org/s/340539/), from the preview file | CC0 1.0 | Slowed down and mixed with the four below and a synthesized thump |
 | Crunch, in the same file | squareal | [Car Crash](https://freesound.org/s/237375/), from the preview file | CC0 1.0 | The hit cut out, slowed down and filtered |

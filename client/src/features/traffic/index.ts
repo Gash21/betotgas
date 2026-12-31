@@ -1,3 +1,4 @@
+import "@fontsource/kaushan-script/latin-400.css";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { RideFlag } from "../../net/codec";

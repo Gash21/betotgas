@@ -43,6 +43,15 @@ test("two in five vehicles on Puncak are trucks, half of them box trucks, in eve
   }
 });
 
+test("both lanes on Puncak have a chicken truck and a pickup with pigs, in every room", () => {
+  for (const room of ROOMS) {
+    for (const direction of [1, -1]) {
+      const kinds = createFleet(PUNCAK, room).filter((vehicle) => vehicle.direction === direction).map(({ kind }) => kind);
+      expect(kinds).toEqual(expect.arrayContaining(["chickenTruck", "pigPickup"]));
+    }
+  }
+});
+
 test("a truck is one of the first two vehicles of a lane on Puncak, and one of any five in a row, in every room", () => {
   for (const room of ROOMS) {
     for (const direction of [1, -1]) {
@@ -139,7 +148,7 @@ test.each(ROADS)("vehicles slow down for the bends of $route.id", (road) => {
   expect(slowest).toBeLessThan(0.85);
 });
 
-test.each(["angkot", "truck", "boxTruck", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
+test.each(["angkot", "truck", "boxTruck", "chickenTruck", "pigPickup", "motorbike"] as const)("a %s follows a slow rider without touching", (kind) => {
   const { traffic, vehicle } = lonely(kind, 1);
   const ahead = rider({ s: 130, d: vehicle.d, speed: 3 });
   let hasBraked = false;
