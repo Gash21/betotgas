@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use axum::{
+    Extension,
     extract::{
         Path, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -13,6 +14,8 @@ use tokio::{sync::mpsc, time::timeout};
 
 use crate::{
     SharedRooms,
+    caller::CallerDetails,
+    monitor::Monitor,
     protocol::{
         RejectReason, ServerMessage, is_room_code, parse_join, parse_ride_state, parse_room_message,
     },
@@ -27,6 +30,8 @@ const SILENCE_TIMEOUT: Duration = Duration::from_secs(30);
 pub async fn open(
     Path(code): Path<String>,
     State(rooms): State<SharedRooms>,
+    Extension(monitor): Extension<Monitor>,
+    caller: CallerDetails,
     upgrade: WebSocketUpgrade,
 ) -> Response {
     if !is_room_code(&code) {
@@ -35,10 +40,16 @@ pub async fn open(
     upgrade
         .max_message_size(MAX_FRAME_BYTES)
         .max_frame_size(MAX_FRAME_BYTES)
-        .on_upgrade(move |socket| serve_player(socket, code, rooms))
+        .on_upgrade(move |socket| serve_player(socket, code, rooms, monitor, caller))
 }
 
-async fn serve_player(mut socket: WebSocket, code: String, rooms: SharedRooms) {
+async fn serve_player(
+    mut socket: WebSocket,
+    code: String,
+    rooms: SharedRooms,
+    monitor: Monitor,
+    caller: CallerDetails,
+) {
     let (outbox, mut pending) = mpsc::channel(OUTBOX_MESSAGES);
     let joined = match timeout(JOIN_TIMEOUT, socket.recv()).await {
         Ok(Some(Ok(Message::Text(text)))) => {
@@ -49,6 +60,7 @@ async fn serve_player(mut socket: WebSocket, code: String, rooms: SharedRooms) {
     let id = match joined {
         Ok(id) => id,
         Err(reason) => {
+            monitor.report_rejected(reason.name(), &caller);
             let rejection = ServerMessage::Rejected { reason }.to_json();
             let _ = socket.send(Message::text(rejection)).await;
             let _ = socket.close().await;

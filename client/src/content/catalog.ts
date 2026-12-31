@@ -37,6 +37,8 @@ export interface BikeFit {
   rightFootrest: Point;
   /** Set on a flat floor, where a rider stands straight up, and aims along a straight road, instead of crouching on the pegs. */
   standsUpright?: boolean;
+  /** Metres the seat is lower than the usual 0.77, as on a chopper. */
+  seatDrop?: number;
   /** Set `turnsWithBars` when the model's instruments sit on the handlebar instead of the body. */
   dashboard: { position: Point; tilt: number; turnsWithBars?: boolean };
   plate: { position: Point; tilt: number };

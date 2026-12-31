@@ -35,6 +35,8 @@ export interface RiderPose {
   standing: number;
   /** Stands straight up, as on the flat floor of a scooter. */
   standsUpright?: boolean;
+  /** Metres the seat is lower than the one the body was drawn on. */
+  seatDrop?: number;
   /** From 0 with both hands on the bars to 1 for a rider who stands upright and aims along the road. */
   aim?: number;
   /** Radians the bike leans, positive to the right. */
@@ -83,6 +85,8 @@ let sharedPrint: THREE.Mesh | undefined;
 export class RiderView {
   readonly root = new THREE.Group();
   private readonly eye = new THREE.Object3D();
+  /** Metres the cockpit view moves the eyes back. */
+  eyesBack = 0;
   private readonly neck: THREE.Vector3;
   private readonly joints: Joints;
   private readonly head = new THREE.Group();
@@ -187,7 +191,7 @@ export class RiderView {
   private hideShoulders(): void {
     if (!this.isCockpit) return;
     for (const side of SIDES) {
-      swingBehindEye(this.bones[BONES.indexOf(`upper_arm_${side}`)]!, this.joints.position[`lower_arm_${side}`], this.eye.position.z);
+      swingBehindEye(this.bones[BONES.indexOf(`upper_arm_${side}`)]!, this.joints.position[`lower_arm_${side}`], this.eye.position.z + this.eyesBack);
     }
   }
 
@@ -226,7 +230,13 @@ export class RiderView {
     return materials;
   }
 
+  /** Where a point on the bike is, seen from the eyes before they move back or lean with the head. */
+  fromEyes({ x, y, z }: THREE.Vector3): THREE.Vector3 {
+    return new THREE.Vector3(x, y - this.eye.position.y, z - this.eye.position.z);
+  }
+
   eyePosition(target: THREE.Vector3): THREE.Vector3 {
-    return this.eye.getWorldPosition(target);
+    target.copy(this.eye.position).z += this.eyesBack;
+    return this.root.localToWorld(target);
   }
 }

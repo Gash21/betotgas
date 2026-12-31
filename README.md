@@ -49,6 +49,10 @@ flowchart TB
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to help, [docs/PLAN.md](docs/PLAN.md) for what is next and [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format.
 
+## What the game records
+
+The server keeps who plays, for how long and from where: the name you ride under and your address for 14 days, and after that only the device, city, route and bike. [docs/MONITOR.md](docs/MONITOR.md) lists all of it.
+
 ## Licence
 
 MIT. See [CREDITS.md](CREDITS.md) for outside work.
