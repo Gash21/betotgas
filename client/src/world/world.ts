@@ -3,6 +3,7 @@ import type { Models } from "../content/models";
 import type { Rub } from "../sim/ride/rub";
 import type { Road } from "../sim/road/road";
 import { Friction } from "./friction";
+import { createGravel } from "./gravel";
 import { plantRoadside } from "./planting";
 import { createPlazas } from "./plaza";
 import { createPotholes } from "./potholes";
@@ -34,7 +35,7 @@ export class World {
     const terrain = createTerrain(road);
     this.terrain = terrain;
     this.root.add(
-      terrain.mesh, createRoadSurface(road), createPotholes(road), plantRoadside(road, terrain), createProps(road, models),
+      terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
       createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), this.rain.lines, this.spray.points, this.friction.root,
     );
     splitLargeMeshes(this.root);

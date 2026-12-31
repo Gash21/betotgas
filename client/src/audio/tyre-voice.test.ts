@@ -31,6 +31,13 @@ test("a wet road hisses and only a dry one squeals", () => {
   expect(wet.hiss).toBeGreaterThan(dry.hiss);
 });
 
+test("gravel crunches under a tyre that grips, and never squeals", () => {
+  const rolling = levels({ surface: "gravel" });
+  expect(rolling.hiss).toBeGreaterThan(0.2);
+  expect(levels({ surface: "gravel", rearSlip: 0.8, gripUse: 1 })).toMatchObject({ squeal: 0 });
+  expect(levels({ surface: "gravel", speed: 0 }).hiss).toBe(0);
+});
+
 test("the squeal loops without a click", () => {
   const samples = squealSamples(24_000);
   const steps = Array.from(samples, (sample, index) => Math.abs(sample - samples.at(index - 1)!));

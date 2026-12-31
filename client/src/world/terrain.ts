@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
+import {
+  BARRIER_OFFSET, CENTER_LINE, EDGE_LINE_OFFSET, LINE_WIDTH, TARMAC_HALF_WIDTH, type Road, type RoadPoint,
+} from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
 
@@ -681,9 +683,12 @@ export function createRoadSurface(road: Road): THREE.Group {
   const worn = { color: (s: number, d: number) => [1, 1, 1, 0.55 + 0.45 * smoothstep(noise(s / 6, d + 100), 0.2, 0.6)] };
   const lines: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
-    lines.push(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), road.start, road.end, 2, worn));
+    lines.push(ribbon(road, strip(side * EDGE_LINE_OFFSET, LINE_WIDTH, 0.012), road.start, road.end, 2, worn));
   }
-  for (let s = Math.ceil(road.start / 8) * 8; s + 3 < road.end; s += 8) lines.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5, worn));
+  const { spacing, dash } = CENTER_LINE;
+  for (let s = Math.ceil(road.start / spacing) * spacing; s + dash < road.end; s += spacing) {
+    lines.push(ribbon(road, strip(0, LINE_WIDTH, 0.012), s, s + dash, 1.5, worn));
+  }
   add(mergeGeometries(lines), paint).renderOrder = -1;
 
   const zinc = { color: 0xd3d6d6, metalness: 0.35, roughness: 0.55 };
