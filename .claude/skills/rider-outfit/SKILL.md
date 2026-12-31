@@ -126,6 +126,7 @@ Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are
 - The head moves forward when the rider leans, so hair that hangs right in the rest pose sinks into the back. Look at the seated and the standing photo.
 - A glove is narrowest at the crease of the wrist, and its cuff is no wider than the palm. A wide cuff looks like a cup around the arm.
 - Bare hands put together from separate shapes look like clay. Fuse them with `smooth_add`, thin them out with `decimate`, and leave veins, tendons and creases to `client/src/rider/skin.ts`, which draws them on the material `skin` of hands and forearms.
+- A new helmet that the rider sees from inside gets a line in `client/src/content/helmet-views.ts`. Without one the cockpit view stays open.
 - End a sleeve flat at the wrist. A round end reaches into the hand and comes through the glove when the throttle is open.
 - The print on the back is a separate curved plane in `rider-view.ts`. Move it when the back of the jacket changes shape.
 - Give every `sweep`, `ellipse2d` and `sphere` its `segs`. Round caps on small rings and an unseen face cost hundreds of triangles.
