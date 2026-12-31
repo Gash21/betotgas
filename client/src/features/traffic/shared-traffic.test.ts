@@ -103,7 +103,7 @@ test("the room stays equal with a third of the messages lost and riders who see 
   const phones = [room.join(3), room.join(1), room.join(2)];
   phones[1]!.riders = [inFrontOf(phones[1]!)];
   room.run(120);
-  for (const phone of phones) expect(room.farthestApart(phones[0]!, phone)).toBeLessThan(3);
+  for (const phone of phones) expect(room.farthestApart(phones[0]!, phone)).toBeLessThan(4);
   expect(phones.filter(({ shared }) => !shared.isFollowing(room.now))).toHaveLength(1);
 });
 

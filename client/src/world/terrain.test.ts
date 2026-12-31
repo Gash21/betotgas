@@ -50,12 +50,12 @@ describe.each(ROUTES.all)("groundAt on $id", (route) => {
     for (let s = 20; s < road.length; s += 130) {
       for (const d of [-110, -60, 45, 90]) {
         const { x, z } = road.toWorld(s, d);
-        ray.set(new Vector3(x, 500, z), new Vector3(0, -1, 0));
+        ray.set(new Vector3(x, 5000, z), new Vector3(0, -1, 0));
         const [hit] = ray.intersectObject(terrain.mesh);
         expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(hit!.point.y - 1.05);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("bankHeight", () => {

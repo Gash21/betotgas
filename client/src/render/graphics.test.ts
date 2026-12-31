@@ -18,6 +18,7 @@ test("each step gives up exactly one thing", () => {
       quality.shadowSize !== before.shadowSize || quality.shadowReach !== before.shadowReach,
       quality.drawDistance !== before.drawDistance,
       quality.mirrorInterval !== before.mirrorInterval,
+      quality.hasMotionBlur !== before.hasMotionBlur,
     ];
     expect(changed.filter(Boolean)).toHaveLength(1);
   });
