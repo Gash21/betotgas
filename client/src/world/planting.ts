@@ -3,6 +3,7 @@ import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/ro
 import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
+import { isAtJunction, isInTown, isValleyView } from "./town-stretch";
 import { waterLand } from "./water-land";
 
 const CHUNK_LENGTH = 70;
@@ -122,6 +123,8 @@ function sizeOf({ geometry }: Plant): { height: number; radius: number } {
 /** Metres within which the water is a view to keep open, and the share of tall plants left in front of it. */
 const WATER_VIEW = 200;
 const TALL_PLANTS_BEFORE_WATER = 0.12;
+/** The share of tall plants left where the road looks down over a valley. */
+const TALL_PLANTS_BEFORE_VALLEY = 0.15;
 
 /** True where a plant would stand in the water, on the face of a dam, or in the way of the view of the water. */
 function isInWaterView(road: Road, s: number, d: number, isLow: boolean, random: () => number): boolean {
@@ -168,13 +171,18 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         const s = start + random() * length;
         const scale = size[0] + (size[1] - size[0]) * random();
         const isLow = height * scale < LOW_PLANT_HEIGHT;
+        // A town has paving and houses where the country has plants.
+        if (isInTown(road, s)) continue;
         const leafReach = radius * scale;
         const distance = Math.max(
           nearest + (farthest - nearest) * random() ** 1.5, leafReach + (isLow ? LOW_LEAF_EDGE : HIGH_LEAF_EDGE),
         );
+        // A side street keeps the plants off its tarmac.
+        if (distance < 27 && isAtJunction(road, s, side, 1 + leafReach / 2)) continue;
         const padReach = 5.5 + leafReach / 2;
         const isOnPad = road.pads.some((pad) => pad.side === side && Math.abs(pad.s - s) < padReach && distance < 14);
         if (!isLow && hidesTheView(road, s, side)) continue;
+        if (!isLow && isValleyView(road, s, side) && random() > TALL_PLANTS_BEFORE_VALLEY) continue;
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
         if (isInWaterView(road, s, side * distance, isLow, random)) continue;

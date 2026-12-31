@@ -5,7 +5,9 @@ const RUN_SPACING = 12;
 const STOPS_IN_PLACE = 3;
 
 /** A stop on its own has a warung. Three or more in a run make a place. */
-function stopRuns({ stops }: RouteSpec): Stop[][] {
+type Stops = Pick<RouteSpec, "stops">;
+
+function stopRuns({ stops }: Stops): Stop[][] {
   const runs: Stop[][] = [];
   for (const stop of [...stops].sort((a, b) => a.s - b.s || a.side - b.side)) {
     const run = runs.at(-1);
@@ -19,19 +21,19 @@ const PLACE_KINDS = ["rice", "tea", "village"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** The places of a route, which are rice, tea and a village in turn. */
-export function places(route: RouteSpec): { run: Stop[]; kind: PlaceKind }[] {
+export function places(route: Stops): { run: Stop[]; kind: PlaceKind }[] {
   return stopRuns(route)
     .filter((run) => run.length >= STOPS_IN_PLACE)
     .map((run, index) => ({ run, kind: PLACE_KINDS[index % PLACE_KINDS.length]! }));
 }
 
-export const lonelyStops = (route: RouteSpec): Stop[] => stopRuns(route).filter((run) => run.length < STOPS_IN_PLACE).flat();
+export const lonelyStops = (route: Stops): Stop[] => stopRuns(route).filter((run) => run.length < STOPS_IN_PLACE).flat();
 
 /** Metres of open roadside before and after a warung or a house. */
 const FRONT_HALF_LENGTH = 6;
 
 /** Where a warung, a stall or a village fronts the road. Rice and tea are fields, so the rail stays along them. */
-export function stopFrontages(route: RouteSpec, side: -1 | 1): Stretch[] {
+export function stopFrontages(route: Stops, side: -1 | 1): Stretch[] {
   const runs = [
     ...lonelyStops(route).map((stop) => [stop]),
     ...places(route).filter(({ kind }) => kind === "village").map(({ run }) => run),

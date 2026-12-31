@@ -5,13 +5,14 @@ import {
 } from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
+import { junctionsOf, townOf } from "./town-stretch";
 import { waterLand } from "./water-land";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
 /** Land farther from the road than this is past the draw distance, so it gets no triangles. */
 const DRAWN_REACH = 420;
-const NOT_DRAWN = { height: 0, distance: Infinity, tea: 0, lawn: 0 };
+const NOT_DRAWN = { height: 0, distance: Infinity, tea: 0, lawn: 0, built: 0 };
 const ROAD_SAMPLE_SPACING = 5;
 const RAIL_OFFSET = BARRIER_OFFSET + 0.35;
 const RAIL_BOTTOM = 0.38;
@@ -22,6 +23,11 @@ const FOREST = new THREE.Color(0x36452a);
 const TEA = new THREE.Color(0x66753a);
 const TEA_ROWS = new THREE.Color(0x7c9348);
 const LAWN = new THREE.Color(0x5d7a30);
+/** The yards and alleys between the houses of a town. */
+const YARD = new THREE.Color(0x77705e);
+/** Metres from the road where a town starts to give way to the hills, and how far the land lies below its streets. */
+const TOWN_REACH = [110, 240] as const;
+const TOWN_DEPTH = 0.7;
 /** Keeps the coarse hills under the lawn that is drawn beside the road. */
 const LAWN_DEPTH = 0.25;
 /** Metres of hillside in one tile of the tea texture. */
@@ -199,6 +205,9 @@ export function createTerrain(road: Road): Terrain {
   const stretches = stretchesOf(packed);
   const land = buildingLand(road);
   const lake = waterLand(road);
+  const town = townOf(road);
+  const townShare = (sample: number) =>
+    town ? smoothstep(road.start + sample * ROAD_SAMPLE_SPACING, town.start - 60, town.start + 60) : 0;
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let nearestSample = 0;
@@ -235,6 +244,7 @@ export function createTerrain(road: Road): Terrain {
       }
     }
     const { tea } = samples[nearestSample]!;
+    const built = townShare(nearestSample) * (1 - smoothstep(Math.sqrt(nearest), ...TOWN_REACH));
     const distance = Math.sqrt(nearest);
     const wild = smoothstep(distance, 20, 95);
     const garden = land.gardenAt(x, z);
@@ -246,9 +256,11 @@ export function createTerrain(road: Road): Terrain {
       cliffSum / weightSum,
     );
     const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
-    const ground = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    // A town lies level with its streets, well past the last house.
+    const rolling = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const ground = THREE.MathUtils.lerp(rolling, heightSum / weightSum - TOWN_DEPTH, built);
     const height = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
-    return { distance, tea: tea * (1 - lawn), lawn, height };
+    return { distance, tea: tea * (1 - lawn), lawn, height, built };
   };
 
   const distanceToRoad = (x: number, z: number) => {
@@ -304,12 +316,12 @@ export function createTerrain(road: Road): Terrain {
       const z = back + row * GRID_SPACING;
       const toRoad = distanceToRoad(x, z);
       isFar.push(toRoad > DRAWN_REACH);
-      const { height, distance, tea, lawn } = toRoad > DRAWN_REACH + 2 * GRID_SPACING ? NOT_DRAWN : surfaceAt(x, z);
+      const { height, distance, tea, lawn, built } = toRoad > DRAWN_REACH + 2 * GRID_SPACING ? NOT_DRAWN : surfaceAt(x, z);
       positions.push(x, height, z);
       uvs.push(x / TEA_TILE, z / TEA_TILE);
       teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
-      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea).lerp(LAWN, lawn);
+      color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea).lerp(LAWN, lawn).lerp(YARD, built * 0.6);
       colors.push(color.r, color.g, color.b);
     }
   }
@@ -814,7 +826,19 @@ export function createRoadSurface(road: Road): THREE.Group {
 
 /** The barrier between its openings. It starts and ends at a post. */
 export function railStretches(road: Road, side: number): Stretch[] {
-  const edges = [road.start, ...road.openings(side).flatMap(({ start, end }) => [start, end]), road.end];
+  const town = townOf(road);
+  // The rail is not drawn across a side street. The bike is still held to the road there.
+  const gaps: Stretch[] = [];
+  const wanted = [
+    ...road.openings(side),
+    ...junctionsOf(road).filter((at) => at.sides.includes(side as -1 | 1)).map(({ s, half }) => ({ start: s - half - 1, end: s + half + 1 })),
+  ].sort((a, b) => a.start - b.start);
+  for (const { start, end } of wanted) {
+    const last = gaps.at(-1);
+    if (last && start <= last.end) gaps[gaps.length - 1] = { start: last.start, end: Math.max(last.end, end) };
+    else gaps.push({ start, end });
+  }
+  const edges = [road.start, ...gaps.flatMap(({ start, end }) => [start, end]), road.end];
   const stretches = Array.from({ length: edges.length / 2 }, (_, index) => ({ start: edges[index * 2]!, end: edges[index * 2 + 1]! }));
   // The top of a dam has its own wall and fence, drawn with the water.
   const dam = road.route.water?.dam;
@@ -822,7 +846,11 @@ export function railStretches(road: Road, side: number): Stretch[] {
   const offDam = dam
     ? stretches.flatMap(({ start, end }) => [{ start, end: Math.min(end, atPost(dam.start)) }, { start: Math.max(start, atPost(dam.end)), end }])
     : stretches;
-  return offDam.filter(({ start, end }) => end > start);
+  // A town has a kerb and pavements instead of a barrier.
+  const offTown = town
+    ? offDam.flatMap(({ start, end }) => [{ start, end: Math.min(end, town.start) }, { start: Math.max(start, town.end), end }])
+    : offDam;
+  return offTown.filter(({ start, end }) => end > start);
 }
 
 const POSTS_PER_MESH = 60;

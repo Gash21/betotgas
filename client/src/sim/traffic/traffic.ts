@@ -1,5 +1,6 @@
 import type { Road } from "../road/road";
 import { Bus, BUS_ROUTES } from "./bus";
+import { Convoy } from "./convoy";
 import { createFleet, KINDS, type Vehicle, type VehicleKind } from "./fleet";
 
 const STEP_SECONDS = 1 / 60;
@@ -65,6 +66,8 @@ export class Traffic {
   readonly vehicles: Vehicle[];
   /** Null on the routes it does not drive. It is not one of `vehicles`. */
   readonly bus: Bus | null;
+  /** Group of 3-4 scooters riding ahead of the players. Not part of `vehicles`. */
+  readonly convoy: Convoy;
   private readonly limits: Record<VehicleKind, Record<1 | -1, Float64Array>>;
   private leftoverSeconds = 0;
 
@@ -76,16 +79,18 @@ export class Traffic {
     const truckLimits = limitsOf("truck");
     this.limits = {
       angkot: limitsOf("angkot"), truck: truckLimits, boxTruck: truckLimits, chickenTruck: truckLimits,
-      pigPickup: limitsOf("pigPickup"), motorbike: limitsOf("motorbike"), bus: limitsOf("bus"),
+      pigPickup: limitsOf("pigPickup"), motorbike: limitsOf("motorbike"), scooter: limitsOf("scooter"), bus: limitsOf("bus"),
     };
     this.vehicles = createFleet(road, seed);
     this.bus = BUS_ROUTES.includes(road.route.id) ? new Bus(road, seed) : null;
+    this.convoy = new Convoy(road, seed);
     for (const vehicle of this.vehicles) vehicle.speed = this.freeSpeed(vehicle);
   }
 
-  /** Every vehicle that can be seen and hit: the fleet, then the bus. */
+  /** Every vehicle that can be seen and hit: the fleet, the bus, then the convoy. */
   get everyVehicle(): readonly Vehicle[] {
-    return this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles;
+    const special = this.bus ? [this.bus.vehicle, ...this.convoy.vehicles] : this.convoy.vehicles;
+    return [...this.vehicles, ...special];
   }
 
   /** Where a vehicle is drawn and can be hit, in metres along the road. */
@@ -99,7 +104,8 @@ export class Traffic {
     this.leftoverSeconds += seconds;
     while (this.leftoverSeconds >= STEP_SECONDS) {
       for (const direction of DIRECTIONS) this.drive(direction, riders);
-      this.bus?.step(STEP_SECONDS, riders, this.vehicles, letsIn);
+      this.bus?.step(STEP_SECONDS, riders, [...this.vehicles, ...this.convoy.vehicles], letsIn);
+      this.convoy.step(STEP_SECONDS, riders, this.bus ? [...this.vehicles, this.bus.vehicle] : this.vehicles, letsIn);
       for (const vehicle of this.vehicles) this.bus?.moveOver(STEP_SECONDS, vehicle, riders);
       this.leftoverSeconds -= STEP_SECONDS;
     }
@@ -178,6 +184,11 @@ export class Traffic {
       const busS = alongRoad(this.road, bus.direction, bus.place);
       keepBehind(placeOf(this.road, direction, busS) - place, KINDS.bus.length / 2, bus.speed * direction);
     }
+    for (const scooter of this.convoy.vehicles) {
+      if (!scooter.isOnRoad || Math.abs(scooter.d - vehicle.d) >= (width + KINDS.scooter.width) / 2) continue;
+      const scooterS = alongRoad(this.road, scooter.direction, scooter.place);
+      keepBehind(placeOf(this.road, direction, scooterS) - place, KINDS.scooter.length / 2, scooter.speed * direction);
+    }
     for (const rider of riders) {
       if (Math.abs(rider.d - vehicle.d) > width / 2 + (rider.isDown ? SIDE_ROOM_WHEN_DOWN : SIDE_ROOM)) continue;
       keepBehind(placeOf(this.road, direction, rider.s) - place, RIDER_HALF_LENGTH, rider.speed * direction);
@@ -193,6 +204,7 @@ export class Traffic {
       if (riders.some((rider) => Math.abs(rider.s - s) < OUT_OF_SIGHT)) continue;
       if (lane.some((other) => Math.abs(other.place - place) < ENTRY_HEADWAY)) continue;
       if (this.bus?.vehicle.isOnRoad && Math.abs(this.bus.s - s) < ENTRY_HEADWAY) continue;
+      if (this.convoy.vehicles.some((scooter) => scooter.isOnRoad && Math.abs(this.convoy.sOf(scooter) - s) < ENTRY_HEADWAY)) continue;
       Object.assign(vehicle, { place, drift: 0, isOnRoad: true, isBraking: false });
       vehicle.speed = this.freeSpeed(vehicle);
       return;

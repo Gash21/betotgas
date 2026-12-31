@@ -26,6 +26,8 @@ export const slots = {
   settings: { sound: settingsSection("Suara"), controls: settingsSection("Kendali"), view: settingsSection("Tampilan") },
   /** Shown inside the pause menu. */
   pause: Object.assign(document.createElement("div"), { id: "pause-extras" }),
+  /** Shown with the results after the finish. */
+  finish: Object.assign(document.createElement("div"), { id: "finish-extras" }),
   screens: byId("screens"),
 };
 

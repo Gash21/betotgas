@@ -51,12 +51,16 @@ export class Friends {
   }
 
   receive(states: PlayerState[]): void {
+    const { road } = this.game;
     const now = performance.now();
-    for (const state of states) {
-      const friend = this.friends.get(state.id);
+    for (const sent of states) {
+      const friend = this.friends.get(sent.id);
       if (!friend) continue;
+      // A game without this fork keeps the friend on the road, at the matching place.
+      const isOnFork = Boolean(sent.flags & RideFlag.fork) && road.route.fork !== undefined;
+      const state = isOnFork ? { ...sent, s: road.forkPlace(sent.s) } : { ...sent, flags: sent.flags & ~RideFlag.fork };
       if (friend.motion) friend.motion.receive(state, now);
-      else friend.motion = new FriendMotion(state, now, this.game.road.end);
+      else friend.motion = new FriendMotion(state, now, road.end);
     }
   }
 
@@ -79,7 +83,7 @@ export class Friends {
         rearHeight: road.bumpHeight(pose.s - HALF_WHEELBASE, pose.d),
         isBraking: Boolean(pose.flags & RideFlag.brake),
         isFallen: Boolean(pose.flags & RideFlag.crashed),
-      }, road, seconds, stage.camera.position);
+      }, road, seconds, stage.camera.position, this.game.solids);
     }
   }
 

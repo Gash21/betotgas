@@ -19,8 +19,25 @@ export const BONES: readonly JointName[] = [...LIMBS, "torso", "chest", ...FINGE
 export type RestJoints = Record<JointName, THREE.Vector3>;
 
 const STANDING_HIP_SHIFT = new THREE.Vector3(0, 0.2, -0.02);
+/** Over the feet. Higher than any leg is long, so the legs end up nearly straight. */
+const UPRIGHT_HIP_SHIFT = new THREE.Vector3(0, 0.32, -0.33);
 const SEATED_LEAN = THREE.MathUtils.degToRad(8);
 const STANDING_LEAN = THREE.MathUtils.degToRad(20);
+const UPRIGHT_LEAN = THREE.MathUtils.degToRad(3);
+const UPRIGHT_BOW = 0.4;
+const UPRIGHT_ELBOW = new THREE.Vector3(0.12, -0.05, 0.05);
+/** Hands off the bars, as if aiming along the road: the left shoulder and foot ahead, the cheek down to the right. */
+const AIM_LEAN = THREE.MathUtils.degToRad(9);
+const AIM_TURN = -0.5;
+const AIM_HEAD_ROLL = -0.2;
+const AIM_HEAD_SHIFT = new THREE.Vector3(0.045, -0.11, -0.09);
+/** Both hands, seen from the right shoulder, in lengths of the arm. */
+const AIM_HANDS = { left: new THREE.Vector3(-0.14, 0.1, -1.02), right: new THREE.Vector3(-0.12, 0.02, -0.5) };
+const AIM_ELBOWS = { left: new THREE.Vector3(0.06, -0.16, 0), right: new THREE.Vector3(0.11, -0.14, 0.03) };
+/** Radians each hand rolls from the flat bar to an upright grip. */
+const AIM_ROLLS = { left: 1.9, right: -1.4 };
+const UPRIGHT_STRIDE = { left: -0.07, right: 0.11 };
+const AIM_BOW = 1.3;
 /** Seen from how the back is drawn. `curl` bends the chest forward at the waist, `stretch` is how straight the arms are. */
 const RELAXED = { lean: THREE.MathUtils.degToRad(-7), curl: THREE.MathUtils.degToRad(9), stretch: 0.87 };
 const TUCKED = { lean: THREE.MathUtils.degToRad(20), curl: THREE.MathUtils.degToRad(15), stretch: 0.8 };
@@ -55,13 +72,18 @@ const HEAD_STAYS_LEVEL = 0.55;
 const STANDING_HANGS_OUT = -0.8;
 
 /** Radians the wrist drops from a shut to a wide open throttle. */
-const THROTTLE_TWIST = 0.5;
+const THROTTLE_TWIST = 0.65;
 /** The elbow sinks along with the wrist instead of sticking out. */
 const THROTTLE_ELBOW = new THREE.Vector3(-0.055, -0.06, 0);
-/** Stretched fingers are longer than curled ones, so they slide out of the palm as they open. */
-const FINGERS_STRETCH = 0.032;
-const FINGERS_OPEN = 0.4;
+/** Metres the curled fingers move ahead as they open at the knuckles. */
+const FINGERS_STRETCH = 0.018;
+const FINGERS_OPEN = 0.9;
 const ACROSS = new THREE.Vector3(1, 0, 0);
+/** Metres the knuckles lie further back for every metre towards the end of the grip. */
+export const KNUCKLE_SLANT = 0.4;
+const KNUCKLE_LINE: Record<Side, THREE.Vector3> = {
+  left: new THREE.Vector3(1, 0, -KNUCKLE_SLANT).normalize(), right: new THREE.Vector3(1, 0, KNUCKLE_SLANT).normalize(),
+};
 const RESTING_HOLD: ControlHold = { leftFingers: 0, rightFingers: 0, throttle: 0, leftToe: 0, rightToe: 0 };
 
 /** Metres the ball of the foot stands to the left of the bike, and the ankle in front of the hips. */
@@ -148,7 +170,7 @@ export class Joints {
 
   solve(pose: RiderPose, mayWave = true): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture, standsUpright = false, aim = 0 } = pose;
     const tuck = posture?.tuck ?? 0;
     const { footDown, stride, strideLift, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
     const planted = eased(footDown) * (1 - standing);
@@ -159,9 +181,10 @@ export class Joints {
     const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
     const bend = THREE.MathUtils.clamp(bikeLean / FULL_LEAN, -1, 1);
     const toRight = bend * THREE.MathUtils.lerp(1, STANDING_HANGS_OUT, standing);
-    const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE;
+    const aiming = standsUpright ? eased(standing) * eased(aim) : 0;
+    const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE + aiming * AIM_TURN;
 
-    position.torso.copy(rest.torso).addScaledVector(STANDING_HIP_SHIFT, standing);
+    position.torso.copy(rest.torso).addScaledVector(standsUpright ? UPRIGHT_HIP_SHIFT : STANDING_HIP_SHIFT, standing);
     position.torso.x += toRight * HIP_TO_INSIDE - planted * HIPS_TO_PLANTED_FOOT;
     for (const side of SIDES) {
       const hand = position[`hand_${side}`];
@@ -172,13 +195,14 @@ export class Joints {
       turn[`hand_${side}`].setFromEuler(this.angles);
       this.placeFingers(side, hold[`${side}Fingers`]);
       position[`foot_${side}`].copy(pose[`${side}Foot`]).y += ANKLE_HEIGHT;
+      if (standsUpright) position[`foot_${side}`].z += UPRIGHT_STRIDE[side] * standing;
       turn[`foot_${side}`].setFromEuler(this.angles.set(hold[`${side}Toe`], 0, 0));
     }
 
     const armLength = this.armLength.upper + this.armLength.lower;
     const longestArm = armLength * LONGEST_REACH;
     const shoulderHeight = rest.upper_arm_left.y - rest.torso.y;
-    const lean = THREE.MathUtils.lerp(seatedLean, STANDING_LEAN, standing);
+    const lean = THREE.MathUtils.lerp(seatedLean, standsUpright ? THREE.MathUtils.lerp(UPRIGHT_LEAN, AIM_LEAN, aiming) : STANDING_LEAN, standing);
     const torsoRoll = planted * PLANTED_ROLL - toRight * TORSO_ROLL_TO_INSIDE;
     const leanTo = (angle: number) => {
       turn.torso.setFromEuler(this.angles.set(-angle, torsoTurn, torsoRoll));
@@ -204,17 +228,17 @@ export class Joints {
       extraLean = Math.min(extraLean + missing / shoulderHeight, MOST_EXTRA_LEAN);
     }
     this.carryWithChest("head");
-    const bowed = posture
-      ? THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT)
-      : standing;
+    const bowedByLean = THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT);
+    const bowed = standsUpright ? THREE.MathUtils.lerp(posture ? bowedByLean : 0, THREE.MathUtils.lerp(UPRIGHT_BOW, AIM_BOW, aiming), standing) : posture ? bowedByLean : standing;
     position.head.addScaledVector(HEAD_SHIFT, bowed);
     turn.head.setFromEuler(
-      this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look - raised * WAVE_LOOK, bikeLean * HEAD_STAYS_LEVEL),
+      this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look - raised * WAVE_LOOK, bikeLean * HEAD_STAYS_LEVEL + aiming * AIM_HEAD_ROLL),
     );
+    this.aim(aiming);
     this.raiseHand(raised, waveSwing);
 
     for (const side of SIDES) {
-      this.pole.lerpVectors(SEATED_ELBOW, TUCKED_ELBOW, tuck).lerp(STANDING_ELBOW, standing);
+      this.pole.lerpVectors(SEATED_ELBOW, TUCKED_ELBOW, tuck).lerp(standsUpright ? UPRIGHT_ELBOW : STANDING_ELBOW, standing).lerp(AIM_ELBOWS[side], aiming);
       if (side === "right") this.pole.addScaledVector(THROTTLE_ELBOW, hold.throttle * (1 - standing)).lerp(RAISED_ELBOW, raised);
       this.pole.x *= outward(side);
       this.reach(side, "upper_arm", "lower_arm", "hand", this.armLength);
@@ -234,7 +258,7 @@ export class Joints {
     const fingers = position[`fingers_${side}`].subVectors(rest[`fingers_${side}`], rest[`hand_${side}`]);
     fingers.z -= reach * FINGERS_STRETCH;
     fingers.applyQuaternion(hand).add(position[`hand_${side}`]);
-    turn[`fingers_${side}`].setFromAxisAngle(ACROSS, reach * FINGERS_OPEN).premultiply(hand);
+    turn[`fingers_${side}`].setFromAxisAngle(KNUCKLE_LINE[side], reach * FINGERS_OPEN).premultiply(hand);
   }
 
   /** Takes the left foot from the footrest to the road, out first and then down, so it clears the bike. */
@@ -247,6 +271,22 @@ export class Joints {
     foot.y = THREE.MathUtils.lerp(foot.y, ground + ankleHeight + strideLift, planted ** 2);
     foot.z = THREE.MathUtils.lerp(foot.z, this.position.torso.z - PLANTED_FOOT.ahead - stride, planted);
     this.turn.foot_left.slerp(this.gestureTurn.setFromAxisAngle(ACROSS, -TIPTOE), planted);
+  }
+
+  /** Takes both hands from the grips to where they would hold a rifle. */
+  private aim(aiming: number): void {
+    if (aiming === 0) return;
+    const { position, turn } = this;
+    const armLength = this.armLength.upper + this.armLength.lower;
+    position.head.addScaledVector(AIM_HEAD_SHIFT, aiming);
+    for (const side of SIDES) {
+      const shoulder = position[`upper_arm_${side}`];
+      const wanted = this.direction.copy(AIM_HANDS[side]).multiplyScalar(armLength).add(position.upper_arm_right);
+      wanted.sub(shoulder).clampLength(0, armLength * LONGEST_REACH).add(shoulder);
+      position[`hand_${side}`].lerp(wanted, aiming);
+      turn[`hand_${side}`].slerp(this.gestureTurn.setFromEuler(this.angles.set(0, 0, AIM_ROLLS[side])), aiming);
+      this.placeFingers(side);
+    }
   }
 
   /** Takes the right hand from the grip to beside the head. The body stays as if both hands held on. */
