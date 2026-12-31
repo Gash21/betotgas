@@ -28,8 +28,8 @@ export default {
     wheelRadius: 0.28,
     rightGrip: [0.32, 1.047, -0.21],
     rightFootrest: [0.19, 0.385, -0.05],
-    dashboard: { position: [0, 1.127, -0.396], tilt: -0.56 },
-    plate: { position: [0, 0.565, 1.002], tilt: 0.28 },
+    dashboard: { position: [0, 1.113, -0.384], tilt: -0.56 },
+    plate: { position: [0, 0.567, 1.008], tilt: -0.28 },
     suspension: {
       rake: 0.389,
       armPivot: [0.32, -0.21],

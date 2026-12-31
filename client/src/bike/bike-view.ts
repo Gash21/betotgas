@@ -13,6 +13,7 @@ import { Clock } from "./clock";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { ControlParts, type Controls } from "./controls";
 import { Dashboard } from "./dashboard";
+import { faceOf } from "./dashboard-faces";
 import { Lights } from "./lights";
 import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
@@ -107,7 +108,7 @@ export class BikeView {
   private readonly fit: BikeFit;
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
-  private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
+  private readonly plate = new TextPanel(0.23, 0.092, "#15181a", "#f4f1e6");
   private readonly dashboard: Dashboard;
   private readonly tank = new Tank();
   private readonly clock = new Clock();
@@ -133,9 +134,9 @@ export class BikeView {
     const { color, name } = look;
     const { fit, sound, tuning } = BIKES.get(look.bike);
     this.fit = fit;
-    this.dashboard = new Dashboard(0.14, 0.075, { ...sound, gears: tuning.hasSteplessGearbox ? 0 : tuning.gearSpeeds.length });
+    this.dashboard = new Dashboard(faceOf(look.bike, tuning.hasSteplessGearbox), { ...sound, gears: tuning.hasSteplessGearbox ? 0 : tuning.gearSpeeds.length });
     this.riderPose = restingRider(this.fit);
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.2 });
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.16, metalness: 0.25 });
     const fabric = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x9fb0b6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,

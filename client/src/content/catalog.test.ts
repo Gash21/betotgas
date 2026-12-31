@@ -47,3 +47,7 @@ test("every stall of a route has a model", () => {
 test("every bike has gears in order", () => {
   for (const { tuning } of BIKES.all) expect([...tuning.gearSpeeds].sort((a, b) => a - b)).toEqual(tuning.gearSpeeds);
 });
+
+test("every number plate faces up, towards the camera behind the bike", () => {
+  for (const { id, fit } of BIKES.all) expect(fit.plate.tilt, id).toBeLessThan(0);
+});
