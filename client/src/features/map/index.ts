@@ -37,11 +37,11 @@ export default {
         <button type="button" aria-label="Peta">
           <span class="ahead"><b></b><output></output></span>
           <span class="convoy" hidden><i class="own"></i></span>
+          <svg viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">
+            <path class="edge" d="${path}"/><path class="road" d="${path}"/><path class="ridden" d="${path}" pathLength="1"/>
+            <g></g>
+          </svg>
         </button>
-        <svg viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">
-          <path class="edge" d="${path}"/><path class="road" d="${path}"/><path class="ridden" d="${path}" pathLength="1"/>
-          <g></g>
-        </svg>
       </div>`);
     // The steering area covers the HUD, so a tap only reaches the map from here.
     slots.controls.append(map);
@@ -104,7 +104,10 @@ export default {
       for (const [id, friend] of game.friends) {
         const { onMap, onLine } = friends.get(id) ?? markFriend(id);
         if (isLarge) move(onMap, place(friend.s));
-        else onLine.style.left = `${(convoyPlace(s, friend.s) * 100).toFixed(1)}%`;
+        else {
+          const left = `${Math.round(convoyPlace(road.progress(s), road.progress(friend.s)) * 100)}%`;
+          if (onLine.style.left !== left) onLine.style.left = left;
+        }
       }
     });
   },

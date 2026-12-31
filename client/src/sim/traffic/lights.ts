@@ -5,10 +5,16 @@
 
 export type Light = "green" | "yellow" | "red";
 
-/** Metres along the route of the middle of each signalled junction or crossing, from OpenStreetMap. */
-export const SIGNALS: Readonly<Record<string, readonly number[]>> = {
+export interface Signal {
+  /** Metres along the route of the middle of the junction or crossing, from OpenStreetMap. */
+  s: number;
+  /** Metres before and after the middle where the stop lines are. */
+  stop: number;
+}
+
+export const SIGNALS: Readonly<Record<string, readonly Signal[]>> = {
   // Jalan Indragiri and Jalan Hasanuddin, Jalan Jendral Ahmad Yani, and the crossing before the Alun-Alun.
-  batu: [5519, 7072, 8152],
+  batu: [{ s: 5519, stop: 8.8 }, { s: 7072, stop: 8.8 }, { s: 8152, stop: 2.8 }],
 };
 
 /** Seconds of each light, in the order in which they show. */
