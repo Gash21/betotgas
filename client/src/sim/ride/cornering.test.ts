@@ -14,7 +14,7 @@ const [matic, sport, adventure] = ["matic", "matic-sport", "adventure"].map((id)
 
 function bendingRoad(curvature: number, grip = 1): Road {
   return {
-    ...realRoad, length: 100_000, bumpHeight: () => 0, gripAt: () => grip,
+    ...realRoad, length: 100_000, bumpHeight: () => 0, gripAt: () => grip, steadyGripAt: () => grip,
     at: () => ({ x: 0, y: 0, z: 0, heading: 0, curvature, grade: 0 }),
   };
 }

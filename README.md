@@ -1,6 +1,6 @@
 # Betot Gas
 
-A motorbike touring game for phone browsers. Ride misty mountain roads, such as parts of the real ones over Puncak and Gunung Lawu, in a room of up to 8 riders joined by a code. No install and no login.
+A motorbike touring game for phone browsers. Ride misty mountain roads, such as parts of the real ones over Puncak and Gunung Lawu, in a room of up to 10 riders joined by a code. No install and no login.
 
 Play it at <https://betotgas.arisjirat.com>.
 
@@ -8,12 +8,12 @@ Play it at <https://betotgas.arisjirat.com>.
 
 | | Phone | Keyboard |
 |---|---|---|
-| Throttle | Hold Gas for half, slide up for full and down for less | Up or W (full) |
+| Throttle | Hold Gas for full, slide down to ease off | Up or W (full) |
 | Front brake | Depan | Down or S (both brakes) |
 | Rear brake | Belakang | Space |
 | Steer | Drag on the left half, or tilt the phone (set it in the pause menu) | Left and right, or A and D |
 | Wheelie on a scooter | Hold Angkat, tap it to balance, let go to come down | Left Shift with the throttle open |
-| Wheelie on a bike with a clutch | Hold Kopling, slide Gas up until the engine is loud, let Kopling go, then balance with Gas and Belakang | The same with Left Shift, Up and Space |
+| Wheelie on a bike with a clutch | Hold Kopling and Gas until the engine is loud, let Kopling go, then balance with Gas and Belakang: slide down or the front goes over | The same with Left Shift, Up and Space |
 | Stand on the pegs | Berdiri | F |
 | Push backwards with the feet | Stop, then hold Mundur | Stop, then hold R |
 | Cockpit camera | Handlebar icon | C |
@@ -30,7 +30,7 @@ You need Node.js 22 and Rust 1.95 or newer.
 (cd server && cargo run)
 ```
 
-Open <http://127.0.0.1:8080>. To fill a room with bots, run `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 7` in `client`.
+Open <http://127.0.0.1:8080>. To fill a room with bots, run `node scripts/bots.mjs ws://127.0.0.1:8080 ABC234 9` in `client`.
 
 ## How it works
 

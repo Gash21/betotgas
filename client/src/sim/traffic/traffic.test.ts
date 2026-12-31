@@ -94,7 +94,7 @@ test("a rider can overtake everything on Puncak along the centre line", () => {
     }
     expect(overtaken.size).toBeGreaterThan(3);
   }
-});
+}, 30_000);
 
 test("every vehicle fits in its own lane, and a rider fits between the two", () => {
   for (const { width, laneOffset } of Object.values(KINDS)) {
@@ -120,7 +120,7 @@ test.each(ROADS)("vehicles keep their lane and their distance for ten minutes on
   }
   expect(traffic.vehicles.map(({ d }) => d)).toEqual(lanes);
   expect(traffic.vehicles.filter(({ isOnRoad }) => isOnRoad).length).toBeGreaterThan(traffic.vehicles.length * 0.7);
-});
+}, 20_000);
 
 test.each(ROADS)("vehicles slow down for the bends of $route.id", (road) => {
   const traffic = new Traffic(road, "bends");

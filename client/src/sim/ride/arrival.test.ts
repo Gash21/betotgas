@@ -18,7 +18,7 @@ function arrive(road: Road, tuning: BikeTuning, kmh: number, spot = 0, d = LANE_
 test.each(ROUTES.all)("a finished rider parks beside the plaza of $id, however fast they come", (route) => {
   const road = createRoad(route);
   const { start, end } = road.plazas.finish;
-  for (const { id, tuning } of BIKES.all) for (const spot of [0, 6, 7]) for (const speed of [0, 8, 45, 80, 110]) {
+  for (const { id, tuning } of BIKES.all) for (const spot of [0, 8, 9]) for (const speed of [0, 8, 45, 80, 110]) {
     const state = arrive(road, tuning, speed, spot);
     const name = `${id} at ${speed} km/h to spot ${spot}`;
     expect(state.crashes, name).toBe(0);
@@ -29,10 +29,10 @@ test.each(ROUTES.all)("a finished rider parks beside the plaza of $id, however f
   }
 });
 
-test.each(ROUTES.all)("eight riders do not park inside each other at $id", (route) => {
+test.each(ROUTES.all)("ten riders do not park inside each other at $id", (route) => {
   const road = createRoad(route);
   for (const speeds of [[20, 45, 80], [80, 20, 45]]) {
-    const places = Array.from({ length: 8 }, (_, spot) => {
+    const places = Array.from({ length: 10 }, (_, spot) => {
       const { tuning } = BIKES.all[spot % BIKES.all.length]!;
       return arrive(road, tuning, speeds[spot % 3]!, spot, spot % 2 ? -2.6 : -1).s;
     }).sort((a, b) => a - b);
