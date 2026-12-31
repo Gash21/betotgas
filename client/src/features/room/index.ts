@@ -25,7 +25,7 @@ const ROUTE_PROBLEMS = {
   moved: "Room ini udah ganti rute. Masuk lagi buat ikut.",
 };
 
-function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game): void {
+function sendRide(room: Room, { ride, input, controls, screen, telemetry, road }: Game): void {
   const isPaused = document.hidden || screen === "pause";
   let flags = 0;
   if (input.frontBrake > 0.05 || input.rearBrake > 0.05) flags |= RideFlag.brake;
@@ -33,9 +33,10 @@ function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game
   if (ride.crashSecondsLeft > 0) flags |= RideFlag.crashed;
   if (isPaused) flags |= RideFlag.paused;
   if (ride.standing > 0.5) flags |= RideFlag.standing;
-  const { s, d, heading, lean, wheelie } = ride;
+  if (road.isOnFork(ride.s)) flags |= RideFlag.fork;
+  const { d, heading, lean, wheelie } = ride;
   room.send({
-    flags, s, d, heading, lean, wheelie,
+    flags, s: road.progress(ride.s), d, heading, lean, wheelie,
     speed: isPaused ? 0 : ride.speed, steer: input.steer, gesture: 0, engine: telemetry.engineSpeed,
   });
 }
