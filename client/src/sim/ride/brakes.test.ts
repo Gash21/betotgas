@@ -18,7 +18,7 @@ const approach = (value: number, target: number, change: number) =>
 
 function plainRoad({ grade = 0, grip = 1 } = {}): Road {
   return {
-    ...realRoad, length: 100_000, bumpHeight: () => 0, gripAt: () => grip,
+    ...realRoad, length: 100_000, bumpHeight: () => 0, gripAt: () => grip, steadyGripAt: () => grip,
     at: () => ({ x: 0, y: 0, z: 0, heading: 0, curvature: 0, grade }),
   };
 }

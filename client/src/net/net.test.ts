@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import fixtures from "../../../docs/protocol-fixtures.json";
-import { decodeSnapshot, encodeRideState, RideFlag, type NetworkRideState } from "./codec";
+import { decodeSnapshot, encodeRideState, MAX_PLAYERS, RideFlag, type NetworkRideState } from "./codec";
 import { FriendMotion, isNewerSequence } from "./friend-motion";
 import { createRoomCode, normalizeRoomCode } from "./room";
 
@@ -13,6 +13,16 @@ test("the codec matches the shared fixtures", () => {
   const { hex, ...state } = fixtures.rideState;
   expect(toHex(encodeRideState(state))).toBe(hex);
   expect(decodeSnapshot(fromHex(fixtures.snapshot.hex))).toEqual([{ id: fixtures.snapshot.playerId, ...state }]);
+});
+
+test("a snapshot can hold a full room and no more", () => {
+  const snapshotOf = (count: number) => {
+    const [header, rider] = [fixtures.snapshot.hex.slice(4, 12), fixtures.snapshot.hex.slice(12)];
+    return fromHex(`02${count.toString(16).padStart(2, "0")}${header}${rider.repeat(count)}`);
+  };
+  expect(MAX_PLAYERS).toBe(10);
+  expect(decodeSnapshot(snapshotOf(MAX_PLAYERS))).toHaveLength(MAX_PLAYERS);
+  expect(decodeSnapshot(snapshotOf(MAX_PLAYERS + 1))).toBeNull();
 });
 
 test("damaged snapshots are ignored", () => {

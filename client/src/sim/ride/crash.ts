@@ -7,7 +7,7 @@ export const GRAVITY = 9.81;
 export type Fall = "front" | "rear" | "highside" | "flip" | "barrier";
 
 /** Share of its weight that holds a bike on its side back. Dry, wet and dirt are from Peck et al. 2014, "Sliding Motorcycle Friction". */
-const SLIDE_FRICTION: Record<Surface, number> = { dry: 0.45, wet: 0.41, verge: 0.72 };
+const SLIDE_FRICTION: Record<Surface, number> = { dry: 0.45, wet: 0.41, gravel: 0.55, verge: 0.72 };
 /** Long enough to slide to rest from 60 km/h. */
 const LONGEST_CRASH_SECONDS = 4.5;
 const LYING_STILL_SECONDS = 0.8;

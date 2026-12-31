@@ -3,7 +3,7 @@ import { visitRoute } from "../../game/chosen-route";
 import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { build, find, icon, showNotice, slots } from "../../game/shell";
-import { RideFlag } from "../../net/codec";
+import { MAX_PLAYERS, RideFlag } from "../../net/codec";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
 import { nextStep } from "./gathering";
@@ -16,7 +16,7 @@ const SHARE_STEP = 0.05;
 const SHARE_REPEAT_MS = 2000;
 const INVITE = `<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c0-3.6 2.8-5.6 6.2-5.6s6.2 2 6.2 5.6M18.5 8v6M15.5 11h6"/>`;
 const REJECTIONS: Record<RejectReason, string> = {
-  full: "Room ini udah penuh, maksimal 8 motor.",
+  full: `Room ini udah penuh, maksimal ${MAX_PLAYERS} motor.`,
   version: "Versi game berubah. Muat ulang halaman ini.",
   invalid: "Nama atau kode room ditolak server.",
 };

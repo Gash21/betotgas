@@ -22,7 +22,7 @@ async fn start_server() -> String {
 async fn join(url: &str, name: &str) -> Socket {
     let (mut socket, _) = connect_async(url).await.unwrap();
     let message = format!(
-        r##"{{"type":"join","version":2,"route":"bukit-kopi","name":"{name}","color":"#d8342b","bike":"matic","outfit":"touring","plate":""}}"##
+        r##"{{"type":"join","version":3,"route":"bukit-kopi","name":"{name}","color":"#d8342b","bike":"matic","outfit":"touring","plate":""}}"##
     );
     socket.send(Message::text(message)).await.unwrap();
     socket
@@ -93,16 +93,16 @@ async fn a_message_reaches_the_others_but_not_its_sender() {
 }
 
 #[tokio::test]
-async fn the_ninth_rider_is_told_the_room_is_full() {
+async fn the_eleventh_rider_is_told_the_room_is_full() {
     let url = start_server().await;
     let mut riders = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..10 {
         let mut rider = join(&url, "A").await;
         next_matching(&mut rider, |message| text_contains(message, "welcome")).await;
         riders.push(rider);
     }
-    let mut ninth = join(&url, "B").await;
-    next_matching(&mut ninth, |message| {
+    let mut eleventh = join(&url, "B").await;
+    next_matching(&mut eleventh, |message| {
         text_contains(message, r#""reason":"full""#)
     })
     .await;

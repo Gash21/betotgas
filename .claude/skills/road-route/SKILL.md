@@ -42,6 +42,10 @@ A stop makes a flat place with a warung. Three or more stops in a row, each at m
 
 To put another stall there, name its model with `stall: "lapak_sate"`. Any `lapak_*` file works, and only a route that uses it downloads it. `guidePosts: true` puts black and white posts along the valley.
 
+## Gravel
+
+`gravel: [{ s: 610, d: -2.2, length: 7, width: 1.6 }]` spreads loose stones on the tarmac. Put it where trucks and rain leave it: the inside of a bend, or in front of a stall. Keep it out of the wet zone, and leave at least 0.8 m of the rider's own lane free. A test checks both.
+
 ## A famous building
 
 ```ts
