@@ -43,7 +43,26 @@ body:is([data-screen="menu"], [data-screen="lobby"]) #settings-open {
 .settings-section > p { font-size: 0.9rem; color: var(--marking); }
 .settings-section > p:empty { display: none; }
 .setting { display: grid; gap: 4px; }
-.setting-label { font-size: 0.9rem; }
+.setting-label { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.setting output { font: 600 1.1rem/1.2 var(--display); }
+.setting input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  touch-action: pan-y;
+  background: linear-gradient(90deg, var(--marking) var(--filled), var(--rim) 0) center / 100% 6px no-repeat;
+}
+.setting input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.setting input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--paper); }
 .options { display: flex; border: 1.5px solid var(--rim); border-radius: 10px; overflow: hidden; }
 .options button {
   flex: 1 1 0;

@@ -14,15 +14,31 @@ export interface SoundState {
   isRiding: boolean;
 }
 
+/** What a rider can turn up or down on its own: their engine, their tyres and brakes, the weather and animals, and everybody else. */
+export const SOUND_GROUPS = ["engine", "road", "nature", "others"] as const;
+export type SoundGroup = (typeof SOUND_GROUPS)[number];
+
+const MASTER_LEVEL = 0.8;
+const SAMPLE_SECONDS = 1.2;
+/** A tyre that slides at speed, because a parked bike has nothing to hear. */
+const SLIDING = { speed: 14, gripUse: 1, rearSlip: 0.5, surface: "dry", isDown: false } as const satisfies Partial<Telemetry>;
+
+/** Loudness grows with the square, so half a slider sounds like half. */
+export const gainOf = (volume: number) => volume ** 2;
+
 interface Output {
   context: AudioContext;
-  master: GainNode;
+  /** Each leads to the master volume. */
+  groups: Record<SoundGroup, GainNode>;
+  /** Whether a slider was just moved and its sound plays, even with the ride paused. */
+  isSampling(group: SoundGroup): boolean;
 }
 
-/** Other sounds connect here, so mute, suspend and resume reach them too. Null until the first ride starts. */
+/** Other sounds connect to one of its groups, so volume, mute, suspend and resume reach them too. Null until the first ride starts. */
 export let output: Output | null = null;
 
 interface Voices extends Output {
+  master: GainNode;
   tyres: TyreVoice;
   knocks: KnockVoice;
   slide: SlideVoice;
@@ -35,20 +51,23 @@ export class Sound {
   private horn: HornVoice | null = null;
   private engineSound: EngineSound | null = null;
   private isMuted = false;
+  private masterVolume = 1;
+  private readonly volumes: Record<SoundGroup, number> = { engine: 1, road: 1, nature: 1, others: 1 };
+  private sample: { group: SoundGroup; until: number } | null = null;
 
   /** Browsers only allow audio after a tap. */
   start({ sound: engineSound, horn }: Pick<BikeSpec, "sound" | "horn">): void {
     if (!this.voices) {
       ignoreSilentSwitch();
-      this.voices = output = createVoices();
-      this.setMuted(this.isMuted);
+      this.voices = output = createVoices((group) => this.isSampling(group));
+      this.applyVolumes();
       void this.addCrashRecording(this.voices);
     }
     if (engineSound !== this.engineSound) {
       this.engine?.stop();
-      this.engine = new EngineVoice(this.voices.context, this.voices.master, engineSound);
+      this.engine = new EngineVoice(this.voices.context, this.voices.groups.engine, engineSound);
       this.horn?.stop();
-      this.horn = new HornVoice(this.voices.context, this.voices.master, horn);
+      this.horn = new HornVoice(this.voices.context, this.voices.groups.others, horn);
       this.engineSound = engineSound;
       void this.addRecording(this.engine, this.voices.context, engineSound);
     }
@@ -84,16 +103,40 @@ export class Sound {
   update({ telemetry, isHonking, isRiding }: SoundState): void {
     if (!this.voices) return;
     const { tyres, knocks, slide } = this.voices;
-    this.engine?.update(telemetry, isRiding);
-    tyres.update(telemetry, isRiding);
+    const isSliding = !isRiding && this.isSampling("road");
+    this.engine?.update(telemetry, isRiding || this.isSampling("engine"));
+    tyres.update(isSliding ? { ...telemetry, ...SLIDING } : telemetry, isRiding || isSliding);
     knocks.update(telemetry, isRiding);
     slide.update(telemetry, isRiding);
-    this.horn?.update(isHonking ? HORN_LEVEL : 0);
+    this.horn?.update(isHonking || this.isSampling("others") ? HORN_LEVEL : 0);
   }
 
   setMuted(isMuted: boolean): void {
     this.isMuted = isMuted;
-    if (this.voices) this.voices.master.gain.value = isMuted ? 0 : 0.8;
+    this.applyVolumes();
+  }
+
+  /** From 0 to 1, for one group or for everything. */
+  setVolume(group: SoundGroup | "all", volume: number): void {
+    if (group === "all") this.masterVolume = volume;
+    else this.volumes[group] = volume;
+    this.applyVolumes();
+  }
+
+  /** Lets the rider hear a group for a moment, after `start`. */
+  playSample(group: SoundGroup): void {
+    if (this.voices) this.sample = { group, until: this.voices.context.currentTime + SAMPLE_SECONDS };
+  }
+
+  private isSampling(group: SoundGroup): boolean {
+    return this.sample?.group === group && this.voices!.context.currentTime < this.sample.until;
+  }
+
+  private applyVolumes(): void {
+    if (!this.voices) return;
+    const { master, groups } = this.voices;
+    master.gain.value = this.isMuted ? 0 : MASTER_LEVEL * gainOf(this.masterVolume);
+    for (const group of SOUND_GROUPS) groups[group].gain.value = gainOf(this.volumes[group]);
   }
 }
 
@@ -103,18 +146,24 @@ function ignoreSilentSwitch(): void {
   if (audioSession) audioSession.type = "playback";
 }
 
-function createVoices(): Voices {
+function createVoices(isSampling: Output["isSampling"]): Voices {
   const context = new AudioContext();
   const master = new GainNode(context);
   master.connect(context.destination);
+  const createGroup = () => {
+    const group = new GainNode(context);
+    group.connect(master);
+    return group;
+  };
+  const groups = { engine: createGroup(), road: createGroup(), nature: createGroup(), others: createGroup() };
 
   const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
   const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
-  const tyres = new TyreVoice(context, master, noise);
-  const knocks = new KnockVoice(context, master, noise);
-  const slide = new SlideVoice(context, master);
+  const tyres = new TyreVoice(context, groups.road, noise);
+  const knocks = new KnockVoice(context, groups.road, noise);
+  const slide = new SlideVoice(context, groups.road);
   noise.start();
-  return { context, master, tyres, knocks, slide };
+  return { context, master, groups, isSampling, tyres, knocks, slide };
 }
