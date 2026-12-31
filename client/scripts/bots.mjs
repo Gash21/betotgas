@@ -1,6 +1,6 @@
 import { createServer } from "vite";
 
-const [address = "ws://127.0.0.1:8080", code = "ABC234", botCount = "7", seconds = "60"] = process.argv.slice(2);
+const [address = "ws://127.0.0.1:8080", code = "ABC234", botCount = "9", seconds = "60"] = process.argv.slice(2);
 const BOT_COLORS = ["#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6"];
 const SEND_INTERVAL_MS = 100;
 
@@ -9,7 +9,7 @@ const { createRoad } = await vite.ssrLoadModule("/src/sim/road/road.ts");
 const { startingState, step, STEP_SECONDS } = await vite.ssrLoadModule("/src/sim/ride/bike.ts");
 const { autopilotInput } = await vite.ssrLoadModule("/src/sim/ride/autopilot.ts");
 const { BIKES, ROUTES } = await vite.ssrLoadModule("/src/content/catalog.ts");
-const { encodeRideState, decodeSnapshot } = await vite.ssrLoadModule("/src/net/codec.ts");
+const { encodeRideState, decodeSnapshot, PROTOCOL_VERSION } = await vite.ssrLoadModule("/src/net/codec.ts");
 const { telemetryOf } = await vite.ssrLoadModule("/src/sim/ride/telemetry.ts");
 const route = ROUTES.get(undefined);
 const road = createRoad(route);
@@ -24,7 +24,7 @@ function startBot(index) {
   socket.binaryType = "arraybuffer";
   socket.onopen = () =>
     socket.send(JSON.stringify({
-      type: "join", version: 2, route: route.id, name: `Bot ${index + 1}`, color: BOT_COLORS[index % 4],
+      type: "join", version: PROTOCOL_VERSION, route: route.id, name: `Bot ${index + 1}`, color: BOT_COLORS[index % 4],
       bike, outfit: "touring", plate: `B ${index + 1} OT`,
     }));
   socket.onmessage = ({ data }) => {

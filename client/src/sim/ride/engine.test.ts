@@ -13,6 +13,7 @@ const roadWithGrade = (grade: number) => ({
   bumpHeight: () => 0,
   surfaceAt: () => "dry" as const,
   gripAt: () => 1,
+  steadyGripAt: () => 1,
 });
 const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 const kmh = (value: number) => value / 3.6;

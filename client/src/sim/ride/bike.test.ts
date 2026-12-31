@@ -12,8 +12,10 @@ const flatRoad = {
   at: () => ({ x: 0, y: 0, z: 0, heading: 0, curvature: 0, grade: 0 }),
   bumpHeight: () => 0,
   gripAt: () => 1,
+  steadyGripAt: () => 1,
 };
-const wetRoad = { ...flatRoad, gripAt: () => road.gripAt(road.route.wetZone.start + 1, 0) };
+const wetGrip = () => road.steadyGripAt(road.route.wetZone.start + 1, 0);
+const wetRoad = { ...flatRoad, gripAt: wetGrip, steadyGripAt: wetGrip };
 const coast: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 const kmh = (value: number) => value / 3.6;
 
@@ -55,6 +57,14 @@ test("both brakes stop sooner than the rear alone", () => {
 test("braking dips the front of the bike", () => {
   const state = rideFor(0.6, { ...startingState(), speed: kmh(60) }, { frontBrake: 0.8 });
   expect(state.frontHeight).toBeLessThan(state.rearHeight - 0.01);
+});
+
+test("the front rises and the rear sinks when the bike pulls away", () => {
+  for (const { tuning } of BIKES.all) {
+    let state = startingState();
+    for (let count = 0; count < 72; count++) state = step(state, { ...coast, throttle: 1 }, flatRoad, tuning);
+    expect(state.frontHeight).toBeGreaterThan(state.rearHeight + 0.005);
+  }
 });
 
 test("steering right leans and moves right", () => {

@@ -46,6 +46,13 @@ export default {
     { model: "tugu_kecap", s: 11260, d: 21, turn: 0.5, height: 1, radius: 4 },
   ],
   speedBumps: [],
+  gravel: [
+    { s: 7736, d: -2.6, length: 14, width: 1.2 }, { s: 8163, d: -2.5, length: 8, width: 1.3 },
+    { s: 8466, d: 2.4, length: 7, width: 1.4 }, { s: 9026, d: -2.5, length: 8, width: 1.3 },
+    { s: 9120, d: -2.6, length: 14, width: 1.2 }, { s: 9517, d: 2.4, length: 7, width: 1.4 },
+    { s: 9800, d: -2.6, length: 9, width: 1.2 }, { s: 10859, d: -2.5, length: 8, width: 1.3 },
+    { s: 11137, d: -2.6, length: 14, width: 1.2 }, { s: 11490, d: 2.4, length: 8, width: 1.4 },
+  ],
   wetZone: { start: 10270, end: 10690 },
   stops: [
     { s: 90, side: -1, stall: "lapak_calo" }, ...warungs(-1, 215, 2), { s: 285, side: -1, stall: "lapak_jagung" },
