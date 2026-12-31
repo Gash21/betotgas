@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Road } from "../sim/road/road";
 import { lightAt, SIGNALS } from "../sim/traffic/lights";
-import { createCrossTraffic } from "./cross-traffic";
 import { bankAt, ribbon, type Terrain } from "./terrain";
 import { SIGN_INDEX, SIGN_PIXELS, type Shapes } from "./town";
 import { junctionsOf, type Junction } from "./town-stretch";
@@ -114,6 +113,5 @@ export function createJunctions(road: Road, terrain: Terrain, shapes: Shapes): T
     };
     root.add(face);
   });
-  root.add(createCrossTraffic(road));
   return root;
 }

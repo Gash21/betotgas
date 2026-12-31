@@ -6,7 +6,7 @@ import { bankAt } from "./terrain";
 
 /*
  * Vehicles that cross the main crossroads while the road is red. They are only drawn: nothing can bump into them, so
- * they hold at their line while a rider is near.
+ * they hold at their line while a rider is near. They move, so they must stay out of the still `Scenery`.
  */
 
 /** Metres from the middle of the road: where they appear and vanish, and where they wait. */
@@ -44,10 +44,16 @@ function vehicle(paint: number): THREE.Mesh {
   return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
 }
 
-export function createCrossTraffic(road: Road): THREE.Group {
+export interface CrossTraffic {
+  root: THREE.Group;
+  update(camera: THREE.Vector3): void;
+}
+
+export function createCrossTraffic(road: Road): CrossTraffic {
   const root = new THREE.Group();
+  root.name = "cross-traffic";
   const crossroads = SIGNALS[road.route.id]?.[0];
-  if (!crossroads) return root;
+  if (!crossroads) return { root, update: () => {} };
   const { s } = crossroads;
   const middle = road.toWorld(s, 0);
 
@@ -68,13 +74,13 @@ export function createCrossTraffic(road: Road): THREE.Group {
   cars.forEach(place);
 
   let last = 0;
-  const drive = (camera: THREE.Camera) => {
+  const update = (camera: THREE.Vector3) => {
     const now = Date.now() / 1000;
     const seconds = Math.min(now - last, ASLEEP_SECONDS);
     last = now;
     const left = SIGNAL_CYCLE - (now % SIGNAL_CYCLE);
     const isOpen = lightAt(now) === "red" && lightAt(now - ALL_RED) === "red" && left > TIME_TO_CROSS &&
-      Math.hypot(camera.position.x - middle.x, camera.position.z - middle.z) > RIDER_NEAR;
+      Math.hypot(camera.x - middle.x, camera.z - middle.z) > RIDER_NEAR;
     for (const car of cars) {
       const before = car.along;
       car.along += METRES_PER_SECOND * seconds;
@@ -83,11 +89,5 @@ export function createCrossTraffic(road: Road): THREE.Group {
       place(car);
     }
   };
-  // Drawn every frame wherever the camera looks, so that it can move the others.
-  const clock = cars[0]!.mesh.clone();
-  clock.scale.setScalar(0);
-  clock.frustumCulled = false;
-  clock.onBeforeRender = (_renderer, _scene, camera) => drive(camera);
-  root.add(clock);
-  return root;
+  return { root, update };
 }
