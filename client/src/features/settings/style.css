@@ -82,4 +82,11 @@ body:is([data-screen="menu"], [data-screen="lobby"]) #settings-open {
   #settings header { padding-block: 6px; }
   #settings h2 { font-size: 2rem; }
   #settings-close { min-height: 44px; }
+  /* Three columns where they fit, so there is less to scroll, and nothing under a notch or the home bar. */
+  #settings {
+    width: min(100% - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right)), 760px);
+    max-height: calc(100% - 20px - 2 * env(safe-area-inset-bottom));
+  }
+  #settings-sections { columns: 210px; column-gap: 16px; }
+  .options button { font-size: 1rem; }
 }

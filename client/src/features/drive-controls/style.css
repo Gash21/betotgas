@@ -131,6 +131,8 @@
 @media (max-height: 460px) and (min-width: 800px) {
   #controls > :is(#stand, #back-up) { top: auto; bottom: var(--bottom); left: calc(var(--left) + 84px); }
   #controls > #clutch { left: calc(var(--left) + 132px); }
+  /* Clear of the names, which stand at the left edge. */
+  #steer-pad span { top: calc(var(--top) + 180px); bottom: auto; left: calc(var(--left) + 132px); }
 }
 @media (hover: hover) and (pointer: fine) {
   #steer-pad span { display: none; }

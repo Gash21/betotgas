@@ -147,7 +147,7 @@ body:is([data-screen="pause"], [data-screen="finish"]) :is(#tools, #notice) { di
     align-content: safe center;
     width: min(100%, 460px);
     gap: 8px 14px;
-    padding-bottom: 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
   body:is([data-screen="menu"], [data-screen="lobby"]) #menu > * { grid-column: 1 / -1; }
   body[data-screen="menu"] #menu > h1 { grid-column: 1; }
@@ -155,6 +155,20 @@ body:is([data-screen="pause"], [data-screen="finish"]) :is(#tools, #notice) { di
   body:is([data-screen="menu"], [data-screen="lobby"]) h1 img { width: auto; height: 40px; }
   .panel { gap: 10px; }
   .panel h2 { font-size: 2.4rem; margin: 0; }
+}
+/* On a phone on its side the notice stands between the speed and the buttons, off the road and the thumbs. */
+@media (max-height: 460px) and (min-width: 560px) {
+  body[data-screen="ride"] #notice {
+    top: var(--top);
+    left: calc(var(--left) + 140px);
+    right: calc(var(--right) + 176px);
+    width: fit-content;
+    margin-inline: auto;
+    transform: none;
+    font-size: 1.05rem;
+    line-height: 1.2;
+  }
+  body[data-screen="ride"]:has(#share:not([hidden])) #notice { right: calc(var(--right) + 224px); }
 }
 
 /* On a phone held upright the menu is a sheet at the bottom, with the bike above it. */
