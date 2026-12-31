@@ -19,6 +19,13 @@ export default {
     model: "gerbang_cemoro_sewu", s: 3724, d: -23.5, turn: -0.6, height: 0.6, radius: 7.5,
   }],
   speedBumps: [],
+  gravel: [
+    { s: 197, d: -2.6, length: 14, width: 1.2 }, { s: 541, d: -2.6, length: 14, width: 1.2 },
+    { s: 924, d: -2.5, length: 7, width: 1.3 }, { s: 1279, d: -2.5, length: 8, width: 1.3 },
+    { s: 1502, d: -2.5, length: 8, width: 1.3 }, { s: 2113, d: 2.4, length: 8, width: 1.4 },
+    { s: 2958, d: 2.4, length: 7, width: 1.4 }, { s: 3097, d: -2.5, length: 8, width: 1.3 },
+    { s: 3450, d: -2.5, length: 8, width: 1.3 }, { s: 3660, d: -2.6, length: 14, width: 1.2 },
+  ],
   wetZone: { start: 2280, end: 2620 },
   guidePosts: true,
   stops: [

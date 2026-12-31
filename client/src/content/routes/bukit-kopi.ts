@@ -28,6 +28,11 @@ export default {
     { s: 1014.5, d: -0.7, length: 0.7, width: 0.6, depth: 0.05 },
     { s: 1096, d: -2.2, length: 0.8, width: 0.6, depth: 0.05 },
   ],
+  gravel: [
+    { s: 188, d: -2.5, length: 7, width: 1.3 }, { s: 312, d: 2.4, length: 7, width: 1.4 },
+    { s: 410, d: -2.5, length: 7, width: 1.3 }, { s: 652, d: -2.5, length: 8, width: 1.3 },
+    { s: 1030, d: 2.4, length: 8, width: 1.4 },
+  ],
   wetZone: { start: 690, end: 830 },
   stops: [
     { s: 95, side: -1 },
