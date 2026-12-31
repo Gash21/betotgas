@@ -325,7 +325,10 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const frontHeat = nextHeat(state.frontHeat, frontBrake, frontLock, speed, FRONT_WHEEL, STEP_SECONDS);
   const rearHeat = nextHeat(state.rearHeat, rearBrake, rearLock, speed, REAR_WHEEL, STEP_SECONDS);
   const frontSlide = nextSlide(state.frontSlide, frontGripUse);
-  const rearSlide = nextSlide(state.rearSlide, rearGripUse, rearBrake > drive ? BRAKED_REAR_RESPONSE : SLIDE_RESPONSE);
+  const rearWheel = -tuning.wheelbase / 2;
+  const isGripping = rearGripUse < SLIDE_START;
+  const isCaughtByRoad = isGripping && gripUnder(rearWheel) > gripUnder(rearWheel - speed * REGRIP_SECONDS);
+  const rearSlide = nextSlide(state.rearSlide, rearGripUse, rearBrake > drive && !isCaughtByRoad ? BRAKED_REAR_RESPONSE : SLIDE_RESPONSE);
 
   const surface = road.surfaceAt(state.s, state.d);
   const looseDrag = surface === "verge" ? vergeDrag(speed, standing) : surface === "gravel" ? GRAVEL_DRAG : 0;
@@ -385,9 +388,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const lostFront = frontSlide >= 1;
   const isLeaning = Math.abs(lean) > REAR_SLIDE_CRASH_LEAN;
-  const rearWheel = -tuning.wheelbase / 2;
-  const isOnBetterRoad = gripUnder(rearWheel) > gripUnder(rearWheel - speed * REGRIP_SECONDS);
-  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && rearGripUse < SLIDE_START && !isOnBetterRoad;
+  const hasSnappedBack = state.rearSlide > HIGHSIDE_SLIDE && isGripping && !isCaughtByRoad;
   if (wheelie > tuning.wheelieLimit) return fallDown(next, "flip");
   if (nextSpeed > CRASH_MIN_SPEED) {
     if (lostFront) return fallDown(next, "front");
