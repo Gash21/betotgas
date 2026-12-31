@@ -147,7 +147,7 @@ test("a hand bends at the wrist and the knuckles instead of coming apart", () =>
   const [position, bones, weights] = ["position", "skinIndex", "skinWeight"].map((name) => geometry.getAttribute(name));
   for (let vertex = 0; vertex < position!.count; vertex++) {
     const side = position!.getX(vertex) < 0 ? "left" : "right";
-    const shares = Object.fromEntries([0, 1, 2].map((slot) => [BONES[bones!.getComponent(vertex, slot)], weights!.getComponent(vertex, slot)]));
+    const shares: Record<string, number> = Object.fromEntries([0, 1, 2].map((slot) => [BONES[bones!.getComponent(vertex, slot)], weights!.getComponent(vertex, slot)]));
     expect(Object.values(shares).reduce((sum, share) => sum + share)).toBeCloseTo(1);
     const isBehindWrist = position!.getZ(vertex) > rest[`hand_${side}`].z;
     expect(shares[`lower_arm_${side}`]).toBe(isBehindWrist ? 1 : 0);
