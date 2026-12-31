@@ -186,7 +186,7 @@ export class Game {
     const { ride, bike, stage } = this;
     const camera = stage.camera.position;
     this.world.update({
-      camera, rearWheel: bike.rearWheelPosition(this.rearWheel), s: ride.s, speed: this.screen === "pause" ? 0 : ride.speed,
+      camera, drawDistance: stage.camera.far, rearWheel: bike.rearWheelPosition(this.rearWheel), s: ride.s, speed: this.screen === "pause" ? 0 : ride.speed,
       rubs: this.screen === "pause" ? [] : bike.rubsOf(poseOf(ride, this.input), this.telemetry, this.road),
     }, seconds);
     this.atmosphere.update(camera, bike.root.position, this.road.mistAt(ride.s));

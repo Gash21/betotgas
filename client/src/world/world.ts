@@ -13,6 +13,7 @@ import { createPowerLine } from "./power-line";
 import { createProps } from "./props";
 import { Rain } from "./rain";
 import { splitLargeMeshes } from "./split";
+import { Scenery } from "./scenery";
 import { Spray } from "./spray";
 import { plantTea } from "./tea";
 import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
@@ -20,6 +21,8 @@ import { createWater } from "./water";
 
 export interface WorldView {
   camera: THREE.Vector3;
+  /** Metres. */
+  drawDistance: number;
   rearWheel: THREE.Vector3;
   rubs: readonly Rub[];
   s: number;
@@ -29,6 +32,7 @@ export interface WorldView {
 /** Everything beside, above and on the road, except the bikes. */
 export class World {
   readonly root = new THREE.Group();
+  private readonly scenery = new Scenery();
   private readonly rain = new Rain();
   private readonly spray = new Spray();
   private readonly friction = new Friction();
@@ -41,19 +45,23 @@ export class World {
     this.terrain = terrain;
     this.paragliders = new Paragliders(road);
     this.grillSmoke = new GrillSmoke(road);
-    this.root.add(
+    this.scenery.add(
       terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
-      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), this.rain.lines, this.spray.points, this.friction.root,
+      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road),
     );
-    splitLargeMeshes(this.root);
-    this.root.add(this.paragliders.root, this.grillSmoke.points);
+    splitLargeMeshes(this.scenery);
+    this.scenery.settle();
+    this.root.add(
+      this.scenery, this.rain.lines, this.spray.points, this.friction.root, this.paragliders.root, this.grillSmoke.points,
+    );
   }
 
   groundHeight(x: number, z: number): number {
     return this.terrain.groundAt(x, z);
   }
 
-  update({ camera, rearWheel, rubs, s, speed }: WorldView, seconds: number): void {
+  update({ camera, drawDistance, rearWheel, rubs, s, speed }: WorldView, seconds: number): void {
+    this.scenery.showAround(camera, drawDistance);
     const isWet = this.road.surfaceAt(s, 0) === "wet";
     this.spray.update(rearWheel, this.road.at(s).heading, speed, isWet, seconds);
     this.friction.update(rubs, seconds);
