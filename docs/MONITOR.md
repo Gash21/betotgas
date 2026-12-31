@@ -24,7 +24,7 @@ Set the headers only behind a proxy that always writes them, since anyone can se
 | How many people play, once a minute | `stats.db` | 400 days |
 | Addresses that look for holes, and the fake password each was given | `stats.db` | 90 days after the last try |
 
-Only the newest 200,000 events, visits and rides are kept, and `stats.db` never grows past 512 MiB, so a flood cannot fill the disk.
+Only the newest 200,000 events, visits and rides are kept, and `stats.db` never grows past 512 MiB, so a flood cannot fill the disk. One address adds at most 5000 of them a day, so it cannot push out what others did.
 
 A room code is shown while the room is open and never stored.
 

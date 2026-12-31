@@ -16,6 +16,7 @@ pub enum Action {
     Save,
     CreateCode,
     Visit,
+    Record,
 }
 
 impl Action {
@@ -28,6 +29,7 @@ impl Action {
             Self::Save => (30, Duration::from_secs(60)),
             Self::CreateCode => (5, Duration::from_secs(600)),
             Self::Visit => (120, Duration::from_secs(60)),
+            Self::Record => (5000, Duration::from_secs(86_400)),
         }
     }
 }

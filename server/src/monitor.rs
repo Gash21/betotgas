@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     convert::Infallible,
+    net::IpAddr,
     path::Path,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
@@ -118,6 +119,7 @@ pub struct Monitor(Arc<Shared>);
 pub struct Visit {
     monitor: Monitor,
     page: PageKey,
+    address: IpAddr,
     connection: u64,
 }
 
@@ -177,15 +179,17 @@ impl Monitor {
         {
             return None;
         }
-        self.write(Entry::VisitStarted {
+        let address = caller.address;
+        let started = Entry::VisitStarted {
             page,
             visitor,
             device: caller.device,
             city: caller.city.clone(),
             country: caller.country.clone(),
-            address: caller.address.to_string(),
+            address: address.to_string(),
             at: now,
-        });
+        };
+        self.record(&mut live, address, started);
         let visitor = Visitor {
             name,
             caller,
@@ -204,6 +208,7 @@ impl Monitor {
         Some(Visit {
             monitor: self.clone(),
             page,
+            address,
             connection,
         })
     }
@@ -309,7 +314,18 @@ impl Monitor {
     fn announce(&self, live: &mut Live, event: Event) {
         live.events.push_front(event.clone());
         live.events.truncate(EVENTS_SHOWN);
-        self.write(Entry::Happened(event));
+        match event.address.parse() {
+            Ok(address) => self.record(live, address, Entry::Happened(event)),
+            Err(_) => self.write(Entry::Happened(event)),
+        }
+    }
+
+    /// Each address has a daily share, so a flood from one cannot push out what others did.
+    fn record(&self, live: &mut Live, address: IpAddr, entry: Entry) {
+        let from = Caller::at(address);
+        if live.limits.allow(Action::Record, from, Instant::now()) {
+            self.write(entry);
+        }
     }
 
     fn write(&self, entry: Entry) {
@@ -353,7 +369,8 @@ impl Visit {
             page: self.page,
             at: unix_seconds(),
         });
-        self.monitor.write(entry);
+        self.monitor
+            .record(&mut self.monitor.live(), self.address, entry);
     }
 
     pub fn crash(&self) {
@@ -557,5 +574,43 @@ async fn report(State(monitor): State<Monitor>, Query(query): Query<ReportQuery>
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_flood_from_one_address_leaves_room_for_the_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let monitor = Monitor::open(Some(folder.path()), CallerHeaders::default()).unwrap();
+        let caller = |address: &str| CallerDetails {
+            address: address.parse().unwrap(),
+            device: "Other",
+            city: String::new(),
+            country: String::new(),
+        };
+        let (flood, player) = (caller("203.0.113.7"), caller("203.0.113.8"));
+        let from = Caller::at(flood.address);
+        while monitor
+            .live()
+            .limits
+            .allow(Action::Record, from, Instant::now())
+        {}
+        for (page, caller) in [(1, flood), (2, player)] {
+            let visit = monitor.visit([page; 16], [page; 32], caller, false);
+            visit.expect("both are still shown live");
+        }
+        let history = monitor.0.history.as_ref().unwrap();
+        for _ in 0..200 {
+            if history.latest_events(1).unwrap()[0].name == "leave" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let kept = history.latest_events(10).unwrap();
+        let addresses: Vec<_> = kept.iter().map(|event| &*event.address).collect();
+        assert_eq!(addresses, ["203.0.113.8", "203.0.113.8", ""]);
     }
 }
