@@ -14,6 +14,7 @@ import { splitLargeMeshes } from "./split";
 import { Spray } from "./spray";
 import { plantTea } from "./tea";
 import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
+import { createWater } from "./water";
 
 export interface WorldView {
   camera: THREE.Vector3;
@@ -36,7 +37,7 @@ export class World {
     this.terrain = terrain;
     this.root.add(
       terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
-      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), this.rain.lines, this.spray.points, this.friction.root,
+      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), this.rain.lines, this.spray.points, this.friction.root,
     );
     splitLargeMeshes(this.root);
   }
