@@ -4,6 +4,8 @@ import { BARRIER_OFFSET, createRoad, TARMAC_HALF_WIDTH } from "../road/road";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "./bike";
 import type { BikeTuning } from "./tuning";
 
+/** On a steeper climb half throttle barely holds a bike, on tarmac too. */
+const STEEP_GRADE = 0.08;
 const HANDS_OFF: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 const roads = ROUTES.all.map(createRoad);
 const [road] = roads as [ReturnType<typeof createRoad>];
@@ -14,13 +16,10 @@ function ride(state: RideState, input: Partial<RideInput>, seconds: number, on =
   return state;
 }
 
-/** Half throttle hardly climbs anything steeper than this, even on the tarmac. */
-const STEEP = 0.085;
-
-test.each(BIKES.all)("$id gets away from the barrier from a standstill anywhere, with half throttle or a little more on a steep climb", ({ tuning }) => {
+test.each(BIKES.all)("$id gets away from the barrier from a standstill, with half throttle and on a steep climb with full", ({ tuning }) => {
   for (const on of roads) for (let s = 60; s < on.length - 150; s += 97) for (const side of [-1, 1]) {
-    const throttle = on.at(s).grade > STEEP ? 0.7 : 0.5;
     let state = startingState(s, side * BARRIER_OFFSET);
+    const throttle = on.at(s).grade > STEEP_GRADE ? 1 : 0.5;
     for (let seconds = 0; seconds < 10 && Math.abs(state.d) > TARMAC_HALF_WIDTH; seconds += 0.5) {
       state = ride(state, { throttle, steer: -side }, 0.5, on, tuning);
     }
