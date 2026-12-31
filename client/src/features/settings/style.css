@@ -1,0 +1,85 @@
+#settings-open { display: none; }
+body:is([data-screen="menu"], [data-screen="lobby"]) #settings-open {
+  position: fixed;
+  top: var(--top);
+  right: var(--right);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+  border-radius: 24px;
+}
+
+#settings {
+  width: min(100% - 24px, 760px);
+  max-height: calc(100% - 20px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  color: inherit;
+  background: var(--asphalt);
+  border: 1.5px solid var(--rim);
+  border-radius: 14px;
+}
+#settings::backdrop { background: rgb(23 28 31 / 0.5); }
+#settings header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--asphalt);
+  border-bottom: 1.5px solid var(--rim);
+}
+#settings h2 { font-size: 2.4rem; line-height: 1; }
+#settings-close { min-width: 110px; }
+#settings-sections { padding: 12px 16px 16px; columns: 240px; column-gap: 24px; }
+
+.settings-section { display: grid; gap: 10px; padding-bottom: 18px; break-inside: avoid; }
+.settings-section h3 { font: 600 1.35rem/1.1 var(--display); color: var(--marking); }
+.settings-section > p { font-size: 0.9rem; color: var(--marking); }
+.settings-section > p:empty { display: none; }
+.setting { display: grid; gap: 4px; }
+.setting-label { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.setting output { font: 600 1.1rem/1.2 var(--display); }
+.setting input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  touch-action: pan-y;
+  background: linear-gradient(90deg, var(--marking) var(--filled), var(--rim) 0) center / 100% 6px no-repeat;
+}
+.setting input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.setting input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--paper); }
+.options { display: flex; border: 1.5px solid var(--rim); border-radius: 10px; overflow: hidden; }
+.options button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: 600 1.1rem/1.1 var(--display);
+}
+.options button + button { border-left: 1.5px solid var(--rim); }
+.options button[aria-pressed="true"] { background: var(--marking); color: var(--asphalt); }
+.options button:focus-visible { outline-offset: -4px; }
+
+@media (max-height: 460px) {
+  #settings header { padding-block: 6px; }
+  #settings h2 { font-size: 2rem; }
+  #settings-close { min-height: 44px; }
+}
