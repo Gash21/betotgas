@@ -9,6 +9,7 @@ import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import type { Posture } from "./poise";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
+import { makeVisorGlass } from "./visor-glass";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
 const BACK_CURVE = 1.1;
@@ -97,6 +98,8 @@ export class RiderView {
       const isStripe = outfit.hasPlainHelmet && material === "paint";
       const mesh = new THREE.Mesh(geometry, materials.get(isStripe ? "helmet" : material));
       mesh.castShadow = true;
+      // The clear shield of a half face lies over the visor.
+      if (material === "visor") mesh.renderOrder = -1;
       this.head.add(mesh);
     }
 
@@ -189,6 +192,7 @@ export class RiderView {
         material.color.set(color);
         this.clothes.push(material);
       }
+      if (name === "visor") makeVisorGlass(material);
       materials.set(name, material);
     }
     return materials;

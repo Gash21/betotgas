@@ -61,7 +61,9 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | `paint` | Glossy parts in the rider's colour, such as a helmet stripe |
 | `jacket`, `denim` | Cloth in its own colour |
 | `reflective` | Light strips |
-| `helmet`, `visor`, `dark`, `leather`, `skin`, `hair` | As named |
+| `helmet`, `dark`, `leather`, `skin`, `hair` | As named |
+| `visor` | Tinted glass. `client/src/rider/visor-glass.ts` makes it see-through and adds the reflection, so put a face or a `dark` gasket behind it, never the bare shell |
+| `shield` | Clear glass over the whole face |
 
 Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `client/src/rider/cloth.ts`. Do not model them. A new cloth material must be added to `CLOTH` in `rider-view.ts`. Keep the rider's colour visible on the back, because that is how friends tell each other apart.
 
