@@ -1,12 +1,12 @@
 import * as THREE from "three";
+import type { RouteSpec } from "../sim/road/route";
+import { AIRS, type Air } from "./air";
 import type { Quality } from "./graphics";
-import { HAZE, Sky, SUN_DIRECTION, SUN_GLOW_GLSL } from "./sky";
+import { Sky, sunGlowGlsl } from "./sky";
 
 const FOG_SHARE_OF_DRAW_DISTANCE = 0.62;
 const FOG_START = 14;
-const SUNLIGHT = 3.2;
 
-const MIST = new THREE.Color(0xc6cac8);
 const MIST_START = 4;
 const MIST_END = 85;
 const SUNLIGHT_IN_MIST = 0.9;
@@ -28,7 +28,7 @@ const airSun = { x: 1, y: 0 };
  * Gives the fog of every material a height and the colour of the sun.
  * It is worked out for each corner, and mixed in before tone mapping so it matches the sky.
  */
-function replaceFog(): void {
+function replaceFog(ofRoute: Air): void {
   const { ShaderChunk, ShaderLib } = THREE;
   if (ShaderChunk.fog_fragment === "") return;
   for (const { uniforms } of Object.values(ShaderLib)) {
@@ -40,7 +40,7 @@ function replaceFog(): void {
       uniform vec4 air;
       uniform vec2 airSun;
       varying vec4 vFog;
-      ${SUN_GLOW_GLSL}
+      ${sunGlowGlsl(ofRoute)}
     #endif`;
   ShaderChunk.fog_vertex = `
     #ifdef USE_FOG
@@ -66,19 +66,29 @@ function replaceFog(): void {
 
 /** Sky, fog and light. */
 export class Atmosphere {
-  private readonly sun = new THREE.DirectionalLight(0xffcb80, SUNLIGHT);
-  private readonly fog = new THREE.Fog(HAZE, FOG_START);
-  private readonly sky = new Sky(this.fog.color);
-  private clearFogEnd = this.fog.far;
+  private readonly air: Air;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly fog: THREE.Fog;
+  private readonly sky: Sky;
+  private clearFogEnd: number;
 
-  constructor(scene: THREE.Scene, reflectionsOf: (sky: THREE.Object3D) => THREE.Texture) {
-    replaceFog();
-    scene.environment = reflectionsOf(new Sky());
+  constructor(
+    scene: THREE.Scene, { air = "dusk", mountain }: Pick<RouteSpec, "air" | "mountain">,
+    reflectionsOf: (sky: THREE.Object3D) => THREE.Texture,
+  ) {
+    this.air = AIRS[air];
+    const { haze, sunlight, sunStrength, fromSky, fromGround, skylight } = this.air;
+    this.sun = new THREE.DirectionalLight(sunlight, sunStrength);
+    this.fog = new THREE.Fog(haze, FOG_START);
+    this.sky = new Sky(this.air, mountain, this.fog.color);
+    this.clearFogEnd = this.fog.far;
+    replaceFog(this.air);
+    scene.environment = reflectionsOf(new Sky(this.air));
     scene.environmentIntensity = 0.55;
     scene.fog = this.fog;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.intensity = 0.8;
-    scene.add(new THREE.HemisphereLight(0xe9dfcf, 0x5d5a3c, 2.3), this.sun, this.sun.target, this.sky);
+    scene.add(new THREE.HemisphereLight(fromSky, fromGround, skylight), this.sun, this.sun.target, this.sky);
   }
 
   setQuality({ shadowSize, shadowReach, drawDistance }: Quality): void {
@@ -103,16 +113,16 @@ export class Atmosphere {
   /** `mist` goes from 0 in clear air to 1. */
   update(camera: THREE.Vector3, bike: THREE.Vector3, mist: number): void {
     const { lerp } = THREE.MathUtils;
-    this.fog.color.lerpColors(HAZE, MIST, mist);
+    this.fog.color.lerpColors(this.air.haze, this.air.mist, mist);
     this.fog.near = lerp(FOG_START, MIST_START, mist);
     this.fog.far = lerp(this.clearFogEnd, MIST_END, mist);
-    this.sun.intensity = lerp(SUNLIGHT, SUNLIGHT_IN_MIST, mist);
+    this.sun.intensity = lerp(this.air.sunStrength, SUNLIGHT_IN_MIST, mist);
     const { r, g, b } = this.fog.color;
     Object.assign(air, { x: r, y: g, z: b, w: bike.y });
     airSun.x = 1 - mist;
     this.sky.update(mist, performance.now() / 1000);
     this.sky.position.copy(camera);
     this.sun.target.position.copy(bike);
-    this.sun.position.copy(SUN_DIRECTION).multiplyScalar(30).add(bike);
+    this.sun.position.copy(this.air.sunDirection).multiplyScalar(30).add(bike);
   }
 }

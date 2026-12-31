@@ -8,6 +8,8 @@ export default {
   startHeight: 60,
   ...shape,
   climate: "highland",
+  air: "morning",
+  mountain: { bearing: 0.12, rise: 0.3 },
   mist: [{ start: 1900, end: 3150 }],
   landmarks: [
     { s: 214, name: "Gondosuli" }, { s: 535, name: "Embun Lawu" }, { s: 3015, name: "Cemoro Kandang" },

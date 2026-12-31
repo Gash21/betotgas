@@ -4,7 +4,7 @@ import { Atmosphere } from "./atmosphere";
 import { QUALITY_STEPS } from "./graphics";
 
 const scene = new THREE.Scene();
-const atmosphere = new Atmosphere(scene, () => new THREE.Texture());
+const atmosphere = new Atmosphere(scene, {}, () => new THREE.Texture());
 
 it("mixes the fog in before tone mapping, once, in every material that has fog", () => {
   expect(THREE.ShaderChunk.fog_fragment).toBe("");

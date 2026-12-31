@@ -81,7 +81,7 @@ export class Game {
 
   constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
     this.rig = new CameraRig(stage.camera);
-    this.atmosphere = new Atmosphere(stage.scene, (sky) => stage.reflectionsOf(sky));
+    this.atmosphere = new Atmosphere(stage.scene, this.road.route, (sky) => stage.reflectionsOf(sky));
     this.mirrors = new Mirrors(stage.renderer, stage.scene);
     stage.onQuality((quality) => {
       this.atmosphere.setQuality(quality);
