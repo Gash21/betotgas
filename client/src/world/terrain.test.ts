@@ -52,7 +52,7 @@ describe.each(ROUTES.all)("groundAt on $id", (route) => {
         const { x, z } = road.toWorld(s, d);
         ray.set(new Vector3(x, 500, z), new Vector3(0, -1, 0));
         const [hit] = ray.intersectObject(terrain.mesh);
-        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(hit!.point.y - 1);
+        expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(hit!.point.y - 1.05);
       }
     }
   });

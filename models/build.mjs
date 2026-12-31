@@ -33,6 +33,7 @@ const MAX_TRIANGLES = {
   bukit_paralayang: 4000,
   jemuran: 800,
   masjid_attaawun: 9000,
+  gerbang_cemoro_sewu: 5000,
   angkot: 2500,
   truk: 2500,
   truk_boks: 2500,

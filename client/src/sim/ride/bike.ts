@@ -16,7 +16,7 @@ const REAR_SLIDE_CRASH_LEAN = 0.3;
 /** A rear tyre this far gone that grips again at once throws the bike over. */
 const HIGHSIDE_SLIDE = 0.7;
 /** Metres per second squared. Grass holds a fast bike back, but a bike that pulls away has to get out of it. */
-const VERGE_DRAG = { walking: 0.5, riding: 2.5 };
+const VERGE_DRAG = { walking: 0.2, riding: 2.5 };
 const FULL_VERGE_DRAG_SPEED = 8;
 /** Metres per second and per second squared at which the feet push the bike backwards. */
 const BACKING_SPEED = 1;
