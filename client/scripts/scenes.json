@@ -39,6 +39,11 @@
   { "name": "traffic-angkot", "s": 66, "speed": 11 },
   { "name": "traffic-oncoming", "s": 50, "speed": 11 },
   { "name": "traffic-motorbike", "route": "puncak", "s": 64, "speed": 11 },
+  { "name": "puncak-bridge", "s": 145, "speed": 11, "route": "puncak" },
+  { "name": "puncak-seller", "s": 429, "speed": 11, "route": "puncak" },
+  { "name": "puncak-rindu-alam", "s": 2765, "speed": 11, "route": "puncak" },
+  { "name": "puncak-warpat", "s": 2937, "speed": 11, "route": "puncak" },
+  { "name": "puncak-bottle", "s": 3600, "speed": 11, "route": "puncak" },
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
   { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } }
 ]
