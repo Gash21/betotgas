@@ -18,6 +18,7 @@ import { Rain } from "./rain";
 import { splitLargeMeshes } from "./split";
 import { Scenery } from "./scenery";
 import { Spray } from "./spray";
+import { createRiver } from "./river";
 import { plantTea } from "./tea";
 import { createSights } from "./sights";
 import { createPlayground, createTown } from "./town";
@@ -58,7 +59,7 @@ export class World {
     this.scenery.add(
       terrain.mesh, createRoadSurface(road, { clearance }), createPotholes(road), createGravel(road), plantRoadside(road, terrain, clearance),
       createProps(road, models), ...createFork(road, terrain, models),
-      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createTown(road, terrain), createSights(road, terrain),
+      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createRiver(road, terrain), createTown(road, terrain), createSights(road, terrain),
     );
     splitLargeMeshes(this.scenery);
     this.scenery.settle();

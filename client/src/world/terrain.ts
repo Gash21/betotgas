@@ -6,6 +6,7 @@ import {
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
 import { clearOfFork, clearOfRoad, forkView, type Clearance } from "./fork-view";
+import { riverLand } from "./river-land";
 import { junctionsOf, townOf } from "./town-stretch";
 import { waterLand } from "./water-land";
 
@@ -131,10 +132,12 @@ export function bankHeight(
 /** Metres of the ground above the road beside it, with the pads and the land of large buildings. */
 export function bankAt(road: Road, s: number, d: number): number {
   const bank = bankHeight(road.pads, s, d, road.cliffShareAt(s, d), road.flatShareAt(s, d));
-  if (!road.route.buildings) return bank;
+  const river = riverLand(road);
+  if (!road.route.buildings && !river) return bank;
   const { x, y, z } = road.toWorld(s, d);
-  const garden = THREE.MathUtils.lerp(bank, gardenHeight(Math.abs(d)), gardenShareAt(road, s, d));
-  return buildingLand(road).level(x, z, y + garden) - y;
+  const garden = road.route.buildings ? THREE.MathUtils.lerp(bank, gardenHeight(Math.abs(d)), gardenShareAt(road, s, d)) : bank;
+  const level = road.route.buildings ? buildingLand(road).level(x, z, y + garden) : y + garden;
+  return (river ? river.shape(x, z, level) : level) - y;
 }
 
 const gardenHeight = (distance: number) => 0.1 * Math.max(distance - 5.8, 0) - 0.1;
@@ -215,6 +218,7 @@ export function createTerrain(road: Road): Terrain {
   ];
   const land = buildingLand(road);
   const lake = waterLand(road);
+  const river = riverLand(road);
   const town = townOf(road);
   const townShare = ({ way, s }: (typeof samples)[number]) =>
     town && way === road ? smoothstep(s, town.start - 60, town.start + 60) : 0;
@@ -269,7 +273,8 @@ export function createTerrain(road: Road): Terrain {
     // A town lies level with its streets, well past the last house.
     const rolling = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
     const ground = THREE.MathUtils.lerp(rolling, heightSum / weightSum - TOWN_DEPTH, built);
-    const height = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
+    const shored = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
+    const height = river ? river.shape(x, z, shored) : shored;
     return { distance, tea: tea * (1 - lawn), lawn, height, built };
   };
 
@@ -317,7 +322,8 @@ export function createTerrain(road: Road): Terrain {
 
   const groundAt = (x: number, z: number) => {
     const waterHeight = lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity;
-    let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), waterHeight, damHeightAt(x, z));
+    const riverHeight = river && river.outside(x, z) <= 0 ? river.levelAt(x, z) : -Infinity;
+    let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), waterHeight, riverHeight, damHeightAt(x, z));
     const readSample = (sample: (typeof samples)[number]) => {
       const beside = besideSample(sample, x, z, BANK_REACH);
       if (!beside) return;
@@ -897,10 +903,18 @@ export function railStretches(road: Road, side: number, clearance?: Clearance): 
   const offDam = dam
     ? stretches.flatMap(({ start, end }) => [{ start, end: Math.min(end, atPost(dam.start)) }, { start: Math.max(start, atPost(dam.end)), end }])
     : stretches;
+  // A bridge has a railing of its own, drawn with the river.
+  const river = riverLand(road);
+  const bridges = river ? [river.data.channel.bridge, river.data.river.bridge] : [];
+  const offBridges = bridges.reduce((left, bridge) => {
+    const [from, to] = [Math.floor(bridge.start / RAIL_PANEL) * RAIL_PANEL, Math.ceil(bridge.end / RAIL_PANEL) * RAIL_PANEL];
+    return left.flatMap(({ start, end }) => [{ start, end: Math.min(end, from) }, { start: Math.max(start, to), end }])
+      .filter(({ start, end }) => end > start);
+  }, offDam);
   // A town has a kerb and pavements instead of a barrier.
   const offTown = town
-    ? offDam.flatMap(({ start, end }) => [{ start, end: Math.min(end, town.start) }, { start: Math.max(start, town.end), end }])
-    : offDam;
+    ? offBridges.flatMap(({ start, end }) => [{ start, end: Math.min(end, town.start) }, { start: Math.max(start, town.end), end }])
+    : offBridges;
   return offTown.filter(({ start, end }) => end > start);
 }
 

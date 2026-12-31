@@ -23,14 +23,14 @@ export default {
   ],
   // As the road looks today: cuttings in the woods, level land in the fields and villages, a drop only off the dam.
   banks: [
-    { start: 0, left: "cliff", right: "cliff" }, { start: 650, left: "flat", right: "flat" },
+    { start: 0, left: "cliff", right: "cliff" }, { start: 160, left: "flat", right: "flat" },
     { start: 1150, left: "cliff", right: "cliff" }, { start: 1300, left: "flat", right: "flat" },
     { start: 1450, left: "cliff", right: "flat" }, { start: 1850, left: "flat", right: "flat" },
     { start: 2800, left: "flat", right: "cliff" }, { start: 2900, left: "cliff", right: "cliff" },
     { start: 3450, left: "flat", right: "flat" }, { start: 4060, left: "valley", right: "valley" },
     { start: 4500, left: "valley", right: "cliff" },
   ],
-  forest: [{ start: 0, end: 650 }, { start: 1150, end: 1300 }, { start: 2820, end: 3450 }, { start: 3760, end: 4050 }],
+  forest: [{ start: 0, end: 160 }, { start: 1150, end: 1300 }, { start: 2820, end: 3450 }, { start: 3760, end: 4050 }],
   speedBumps: [],
   wetZone: { start: 2820, end: 3120 },
   stops: [
