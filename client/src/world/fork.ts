@@ -7,7 +7,7 @@ import { facingRoad, mergeModels, STALL_OFFSET } from "./props";
 import { createRoadSurface, type Terrain } from "./terrain";
 
 /** Metres before the fork leaves where its signboard stands, and how far left of the centre line. */
-const BOARD_LEAD = 36;
+const BOARD_LEAD = 52;
 const BOARD_OFFSET = 5.6;
 const BOARD = { width: 2.6, height: 1.25, middle: 2.2, pixels: 128 };
 /** Metres down the fork where riders are told to mind their brakes. */

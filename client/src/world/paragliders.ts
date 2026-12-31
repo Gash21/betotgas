@@ -12,11 +12,11 @@ const WINGS = [
 ] as const;
 /**
  * Places where wings circle with no model of a launch hill. Gunung Banyak, where they take off over Songgoriti, is
- * 270 m left of the Klemuk fork at its metre 1141 (OpenStreetMap). The second place is put by hand, out over the
- * valley where riders on the main road see it.
+ * 270 m left of the Klemuk fork at its metre 1141 (OpenStreetMap). The haze hides that far, so they fly on the same
+ * side but much nearer. The second place is put by hand, out over the valley, clear of the mist, for the main road.
  */
 const LAUNCHES: Readonly<Record<string, readonly { s: number; d: number; height: number }[]>> = {
-  batu: [{ s: FORK_START + 1141, d: -270, height: 25 }, { s: 1900, d: -260, height: -5 }],
+  batu: [{ s: FORK_START + 1120, d: -45, height: -4 }, { s: 3290, d: -40, height: -4 }],
 };
 const BANK = 0.32;
 const BOB_METRES = 2.5;

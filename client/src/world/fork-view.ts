@@ -11,13 +11,14 @@ import type { Stretch } from "../sim/road/route";
 /** Metres of road on either side of a mouth where the two roads can lie in each other's way. */
 const MOUTH_REACH = 180;
 /** Metres beyond the tarmac that stay clear of the other road's banks. */
-const CLEAR_MARGIN = 0.4;
+const CLEAR_MARGIN = 1.2;
 /** How steeply a bank may rise again beyond that. */
 const BANK_RISE = 0.8;
 /** Metres. Beyond this the other road no longer matters. */
 const SQUARE = 40;
 
 const views = new WeakMap<Road, Road | null>();
+const clearancesOfForks = new WeakMap<Road, Clearance>();
 
 export function forkView(road: Road): Road | null {
   let view = views.get(road);
@@ -127,6 +128,12 @@ function clearanceFrom(other: Road, stretches: readonly Stretch[]): Clearance {
 
 /** For drawing the road itself, with the fork in its way near both mouths. */
 export function clearOfFork(road: Road): Clearance {
+  let clearance = clearancesOfForks.get(road);
+  if (!clearance) clearancesOfForks.set(road, (clearance = makeClearOfFork(road)));
+  return clearance;
+}
+
+function makeClearOfFork(road: Road): Clearance {
   const view = forkView(road);
   if (!view) return OPEN;
   return clearanceFrom(view, [{ start: 0, end: MOUTH_REACH }, { start: view.length - MOUTH_REACH, end: view.length }]);

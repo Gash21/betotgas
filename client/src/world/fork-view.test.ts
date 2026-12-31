@@ -20,6 +20,18 @@ describe("the fork seen as a road of its own", () => {
     expect(Math.hypot(edge.x - middle.x, edge.z - middle.z)).toBeCloseTo(fork.halfWidth);
   });
 
+  it("lies level with the road wherever the two share their tarmac", () => {
+    for (const [mouth, end, step] of [[fork.at, 0, 1], [fork.rejoin, view.length, -1]] as const) {
+      const beside = Array.from({ length: 401 }, (_, index) => road.at(mouth - 200 + index));
+      for (let walked = 0; walked <= 200; walked++) {
+        const point = view.at(end + step * walked);
+        const gap = (other: (typeof beside)[number]) => Math.hypot(other.x - point.x, other.z - point.z);
+        const nearest = beside.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+        if (gap(nearest) < 7) expect(Math.abs(point.y - nearest.y), `${end + step * walked} m`).toBeLessThan(0.1);
+      }
+    }
+  });
+
   it("keeps each road's banks under the other one at the mouths", () => {
     for (const s of [30, view.length - 30]) {
       const { x, y, z } = view.toWorld(s, 0);
