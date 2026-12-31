@@ -4,49 +4,21 @@ def right(part) = part | group("hand_right", pivot=(-0.315,-0.245,1.095))
 def left_fingers(part) = part | group("hand_left/fingers_left", pivot=(0.295,-0.312,1.106))
 def right_fingers(part) = part | group("hand_right/fingers_right", pivot=(-0.295,-0.312,1.106))
 
-# Bare hands gripping the bars, with exact finger pivots so fingers still reach the levers.
+# The grip runs back towards its outer end, so every finger wraps around its own point of it.
 grip_z = 1.069
 def grip_y(x) = -0.289+0.40*(x-0.318)
 def around(s, x, angle, r) = (s*x, grip_y(x)-r*sin(rad(angle)), grip_z+r*cos(rad(angle)))
-index = (0.2855,0.0098,0.90,0.0375)
-middle = (0.3070,0.0102,1.00,0.0402)
-ring = (0.3285,0.0095,0.93,0.0380)
-little = (0.3485,0.0082,0.75,0.0332)
-def finger(s, f) = sweep(circle2d(f[1],segs=8), [
-  around(s,f[0],-22,f[3]-0.005),
-  around(s,f[0],8*f[2],f[3]),
-  around(s,f[0],36*f[2],f[3]+0.0030*f[2]),
-  around(s,f[0],64*f[2],f[3]+0.0042*f[2]),
-  around(s,f[0],92*f[2],f[3]+0.0005),
-  around(s,f[0],122*f[2],0.0210+f[1]*1.32),
-  around(s,f[0],156*f[2],0.0210+f[1]*1.08),
-  around(s,f[0],190*f[2],0.0210+f[1]*0.94),
-  around(s,f[0],207*f[2],0.0210+f[1]*0.88),
-], scales=[0.95,1.06,0.98,1.06,0.98,1.00,0.92,0.85,0.42], cap="flat") | smooth(80) | skin()
+# Where each finger sits on the grip, how thick it is, how long next to the middle one, and how high its knuckle is.
+index = (0.2850,0.0102,0.90,0.0385)
+middle = (0.3070,0.0105,1.00,0.0415)
+ring = (0.3290,0.0099,0.93,0.0390)
+little = (0.3490,0.0085,0.75,0.0340)
+def finger(s, f) = sweep(circle2d(f[1],segs=8), [around(s,f[0],-22,f[3]-0.005),around(s,f[0],8*f[2],f[3]),around(s,f[0],36*f[2],f[3]+0.0035*f[2]),around(s,f[0],64*f[2],f[3]+0.0050*f[2]),around(s,f[0],92*f[2],f[3]+0.0005),around(s,f[0],122*f[2],0.0215+f[1]*1.35),around(s,f[0],156*f[2],0.0215+f[1]*1.1),around(s,f[0],190*f[2],0.0215+f[1]*0.95),around(s,f[0],207*f[2],0.0215+f[1]*0.9)], scales=[0.95,1.10,1.0,1.10,1.0,1.04,0.94,0.88,0.45], cap="flat") | smooth(80) | skin()
 
 palm_ring = [(-1,-0.10),(-0.90,0.48),(-0.58,0.88),(0,1.0),(0.58,0.86),(0.90,0.42),(1,-0.12),(0.84,-0.72),(0.40,-1),(-0.40,-1),(-0.84,-0.76)]
-def back_of_hand(s) = loft([(front,[(s*(0.318+shift)+w*x,z+h*y) for (x,y) in palm_ring]) for (front,shift,z,w,h) in [
-  (0.228,0,1.095,0.026,0.0175),
-  (0.246,0,1.095,0.030,0.0182),
-  (0.264,-0.001,1.0955,0.0365,0.0182),
-  (0.280,-0.002,1.0965,0.0405,0.0168),
-  (0.294,-0.005,1.0965,0.0385,0.0140),
-  (0.304,-0.010,1.0955,0.0315,0.0098),
-]]) | rot(90,0,0) | smooth(80) | skin()
-def thumb(s) = sweep(circle2d(0.0114,segs=8), [
-  (s*0.296,-0.252,1.092),
-  (s*0.279,-0.264,1.082),
-  (s*0.268,-0.281,1.064),
-  (s*0.2655,-0.300,1.047),
-  (s*0.270,-0.320,1.038),
-  (s*0.277,-0.337,1.036),
-  (s*0.280,-0.344,1.036),
-], scales=[1.12,1.14,0.98,1.04,0.94,0.78,0.40], cap="flat") | smooth(80) | skin()
-def wrist(s) = sweep(ellipse2d(1.0,0.72,segs=10), [
-  (s*0.3155,-0.208,1.097),
-  (s*0.316,-0.228,1.096),
-  (s*0.3165,-0.246,1.095),
-], scales=[0.033,0.030,0.026], cap="flat") | smooth(70) | skin()
+def back_of_hand(s) = loft([(front,[(s*(0.318+shift)+w*x,z+h*y) for (x,y) in palm_ring]) for (front,shift,z,w,h) in [(0.232,0,1.094,0.027,0.0185),(0.248,0,1.0945,0.0315,0.0195),(0.264,-0.001,1.0955,0.0385,0.0195),(0.280,-0.002,1.0965,0.0425,0.0180),(0.294,-0.005,1.0965,0.0405,0.0150),(0.304,-0.010,1.0955,0.0330,0.0105)]]) | rot(90,0,0) | smooth(80) | skin()
+def wrist(s) = sweep(ellipse2d(1.0,0.80,segs=12), [(s*0.316,-0.226,1.098),(s*0.3165,-0.238,1.097),(s*0.317,-0.250,1.096)], scales=[0.031,0.030,0.030], cap="flat") | smooth(70) | skin()
+def thumb(s) = sweep(circle2d(0.0128,segs=8), [(s*0.296,-0.252,1.092),(s*0.279,-0.264,1.082),(s*0.268,-0.281,1.064),(s*0.2655,-0.300,1.047),(s*0.270,-0.320,1.038),(s*0.277,-0.337,1.036),(s*0.280,-0.344,1.036)], scales=[1.15,1.18,1.0,1.06,0.96,0.80,0.42], cap="flat") | smooth(80) | skin()
 
 index_left = finger(1,index) | left_fingers()
 middle_left = finger(1,middle) | left_fingers()
@@ -54,12 +26,11 @@ ring_left = finger(1,ring) | left_fingers()
 little_left = finger(1,little) | left_fingers()
 palm_left = back_of_hand(1) | left()
 thumb_left = thumb(1) | left()
-wrist_left = wrist(1) | left()
-
 index_right = finger(-1,index) | right_fingers()
 middle_right = finger(-1,middle) | right_fingers()
 ring_right = finger(-1,ring) | right_fingers()
 little_right = finger(-1,little) | right_fingers()
 palm_right = back_of_hand(-1) | right()
 thumb_right = thumb(-1) | right()
+wrist_left = wrist(1) | left()
 wrist_right = wrist(-1) | right()

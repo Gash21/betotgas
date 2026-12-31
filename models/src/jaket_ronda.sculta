@@ -31,9 +31,8 @@ skin_upper_rows = [
 # Rolled sarung waistband ("gulungan sarung") hugging the hips cleanly in both seated and standing poses.
 waist_rows = [
   (-0.075,0.176,0.126,0.128,0.002),
-  (-0.030,0.180,0.130,0.134,0.002),
-  (0.018,0.174,0.128,0.132,0.002),
-  (0.056,0.175,0.130,0.134,0.002),
+  (-0.022,0.180,0.130,0.134,0.002),
+  (0.038,0.175,0.130,0.134,0.002),
   (0.082,0.165,0.123,0.129,0.001),
 ]
 # Singlet shoulder straps computed strictly OUTSIDE the skin_upper loft surface (+9mm clearance, zero clipping).
@@ -62,13 +61,13 @@ back_scoop = sheet([
 
 # Smooth bare arms tucked naturally into the sloping shoulders.
 def limb(points, scales, segs=8, cap="round") = sweep(ellipse2d(1.0,1.0,segs=segs), points, scales=scales, cap=cap) | smooth(60)
-def upper_arm(s) = limb([(s*(0.178+0.157*t/5),0.228-0.178*t/5,1.356-0.226*t/5) for t in range(6)],[0.067,0.062,0.058,0.054,0.051,0.048],segs=8) | skin()
-def lower_arm(s) = limb([(s*(0.335-0.020*t/5),0.05-0.278*t/5,1.13-0.033*t/5) for t in range(6)],[0.048,0.051,0.048,0.043,0.038,0.034],segs=8) | skin()
+def upper_arm(s) = limb([(s*(0.178+0.157*t/4),0.228-0.178*t/4,1.356-0.226*t/4) for t in range(5)],[0.067,0.061,0.056,0.052,0.048],segs=8) | skin()
+def lower_arm(s) = limb([(s*(0.335-0.020*t/4),0.05-0.278*t/4,1.13-0.033*t/4) for t in range(5)],[0.048,0.050,0.045,0.039,0.034],segs=8) | skin()
 
 # Sarung wrapped around thighs and shins (loose traditional drape), revealing bare lower ankles above flip-flops.
-def thigh_sarong(s) = limb([(s*(0.09+0.095*t/5),0.30-0.39*t/5,0.90-0.10*t/5) for t in range(6)],[0.114,0.110,0.102,0.094,0.088,0.084],segs=8,cap="round") | sarong()
-def shin_sarong(s) = limb([(s*(0.185-0.015*t/4),-0.09,0.80-0.215*t/4) for t in range(5)],[0.082,0.080,0.078,0.081,0.084],segs=8,cap="flat") | sarong()
-def shin_ankle(s) = limb([(s*(0.173-0.008*t/3),-0.09,0.61-0.125*t/3) for t in range(4)],[0.048,0.044,0.039,0.038],segs=8,cap="flat") | skin()
+def thigh_sarong(s) = limb([(s*(0.09+0.095*t/4),0.30-0.39*t/4,0.90-0.10*t/4) for t in range(5)],[0.114,0.108,0.098,0.090,0.084],segs=8,cap="round") | sarong()
+def shin_sarong(s) = limb([(s*(0.185-0.015*t/3),-0.09,0.80-0.215*t/3) for t in range(4)],[0.082,0.079,0.080,0.084],segs=8,cap="flat") | sarong()
+def shin_ankle(s) = limb([(s*(0.173-0.008*t/2),-0.09,0.61-0.125*t/2) for t in range(3)],[0.048,0.042,0.038],segs=8,cap="flat") | skin()
 
 # Rounded foot-shaped flip-flop sole (extruded along Z in XY plane) + bare foot + V-strap.
 def sole_outline(s) = [
