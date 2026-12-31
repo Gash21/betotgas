@@ -310,6 +310,11 @@ export class BikeView {
     this.mirrorGlass.needsUpdate = true;
   }
 
+  /** Moves the eyes back for the cockpit view, by the metres that `stepBackToShow` gives for the right grip. */
+  moveEyesBack(stepBackToShow: (grip: THREE.Vector3) => number): void {
+    this.rider.eyesBack = stepBackToShow(this.rider.fromEyes(new THREE.Vector3(...this.fit.rightGrip)));
+  }
+
   eyePosition(target: THREE.Vector3): THREE.Vector3 {
     return this.rider.eyePosition(target);
   }

@@ -1,6 +1,6 @@
-import { SIGNALS } from "../content/routes/signals/lights";
 import type { Road } from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
+import { SIGNALS } from "../sim/traffic/lights";
 
 /** Where a route runs through a town, in metres. The square lies on the left between the metres of its sides. */
 export interface Town extends Stretch {
@@ -44,15 +44,15 @@ const JUNCTIONS: Readonly<Record<string, readonly Junction[]>> = {
     lane(430, 1), lane(672, 1), lane(737, -1), street(815, 1), lane(3982, 1), lane(4356, 1), lane(4592, -1),
     lane(4724, -1, 1), lane(4810, 1), lane(4848, -1), lane(4936, -1), lane(5015, 1), lane(5110, -1, 1), lane(5372, -1),
     // Jalan Indragiri and Jalan Hasanuddin.
-    { ...street(SIGNALS.batu![0]!, -1, 1), signals: true },
+    { ...street(SIGNALS.batu![0]!.s, -1, 1), signals: true },
     lane(5732, 1), lane(5846, 1), lane(5951, -1), lane(6214, 1), lane(6282, 1), lane(6436, -1), lane(6616, 1),
     lane(6651, -1), lane(6755, -1, 1), lane(6845, 1), lane(6915, 1), lane(6970, -1),
     // Jalan Jendral Ahmad Yani.
-    { ...street(SIGNALS.batu![1]!, 1), signals: true },
+    { ...street(SIGNALS.batu![1]!.s, 1), signals: true },
     lane(7210, -1, 1), street(7355, -1), lane(7450, -1, 1), lane(7500, -1, 1), lane(7560, 1), lane(7690, -1),
     lane(7770, 1), lane(7813, -1), lane(7880, -1, 1), lane(7966, -1),
     // The signalled crossing before the Alun-Alun.
-    { s: SIGNALS.batu![2]!, sides: [], half: 0, signals: true },
+    { s: SIGNALS.batu![2]!.s, sides: [], half: 0, signals: true },
   ],
 };
 

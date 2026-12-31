@@ -1,5 +1,6 @@
 import type { Road } from "../road/road";
 import { KINDS, randomFrom, type Vehicle } from "./fleet";
+import { lineToStopAt } from "./signals";
 import type { RoadUser } from "./traffic";
 
 /** Fastest speed a convoy scooter can reach while overtaking. Metres per second. */
@@ -24,6 +25,9 @@ const STEER_SPEED = 1.65;
 const ACCELERATION = 2.4;
 const HARDEST_BRAKING = 8;
 const PLANNED_BRAKING = 3.5;
+/** It aims this far before a stop line, as it is late to slow down. */
+const SHORT_OF_LINE = 1;
+const LIGHT_BRAKING = 5;
 const STANDING_GAP = 2.5;
 const HEADWAY_SECONDS = 0.65;
 
@@ -119,7 +123,7 @@ export class Convoy {
     return this.road.start + vehicle.place;
   }
 
-  step(seconds: number, riders: readonly RoadUser[], otherVehicles: readonly Vehicle[], letsIn: boolean): void {
+  step(seconds: number, riders: readonly RoadUser[], otherVehicles: readonly Vehicle[], letsIn: boolean, clock: number): void {
     if (riders.length === 0 && !this.isOnRoad) return;
     if (!this.isOnRoad) {
       this.waitSeconds -= seconds;
@@ -142,7 +146,7 @@ export class Convoy {
         .map((peer) => obstacleOfVehicle(this.road, peer));
       const others = [...allExternal, ...peers];
       const line = this.targetD(index, vehicle);
-      this.drive(seconds, index, vehicle, others, line);
+      this.drive(seconds, index, vehicle, others, line, clock);
       this.steer(seconds, vehicle, others, line);
     });
 
@@ -259,7 +263,9 @@ export class Convoy {
     return Math.min(Math.max(target, 3), forBend, FASTEST_CONVOY);
   }
 
-  private drive(seconds: number, index: number, vehicle: Vehicle, others: readonly Obstacle[], line: number): void {
+  private drive(
+    seconds: number, index: number, vehicle: Vehicle, others: readonly Obstacle[], line: number, clock: number,
+  ): void {
     const s = this.sOf(vehicle);
     let acceleration = Math.min((this.wantedSpeed(index, vehicle) - vehicle.speed) / 0.5, ACCELERATION);
     for (const other of others) {
@@ -270,6 +276,8 @@ export class Convoy {
       const safe = Math.max(other.speed, 0) + Math.sqrt(2 * PLANNED_BRAKING * Math.max(gap, 0));
       acceleration = Math.min(acceleration, (safe - vehicle.speed) / 0.25);
     }
+    const stopIn = lineToStopAt(this.road, clock, 1, s + halfLength, vehicle.speed, LIGHT_BRAKING);
+    if (stopIn !== null) acceleration = Math.min(acceleration, (Math.sqrt(2 * PLANNED_BRAKING * Math.max(stopIn - SHORT_OF_LINE, 0)) - vehicle.speed) / 0.25);
     acceleration = Math.max(acceleration, -HARDEST_BRAKING);
     const speed = Math.max(vehicle.speed + acceleration * seconds, 0);
     vehicle.place += ((vehicle.speed + speed) / 2) * seconds;
