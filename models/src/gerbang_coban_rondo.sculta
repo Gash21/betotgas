@@ -1,0 +1,47 @@
+# The turn to Coban Rondo: a gate over the side road and the cow statue of Pujon beside it. The front faces the road.
+def stone(m) = m | mat("stone", color=(0.20,0.19,0.18), roughness=0.95)
+def ledge(m) = m | mat("ledge", color=(0.52,0.49,0.43), roughness=0.9)
+def wood(m) = m | mat("wood", color=(0.34,0.20,0.10), roughness=0.85)
+def roof(m) = m | mat("roof", color=(0.22,0.30,0.20), roughness=0.8)
+def white(m) = m | mat("white", color=(0.90,0.89,0.85), roughness=0.8)
+def black(m) = m | mat("black", color=(0.03,0.03,0.03), roughness=0.85)
+def pink(m) = m | mat("pink", color=(0.80,0.45,0.42), roughness=0.8)
+def asphalt(m) = m | mat("asphalt", color=(0.075,0.075,0.08), roughness=0.95)
+def green(m) = m | mat("green", color=(0.05,0.22,0.12), roughness=0.8)
+def cream(m) = m | mat("cream", color=(0.95,0.90,0.72), roughness=0.7)
+
+# The side road, from the edge of the main road into the trees
+lane = box(5.2,24.0,3.0,at=(0,-4,-1.49)) | asphalt()
+
+# Stone pillars with a small roof, and the name on a board between them
+gy = -4
+pillars = union([box(1.2,1.2,7.6,at=(x,gy,0.8)) for x in [-3.5,3.5]]) | stone()
+collars = union([box(1.45,1.45,0.22,at=(x,gy,z)) for x in [-3.5,3.5] for z in [0.9,4.5]]) | ledge()
+caps = union([cone(1.15,0.05,1.0,segs=4,at=(x,gy,5.1),rot=(0,0,45)) for x in [-3.5,3.5]]) | roof()
+beam = box(6.0,0.5,1.25,at=(0,gy,3.85)) | green()
+rails = union([box(6.0,0.62,0.16,at=(0,gy,z)) for z in [3.2,4.55]]) | wood()
+top_roof = extrude2d([(-0.75,4.62),(0,5.2),(0.75,4.62)],-3.1,3.1,plane="yz") | move(0,gy,0) | roof()
+name = text3d("COBAN RONDO", height=0.62, depth=0.05) | rot(90,0,0) | align(x,center,0) | align(z,center,3.87) | align(y,max,gy-0.25) | cream()
+
+# The statue of a dairy cow on its plinth, on the side the riders come from
+cx = 5.6
+cy = -7.5
+plinth = box(3.8,2.2,4.2,at=(cx,cy,-0.9)) | stone()
+plinth_top = box(4.1,2.5,0.18,at=(cx,cy,1.28)) | ledge()
+legs = union([box(0.30,0.30,1.25,at=(cx+x,cy+y,1.98)) for x in [-0.95,0.8] for y in [-0.33,0.33]]) | white()
+hooves = union([box(0.34,0.34,0.22,at=(cx+x,cy+y,1.47)) for x in [-0.95,0.8] for y in [-0.33,0.33]]) | black()
+body = ellipsoid(1.5,0.68,0.78,at=(cx-0.05,cy,2.95)) | white()
+spot_a = ellipsoid(0.55,0.71,0.50,at=(cx-0.55,cy,3.20)) | black()
+spot_b = ellipsoid(0.42,0.70,0.42,at=(cx+0.62,cy,2.78)) | black()
+neck = box(0.75,0.52,0.85,at=(cx+1.35,cy,3.35),rot=(0,38,0)) | white()
+head = box(0.85,0.55,0.55,at=(cx+1.85,cy,3.68),rot=(0,22,0)) | black()
+muzzle = box(0.30,0.46,0.34,at=(cx+2.28,cy,3.51),rot=(0,22,0)) | pink()
+ears = union([box(0.14,0.34,0.16,at=(cx+1.62,cy+y,3.95),rot=(x,0,0)) for (y,x) in [(-0.40,-15),(0.40,15)]]) | black()
+horns = union([cone(0.07,0.01,0.28,segs=6,at=(cx+1.72,cy+y,4.08),rot=(x,0,0)) for (y,x) in [(-0.2,20),(0.2,-20)]]) | ledge()
+udder = ellipsoid(0.36,0.36,0.28,at=(cx-0.55,cy,2.20)) | pink()
+tail = tube([(cx-1.45,cy,3.25),(cx-1.72,cy,2.8),(cx-1.70,cy,2.05)], r=0.06) | black()
+
+# A finger board at the corner, for riders who come along the road
+post = cyl(0.07,2.6,segs=8,at=(3.6,-11,1.2)) | ledge()
+board = box(2.2,0.08,0.62,at=(3.6,-11,2.55)) | green()
+board_text = text3d("AIR TERJUN", height=0.30, depth=0.03) | rot(90,0,0) | align(x,center,3.6) | align(z,center,2.55) | align(y,max,-11.04) | cream()

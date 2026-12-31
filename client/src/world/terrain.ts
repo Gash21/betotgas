@@ -1,13 +1,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  BARRIER_OFFSET, CENTER_LINE, EDGE_LINE_OFFSET, LINE_WIDTH, TARMAC_HALF_WIDTH, type Road, type RoadPoint,
+  BARRIER_OFFSET, CENTER_LINE, EDGE_LINE_OFFSET, LINE_WIDTH, RAIL_POST_SPACING, TARMAC_HALF_WIDTH, type Road, type RoadPoint,
 } from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
+import { waterLand } from "./water-land";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
+/** Land farther from the road than this is past the draw distance, so it gets no triangles. */
+const DRAWN_REACH = 420;
 const ROAD_SAMPLE_SPACING = 5;
 const RAIL_OFFSET = BARRIER_OFFSET + 0.35;
 const RAIL_BOTTOM = 0.38;
@@ -158,6 +161,7 @@ export function createTerrain(road: Road): Terrain {
   const packed = Float64Array.from(samples.flatMap(({ x, y, z, heading, leftCliff, rightCliff }) =>
     [x, y, z, Math.cos(heading), Math.sin(heading), leftCliff, rightCliff - leftCliff]));
   const land = buildingLand(road);
+  const lake = waterLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let nearestSample = 0;
@@ -190,12 +194,13 @@ export function createTerrain(road: Road): Terrain {
       cliffSum / weightSum,
     );
     const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
-    const height = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const ground = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const height = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
     return { distance, tea: tea * (1 - lawn), lawn, height };
   };
 
   const groundAt = (x: number, z: number) => {
-    let height = surfaceAt(x, z).height;
+    let height = Math.max(surfaceAt(x, z).height, lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
     samples.forEach((sample, index) => {
       const right = x - sample.x;
       const forward = z - sample.z;
@@ -225,21 +230,26 @@ export function createTerrain(road: Road): Terrain {
   const teaShares: number[] = [];
   const indices: number[] = [];
   const color = new THREE.Color();
+  const isFar: boolean[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const x = left + column * GRID_SPACING;
       const z = back + row * GRID_SPACING;
       const { height, distance, tea, lawn } = surfaceAt(x, z);
       positions.push(x, height, z);
+      isFar.push(distance > DRAWN_REACH);
       uvs.push(x / TEA_TILE, z / TEA_TILE);
       teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
       color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea).lerp(LAWN, lawn);
       colors.push(color.r, color.g, color.b);
-      if (row + 1 < rows && column + 1 < columns) {
-        const corner = row * columns + column;
-        indices.push(corner, corner + columns, corner + 1, corner + 1, corner + columns, corner + columns + 1);
-      }
+    }
+  }
+  for (let row = 0; row + 1 < rows; row++) {
+    for (let column = 0; column + 1 < columns; column++) {
+      const corner = row * columns + column;
+      if ([corner, corner + 1, corner + columns, corner + columns + 1].every((at) => isFar[at])) continue;
+      indices.push(corner, corner + columns, corner + 1, corner + 1, corner + columns, corner + columns + 1);
     }
   }
 
@@ -508,7 +518,7 @@ function damageTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-const RAIL_PANEL = 4;
+const RAIL_PANEL = RAIL_POST_SPACING;
 const RAIL_PANELS_IN_TEXTURE = 4;
 const RAIL_GIRTH = 0.52;
 
@@ -720,12 +730,11 @@ export function createRoadSurface(road: Road): THREE.Group {
   return group;
 }
 
-/** The barrier, with an opening in front of each plaza. It starts and ends at a post. */
-function railStretches(road: Road, side: number): Stretch[] {
-  const atPost = (s: number) => Math.round(s / RAIL_PANEL) * RAIL_PANEL;
-  const openings = Object.values(road.plazas).filter((plaza) => plaza.side === side);
-  const edges = [road.start, ...openings.flatMap(({ start, end }) => [atPost(start), atPost(end)]), road.end];
-  return Array.from({ length: edges.length / 2 }, (_, index) => ({ start: edges[index * 2]!, end: edges[index * 2 + 1]! }));
+/** The barrier between its openings. It starts and ends at a post. */
+export function railStretches(road: Road, side: number): Stretch[] {
+  const edges = [road.start, ...road.openings(side).flatMap(({ start, end }) => [start, end]), road.end];
+  return Array.from({ length: edges.length / 2 }, (_, index) => ({ start: edges[index * 2]!, end: edges[index * 2 + 1]! }))
+    .filter(({ start, end }) => end > start);
 }
 
 const POSTS_PER_MESH = 60;

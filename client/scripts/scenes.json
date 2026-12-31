@@ -14,6 +14,8 @@
   { "name": "adventure-cockpit", "s": 82, "speed": 12, "bike": "adventure", "keys": ["KeyC"] },
   { "name": "matic-sport", "s": 82, "speed": 12, "bike": "matic-sport" },
   { "name": "matic-sport-cockpit", "s": 82, "speed": 12, "bike": "matic-sport", "keys": ["KeyC"] },
+  { "name": "ayam-jago", "s": 82, "speed": 12, "bike": "ayam-jago" },
+  { "name": "ayam-jago-cockpit", "s": 82, "speed": 12, "bike": "ayam-jago", "keys": ["KeyC"] },
   { "name": "cockpit-upright", "s": 100, "speed": 12, "keys": ["KeyC"], "width": 390, "height": 844 },
   { "name": "footrest-sparks", "s": 205, "speed": 15, "thumbSteer": -200, "frames": 10, "seed": 2 },
   { "name": "bend-cockpit", "s": 205, "speed": 14, "thumbSteer": -200, "keys": ["KeyC"], "seed": 2 },
@@ -23,6 +25,8 @@
   { "name": "drone-free", "s": 82, "speed": 11, "keys": ["KeyV", "KeyB", "KeyB"] },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "potholes", "s": 539, "speed": 6 },
+  { "name": "gravel", "s": 176, "speed": 6 },
+  { "name": "gravel-stall", "route": "lawu", "s": 184, "speed": 5 },
   { "name": "flooded-pothole", "s": 736, "speed": 5 },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },
@@ -40,5 +44,7 @@
   { "name": "traffic-oncoming", "s": 50, "speed": 11 },
   { "name": "traffic-motorbike", "route": "puncak", "s": 64, "speed": 11 },
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
-  { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } }
+  { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } },
+  { "name": "forecourt-lawu", "route": "lawu", "s": 2962, "speed": 4, "settings": { "graphics": "realistic" } },
+  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } }
 ]

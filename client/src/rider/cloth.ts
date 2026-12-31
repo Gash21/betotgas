@@ -92,10 +92,48 @@ function weave(): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
 }
 
 let shared: ReturnType<typeof weave> | undefined;
+let sharedSarong: ReturnType<typeof weave> | undefined;
+
+function bandColor(phase: number): [number, number, number] {
+  if (phase < 0.30) return [58, 33, 18];
+  if (phase > 0.44 && phase < 0.48) return [32, 17, 9];
+  if (phase > 0.56 && phase < 0.68) return [184, 138, 92];
+  if (phase > 0.78 && phase < 0.82) return [218, 195, 158];
+  return [136, 91, 56];
+}
+
+function sarongWeave(): { map: THREE.DataTexture; normalMap: THREE.DataTexture } {
+  const base = (shared ??= weave());
+  const shade = new Uint8Array(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) {
+    const weft = bandColor(((y * 2) % SIZE) / SIZE);
+    for (let x = 0; x < SIZE; x++) {
+      const warp = bandColor(((x * 2) % SIZE) / SIZE);
+      const isWarp = ((x >> 1) + (y >> 1)) % 2 === 0;
+      const folds = foldsAt(x / SIZE, y / SIZE);
+      const light = 0.76 + 0.24 * Math.min(folds * 1.6, 1);
+      const [r, g, b] = [0, 1, 2].map((channel) => {
+        const thread = isWarp ? warp[channel]! * 0.72 + weft[channel]! * 0.28 : weft[channel]! * 0.72 + warp[channel]! * 0.28;
+        return Math.min(255, Math.round(thread * light));
+      });
+      shade.set([r!, g!, b!, 255], (y * SIZE + x) * 4);
+    }
+  }
+  const map = textureOf(shade);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return { map, normalMap: base.normalMap };
+}
 
 /** Folds, threads and seams for a material that is cloth. Every rider shares the two textures. */
 export function makeCloth(material: THREE.MeshStandardMaterial): void {
   shared ??= weave();
   material.map = shared.map;
   material.normalMap = shared.normalMap;
+}
+
+/** Woven brown checkered sarung cloth with folds and thread texture. */
+export function makeSarong(material: THREE.MeshStandardMaterial): void {
+  sharedSarong ??= sarongWeave();
+  material.map = sharedSarong.map;
+  material.normalMap = sharedSarong.normalMap;
 }

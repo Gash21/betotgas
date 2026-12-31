@@ -3,6 +3,7 @@ import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/ro
 import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
+import { waterLand } from "./water-land";
 
 const CHUNK_LENGTH = 70;
 /** Plants higher than this can hide a sign or the road ahead. */
@@ -112,6 +113,23 @@ function sizeOf({ geometry }: Plant): { height: number; radius: number } {
   return { height: max.y, radius: Math.max(max.x, max.z, -min.x, -min.z) };
 }
 
+/** Metres within which the water is a view to keep open, and the share of tall plants left in front of it. */
+const WATER_VIEW = 200;
+const TALL_PLANTS_BEFORE_WATER = 0.12;
+
+/** True where a plant would stand in the water, on the face of a dam, or in the way of the view of the water. */
+function isInWaterView(road: Road, s: number, d: number, isLow: boolean, random: () => number): boolean {
+  const lake = waterLand(road);
+  if (!lake) return false;
+  const { x, z } = road.toWorld(s, d);
+  if (lake.outside(x, z) < 2) return true;
+  const dam = road.route.water!.dam;
+  if (dam && s > dam.start && s < dam.end && Math.sign(d) === dam.side) return true;
+  if (isLow) return false;
+  const across = road.toWorld(s, Math.sign(d) * WATER_VIEW / 2);
+  return lake.outside(across.x, across.z) < WATER_VIEW / 2 && random() > TALL_PLANTS_BEFORE_WATER;
+}
+
 /** Plants in short stretches of road, so the ones out of view are skipped. */
 export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const planted = new THREE.Group();
@@ -150,6 +168,7 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         if (!isLow && hidesTheView(road, s, side)) continue;
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
+        if (isInWaterView(road, s, side * distance, isLow, random)) continue;
         const tea = road.teaShareAt(s);
         if (tea > 0 && random() > 1 - tea * (1 - amongTea)) continue;
         if (!isLow && distance - leafReach < sightLine(road, s, side)) continue;

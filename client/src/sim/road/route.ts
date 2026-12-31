@@ -1,5 +1,5 @@
-/** What rises or falls beside the road. */
-export type Bank = "cliff" | "valley";
+/** What rises or falls beside the road. Flat is level with it, as in fields and villages. */
+export type Bank = "cliff" | "valley" | "flat";
 
 /** An oval place on the tarmac, in metres. The middle is at `s` and `d`. */
 export interface Patch {
@@ -36,6 +36,25 @@ export interface Building {
   sign?: readonly [string, string];
 }
 
+/** Still water seen from the road, such as a reservoir. */
+export interface Water {
+  /** Metres of the surface above the road at the start, so below 0 for water lower than that. */
+  level: number;
+  /** The corners of the shore in order, as world x and z. The road starts at 0, 0 and heads towards -Z. */
+  shore: readonly (readonly [x: number, z: number])[];
+  /** Where the road runs on the dam that holds the water, and the side the water is on. */
+  dam?: Stretch & { side: -1 | 1; sign?: HillSign };
+}
+
+/** Large letters standing on a hillside, facing riders who come from below `s`. */
+export interface HillSign {
+  text: string;
+  s: number;
+  d: number;
+  /** Metres of their foot above the road at `s`. */
+  height: number;
+}
+
 /** Everything that makes one road different from another. */
 export interface RouteSpec {
   /** Lowercase letters, digits and dashes, at most 24. Sent to the server. */
@@ -62,6 +81,13 @@ export interface RouteSpec {
   air?: "dusk" | "morning";
   /** A single mountain on the horizon. Both are radians: right of the direction the road starts in, and above the horizon. */
   mountain?: { bearing: number; rise: number };
+  /**
+   * The hills all round, measured from one place on the road. Radians above the horizon at even steps,
+   * clockwise from the direction the road starts in. It takes the place of `mountain`.
+   */
+  skyline?: readonly number[];
+  /** Where tall forest trees stand thick on both sides. */
+  forest?: readonly Stretch[];
   /** Where tea covers the slopes on both sides. */
   tea?: readonly Stretch[];
   /** Where mist closes in. It is thickest in the middle of a stretch. */
@@ -69,6 +95,7 @@ export interface RouteSpec {
   /** Known places and bends in the order they are passed. The map names them. */
   landmarks?: readonly { s: number; name: string }[];
   buildings?: readonly Building[];
+  water?: Water;
   speedBumps: readonly number[];
   potholes?: readonly Pothole[];
   /** Loose stones on dry tarmac. The rain washes them away, so keep them out of `wetZone`. */

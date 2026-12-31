@@ -29,4 +29,7 @@ The bike lives in road coordinates: `s`, `d`, heading, speed and lean. There is 
 - `maxLean` is where the footrest touches down. Low `maxLean` scrapes before it slides, and low `tyreGrip` slides before it scrapes.
 - Bumps hit harder with speed. The road only pushes, so a wheel that is thrown up has less grip until it lands.
 - No bump or pothole on a route makes a rider fall who just rides over it.
-- Speed never goes negative, and no input produces `NaN`.
+- Each wheel has the grip of the road under it. The lean limit follows `steadyGripAt`, so paint in the rain and gravel surprise a bike that leans too far.
+- Gravel holds an easy lean and half the front brake. It slides under full lean or hard braking.
+- Gravel rattles at any speed and never knocks like a pothole.
+- Only the feet make the speed negative, never below -1 m/s, and no input produces `NaN`.

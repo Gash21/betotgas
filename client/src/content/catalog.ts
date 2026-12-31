@@ -4,6 +4,8 @@ import type { RouteSpec } from "../sim/road/route";
 /** What makes one engine sound unlike another. Single cylinder engines share a recording, which `tone` reshapes. */
 export interface EngineSound {
   cylinders: number;
+  /** Four without it. A two stroke fires on every turn, and never pops when the throttle shuts. */
+  strokes?: 2 | 4;
   idleRpm: number;
   limiterRpm: number;
   /** Tones the exhaust rings with at every firing. Phone speakers play nothing below about 250 hertz. */
