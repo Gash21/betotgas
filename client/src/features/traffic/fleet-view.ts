@@ -4,15 +4,25 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import angkotUrl from "../../content/models/angkot.glb?url";
 import motorbikeUrl from "../../content/models/motor_warga.glb?url";
 import truckUrl from "../../content/models/truk.glb?url";
+import boxTruckUrl from "../../content/models/truk_boks.glb?url";
 import { GRAVITY } from "../../sim/ride/crash";
 import type { Road } from "../../sim/road/road";
 import { KINDS, type Vehicle, type VehicleKind } from "../../sim/traffic/fleet";
+import { TruckArt } from "./truck-art";
 
-const MODEL_URLS: Record<VehicleKind, string> = { angkot: angkotUrl, truck: truckUrl, motorbike: motorbikeUrl };
+const MODEL_URLS: Record<VehicleKind, string> = {
+  angkot: angkotUrl, truck: truckUrl, boxTruck: boxTruckUrl, motorbike: motorbikeUrl,
+};
 const PAINTS: Record<VehicleKind, number[]> = {
   angkot: [0x2f6f9f, 0x2f7d4f, 0xb5402c, 0xd8a02a],
   truck: [0xc98b22, 0x3f6f8f, 0x9c3b2c, 0x4c7a4c],
+  boxTruck: [0x2a5d86, 0xb23a2e, 0x2f7a63, 0xd07a1f],
   motorbike: [0x4f6b46, 0x26282b, 0x2b4f86, 0x8d9196],
+};
+/** Middle of the painted board on each truck: metres above the road and behind the middle of the truck. */
+const ART_PLACES: Partial<Record<VehicleKind, { height: number; back: number }>> = {
+  truck: { height: 1.41, back: 2.955 },
+  boxTruck: { height: 1.86, back: 2.925 },
 };
 const LIT_BRAKE = 0xff2a18;
 const DRAW_DISTANCE = 215;
@@ -83,6 +93,8 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, cou
 export class FleetView {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.InstancedMesh;
+  private readonly art: TruckArt;
+  private readonly artPlace = new THREE.Matrix4();
   private readonly kinds: Record<VehicleKind, Record<keyof Parts, THREE.InstancedMesh>>;
   private readonly matrix = new THREE.Matrix4();
   private readonly size = new THREE.Vector3();
@@ -94,8 +106,8 @@ export class FleetView {
   static async load(road: Road, mostVehicles: number): Promise<FleetView> {
     const loader = new GLTFLoader();
     const load = async (kind: VehicleKind) => partsOf((await loader.loadAsync(MODEL_URLS[kind])).scene);
-    const [angkot, truck, motorbike] = await Promise.all([load("angkot"), load("truck"), load("motorbike")]);
-    return new FleetView(road, { angkot, truck, motorbike }, mostVehicles);
+    const [angkot, truck, boxTruck, motorbike] = await Promise.all([load("angkot"), load("truck"), load("boxTruck"), load("motorbike")]);
+    return new FleetView(road, { angkot, truck, boxTruck, motorbike }, mostVehicles);
   }
 
   private constructor(private readonly road: Road, parts: Record<VehicleKind, Parts>, mostVehicles: number) {
@@ -107,17 +119,20 @@ export class FleetView {
       paint: instances(parts[kind].paint, paint, mostVehicles),
       brake: instances(parts[kind].brake, brake, mostVehicles),
     });
-    this.kinds = { angkot: meshesOf("angkot"), truck: meshesOf("truck"), motorbike: meshesOf("motorbike") };
+    this.kinds = {
+      angkot: meshesOf("angkot"), truck: meshesOf("truck"), boxTruck: meshesOf("boxTruck"), motorbike: meshesOf("motorbike"),
+    };
     this.shadow = instances(softShadow(), new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     }), mostVehicles);
-    this.root.add(this.shadow);
+    this.art = new TruckArt(mostVehicles);
+    this.root.add(this.shadow, this.art.mesh);
     for (const meshes of Object.values(this.kinds)) this.root.add(meshes.body, meshes.paint, meshes.brake);
   }
 
   /** `places` is where each vehicle is, in metres along the road. */
   update(vehicles: readonly Vehicle[], places: readonly number[], camera: THREE.Vector3): void {
-    this.shadow.count = 0;
+    this.shadow.count = this.art.mesh.count = 0;
     for (const meshes of Object.values(this.kinds)) {
       for (const mesh of Object.values(meshes)) {
         mesh.count = 0;
@@ -127,6 +142,7 @@ export class FleetView {
     vehicles.forEach((vehicle, index) => {
       if (vehicle.isOnRoad) this.draw(vehicle, places[index]!, camera);
     });
+    this.art.finish();
     for (const mesh of [this.shadow, ...Object.values(this.kinds).flatMap((meshes) => Object.values(meshes))]) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -135,7 +151,7 @@ export class FleetView {
   }
 
   private draw(vehicle: Vehicle, s: number, camera: THREE.Vector3): void {
-    const { kind, direction, d, speed, look, isBraking } = vehicle;
+    const { kind, direction, d, speed, look, sticker, isBraking } = vehicle;
     const { length, width } = KINDS[kind];
     const reach = length * AXLE_SHARE * direction;
     const front = this.road.toWorld(s + reach, d);
@@ -158,6 +174,8 @@ export class FleetView {
     paint.setMatrixAt(paint.count++, this.matrix);
     body.setMatrixAt(body.count++, this.matrix);
     if (isBraking) brake.setMatrixAt(brake.count++, this.matrix);
+    const artPlace = ART_PLACES[kind];
+    if (artPlace) this.art.add(sticker, this.artPlace.makeTranslation(0, artPlace.height, -artPlace.back).premultiply(this.matrix));
     if (distance < SHADOW_DISTANCE) body.castShadow = paint.castShadow = true;
 
     this.turn.z = 0;

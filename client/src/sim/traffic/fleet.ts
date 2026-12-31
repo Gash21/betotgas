@@ -1,6 +1,6 @@
 import type { Road } from "../road/road";
 
-export type VehicleKind = "angkot" | "truck" | "motorbike";
+export type VehicleKind = "angkot" | "truck" | "boxTruck" | "motorbike";
 
 export interface KindSpec {
   /** Bumper to bumper. */
@@ -19,6 +19,7 @@ export interface KindSpec {
 export const KINDS: Record<VehicleKind, KindSpec> = {
   angkot: { length: 4.1, width: 1.52, laneOffset: 1.8, slowestCruise: 8, fastestCruise: 9.5, acceleration: 1.6, bendComfort: 1 },
   truck: { length: 6, width: 1.96, laneOffset: 1.75, slowestCruise: 6.5, fastestCruise: 7.5, acceleration: 0.9, bendComfort: 0.8 },
+  boxTruck: { length: 6, width: 1.96, laneOffset: 1.75, slowestCruise: 7, fastestCruise: 8, acceleration: 0.9, bendComfort: 0.8 },
   motorbike: { length: 1.95, width: 0.64, laneOffset: 2.3, slowestCruise: 8.5, fastestCruise: 10.5, acceleration: 2, bendComfort: 1.4 },
 };
 
@@ -29,6 +30,19 @@ const SPACING_SPREAD = 0.7;
 const MOTORBIKE_SHARE = 0.45;
 const ANGKOT_SHARE = 0.35;
 
+/** Every five vehicles in a lane are one of these hands, in turn. Other routes draw each vehicle by its share. */
+const HANDS: Partial<Record<string, readonly (readonly VehicleKind[])[]>> = {
+  puncak: [
+    ["truck", "boxTruck", "angkot", "motorbike", "motorbike"],
+    ["truck", "boxTruck", "angkot", "angkot", "motorbike"],
+  ],
+};
+/** One of this many at the front of a hand is a truck, so a rider soon catches one. */
+const TRUCK_WITHIN = 2;
+const STICKER_STARTS = 1000;
+
+export const isTruck = (kind: VehicleKind) => kind === "truck" || kind === "boxTruck";
+
 export interface Vehicle {
   kind: VehicleKind;
   /** 1 rides with the players, -1 comes towards them. */
@@ -38,6 +52,8 @@ export interface Vehicle {
   cruise: number;
   /** From 0 to 1, for choosing a colour. */
   look: number;
+  /** Counts up from truck to truck, for choosing what is painted on the back. Not used by other kinds. */
+  sticker: number;
   /** Metres driven from the end of the road where it came in. */
   place: number;
   speed: number;
@@ -65,14 +81,34 @@ function kindFor(share: number): VehicleKind {
   return share < MOTORBIKE_SHARE + ANGKOT_SHARE ? "angkot" : "truck";
 }
 
+function shuffled(hand: readonly VehicleKind[], random: () => number): VehicleKind[] {
+  const cards = [...hand];
+  for (let last = cards.length - 1; last > 0; last--) {
+    const other = Math.floor(random() * (last + 1));
+    [cards[last], cards[other]] = [cards[other]!, cards[last]!];
+  }
+  const firstTruck = cards.findIndex(isTruck);
+  if (firstTruck >= TRUCK_WITHIN) {
+    const early = Math.floor(random() * TRUCK_WITHIN);
+    [cards[early], cards[firstTruck]] = [cards[firstTruck]!, cards[early]!];
+  }
+  return cards;
+}
+
 /** The vehicles on a road. The same seed gives the same list, in the same order. */
 export function createFleet(road: Road, seed: string): Vehicle[] {
   const random = randomFrom(seed);
+  const randomForTrucks = randomFrom(`${seed}/trucks`);
+  const hands = HANDS[road.route.id];
+  let sticker = Math.floor(randomForTrucks() * STICKER_STARTS);
   const perDirection = Math.floor(road.length / METRES_PER_VEHICLE);
   const spacing = road.length / perDirection;
-  return ([1, -1] as const).flatMap((direction) =>
-    Array.from({ length: perDirection }, (_, index): Vehicle => {
-      const kind = kindFor(random());
+  return ([1, -1] as const).flatMap((direction) => {
+    const dealt: VehicleKind[] = [];
+    for (let hand = 0; hands && dealt.length < perDirection; hand++) dealt.push(...shuffled(hands[hand % hands.length]!, randomForTrucks));
+    return Array.from({ length: perDirection }, (_, index): Vehicle => {
+      const drawn = kindFor(random());
+      const kind = dealt[index] ?? drawn;
       const { laneOffset, slowestCruise, fastestCruise } = KINDS[kind];
       const place = (index + (1 - SPACING_SPREAD) / 2 + random() * SPACING_SPREAD) * spacing;
       const beforeRoute = direction > 0 ? -road.start : road.end - road.length;
@@ -81,8 +117,10 @@ export function createFleet(road: Road, seed: string): Vehicle[] {
         d: -direction * laneOffset,
         cruise: slowestCruise + random() * (fastestCruise - slowestCruise),
         look: random(),
+        sticker: isTruck(kind) ? sticker++ : 0,
         place: beforeRoute + (direction > 0 ? Math.max(place, CLEAR_START) : place),
         speed: slowestCruise, isBraking: false, isOnRoad: true, drift: 0,
       };
-    }));
+    });
+  });
 }

@@ -9,6 +9,7 @@ import type { Fall } from "../sim/ride/crash";
 import type { Rub } from "../sim/ride/rub";
 import type { Telemetry } from "../sim/ride/telemetry";
 import type { Road } from "../sim/road/road";
+import { Clock } from "./clock";
 import { forkAngle, holdGrips, lookIntoBend, placeDashboard, restingRider } from "./contacts";
 import { ControlParts, type Controls } from "./controls";
 import { Dashboard } from "./dashboard";
@@ -17,6 +18,7 @@ import { createMirrorGlass } from "./mirror-glass";
 import { Rubs } from "./rubs";
 import { RunningGear } from "./running-gear";
 import { Suspension } from "./suspension";
+import { Tank } from "./tank";
 import { TextPanel } from "./text-panel";
 import { Thrown } from "./thrown";
 
@@ -26,6 +28,7 @@ const FALLEN_LEAN = 1.35;
 const GETS_UP_PER_SECOND = 8;
 const HANDS_OFF: Controls = { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 };
 const FRIEND_BRAKES: Controls = { ...HANDS_OFF, frontBrake: 0.7, rearBrake: 0.7 };
+const SLIDE_LAMP_FROM = 0.1;
 /** Kept apart from the scene, because a name is unreadable in a mirror. */
 export const NAME_LAYER = 1;
 
@@ -48,6 +51,9 @@ export interface BikePose {
   /** From 0 to 1, and 0 for the first gear. Only known for the rider's own bike. */
   engineSpeed?: number;
   gear?: number;
+  /** From 0 with full grip to 1 for a lost tyre. Only known for the rider's own bike. */
+  frontSlide?: number;
+  rearSlide?: number;
   /** Only known for the rider's own bike. Friends just show that they brake. */
   controls?: Controls;
   /** Only known for the rider's own bike. */
@@ -102,9 +108,10 @@ export class BikeView {
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
-  private readonly dashboard = new Dashboard(0.14, 0.075);
+  private readonly dashboard: Dashboard;
+  private readonly tank = new Tank();
+  private readonly clock = new Clock();
   readonly lights: Lights;
-  private readonly hasGears: boolean;
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
   private readonly fork: THREE.Object3D;
@@ -124,7 +131,9 @@ export class BikeView {
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
-    this.fit = BIKES.get(look.bike).fit;
+    const { fit, sound, tuning } = BIKES.get(look.bike);
+    this.fit = fit;
+    this.dashboard = new Dashboard(0.14, 0.075, { ...sound, gears: tuning.hasSteplessGearbox ? 0 : tuning.gearSpeeds.length });
     this.riderPose = restingRider(this.fit);
     const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.2 });
     const fabric = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
@@ -151,8 +160,7 @@ export class BikeView {
     this.far = personalize(bikeModels.far);
     this.lights = new Lights(this.near);
     this.ownMaterials.push(...this.lights.materials);
-    this.hasGears = !BIKES.get(look.bike).tuning.hasSteplessGearbox;
-    this.controls = new ControlParts(this.near, !this.hasGears);
+    this.controls = new ControlParts(this.near, tuning.hasSteplessGearbox);
     this.riderPose.hold = this.controls.hold;
     this.riderPose.posture = this.poise.posture;
     this.runningGear = new RunningGear(this.near, this.fit);
@@ -239,10 +247,17 @@ export class BikeView {
     }, seconds);
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.lights.update(pose.isFallen, seconds, camera);
+    const isOwn = pose.engineSpeed !== undefined;
+    if (isOwn) this.tank.burn(pose.s, pose.speed, engineLoad, seconds);
     this.dashboard.show({
+      fuel: isOwn ? this.tank.level : undefined,
+      isFuelLow: isOwn && this.tank.isLow,
+      time: isOwn ? this.clock.read() : undefined,
+      hasStalled: pose.isFallen,
+      isSliding: Math.max(pose.frontSlide ?? 0, pose.rearSlide ?? 0) > SLIDE_LAMP_FROM,
       kilometresPerHour: Math.round(Math.abs(pose.speed) * 3.6),
       engineSpeed: pose.engineSpeed,
-      gear: this.hasGears && pose.gear !== undefined ? pose.gear + 1 : undefined,
+      gear: pose.gear === undefined ? undefined : pose.gear + 1,
       isLeftLit: this.lights.isLit.left,
       isRightLit: this.lights.isLit.right,
       isHighBeam: this.lights.isPassing,

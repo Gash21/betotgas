@@ -35,6 +35,7 @@ const MAX_TRIANGLES = {
   masjid_attaawun: 9000,
   angkot: 2500,
   truk: 2500,
+  truk_boks: 2500,
   motor_warga: 2500,
   spbu: 9000,
   rest_area: 9000,
