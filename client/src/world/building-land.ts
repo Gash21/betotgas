@@ -7,6 +7,9 @@ const EDGE_WIDTH = 10;
 const GARDEN_REACH = [30, 68] as const;
 const GARDEN_REACH_RADIUS = 28;
 const SMALLEST_GARDEN = 0.5;
+const CELL = 64;
+/** Cells a side that fit in a whole number, far more than any road needs. */
+const CELLS_ACROSS = 65536;
 
 export interface BuildingLand {
   /** From 0 outside to 1 on the level land. */
@@ -31,12 +34,27 @@ export function buildingLand(road: Road): BuildingLand {
   const outside = (site: (typeof sites)[number], x: number, z: number) => Math.hypot(x - site.x, z - site.z) - site.radius;
   const shareOf = (site: (typeof sites)[number], x: number, z: number) =>
     1 - MathUtils.smoothstep(outside(site, x, z), 0, EDGE_WIDTH);
+  type Site = (typeof sites)[number];
+  const cells = new Map<number, Site[]>();
+  const none: Site[] = [];
+  const cellOf = (column: number, row: number) => (column + CELLS_ACROSS / 2) * CELLS_ACROSS + row + CELLS_ACROSS / 2;
+  for (const site of sites) {
+    const reach = site.radius + Math.max(EDGE_WIDTH, site.garden[1]);
+    for (let column = Math.floor((site.x - reach) / CELL); column <= Math.floor((site.x + reach) / CELL); column++) {
+      for (let row = Math.floor((site.z - reach) / CELL); row <= Math.floor((site.z + reach) / CELL); row++) {
+        const cell = cellOf(column, row);
+        cells.set(cell, [...(cells.get(cell) ?? []), site]);
+      }
+    }
+  }
+  /** The sites that can change the land here. */
+  const near = (x: number, z: number) => cells.get(cellOf(Math.floor(x / CELL), Math.floor(z / CELL))) ?? none;
   const land: BuildingLand = {
-    gardenAt: (x, z) => sites.reduce(
+    gardenAt: (x, z) => near(x, z).reduce(
       (share, site) => Math.max(share, 1 - MathUtils.smoothstep(outside(site, x, z), ...site.garden)), 0,
     ),
-    shareAt: (x, z) => sites.reduce((share, site) => Math.max(share, shareOf(site, x, z)), 0),
-    level: (x, z, height) => sites.reduce((y, site) => MathUtils.lerp(y, site.y, shareOf(site, x, z)), height),
+    shareAt: (x, z) => near(x, z).reduce((share, site) => Math.max(share, shareOf(site, x, z)), 0),
+    level: (x, z, height) => near(x, z).reduce((y, site) => MathUtils.lerp(y, site.y, shareOf(site, x, z)), height),
   };
   lands.set(road, land);
   return land;
