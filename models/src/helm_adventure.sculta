@@ -2,6 +2,8 @@
 SIDE = nurbs([(0.094,0.200,-0.152),(0.104,0.220,-0.145),(0.119,0.237,-0.105),(0.132,0.219,-0.046),(0.133,0.165,-0.010),(0.131,0.149,0.049),(0.108,0.113,0.097),(0.062,0.061,0.130),(0.020,0.021,0.135),(0.001,0.001,0.138)],segs=128)
 BACK = nurbs([(0.126,0.360,-0.152),(0.133,0.354,-0.145),(0.140,0.369,-0.105),(0.155,0.247,-0.046),(0.159,0.038,-0.010),(0.162,0.037,0.049),(0.142,0.013,0.097),(0.084,-0.007,0.130),(0.027,0.003,0.135),(0.001,-0.000,0.138)],segs=128)
 def head(part) = part | scale(1.05,1.03,1.0) | rot(4,0,0) | move(0,0.135,1.575) | group("head", pivot=(0,0.135,1.575))
+# The shell nods further than the face, which keeps looking ahead.
+def nodding(part) = part | rot(8,0,0) | move(0,0,0.008) | head()
 def paint(part) = part | mat("paint", color=(0.78,0.12,0.10), roughness=0.22)
 def white(part) = part | mat("helmet", color=(0.93,0.92,0.88), roughness=0.16)
 def dark(part) = part | mat("dark", color=(0.07,0.07,0.08), roughness=0.7)
@@ -21,10 +23,10 @@ BOTTOM = nurbs([(0,35,0),(0.20,33,0),(0.45,24,0),(0.90,21,0),(1.38,26,0),(1.43,4
 _edge = [(TOP[i][0],TOP[i][1]) for i in range(11)] + [(BOTTOM[10-i][0],BOTTOM[10-i][1]) for i in range(1,11)]
 _side = [(p[1],p[2]) for p in on_shell([[(a,u,0) for (a,u) in _edge]])[0]]
 _port = extrude2d([(-0.32,_side[0][1])] + _side + [(-0.32,_side[20][1])],-0.2,0.2,plane="yz") | dark()
-helmet = loft(rings([0,2,6,12,19,27,35,43,51,59,67,74,81,88,94,100])) | white() | cut(_port) | smooth(60) | head()
-rim = loft([(z+dz,[(x*k,y*k) for (x,y) in r]) for (q,k,dz) in [(0,0.93,-0.006),(0,1.015,-0.004),(1,1.020,0),(2,1.018,0),(3,1.003,0)] for (z,r) in [rings([0,2,3,4])[q]]]) | smooth(60) | dark() | head()
+helmet = loft(rings([0,2,6,12,19,27,35,43,51,59,67,74,81,88,94,100])) | white() | cut(_port) | smooth(60) | nodding()
+rim = loft([(z+dz,[(x*k,y*k) for (x,y) in r]) for (q,k,dz) in [(0,0.93,-0.006),(0,1.015,-0.004),(1,1.020,0),(2,1.018,0),(3,1.003,0)] for (z,r) in [rings([0,2,3,4])[q]]]) | smooth(60) | dark() | nodding()
 _loop = _edge + [(-_edge[20-i][0],_edge[20-i][1]) for i in range(1,20)]
-gasket = sheet(on_shell([[(a*w,45+(u-45)*w,g) for (a,u) in _loop] for (w,g) in [(0.93,-0.006),(0.95,0.0024),(1.02,0.0030),(1.05,0.0008)]]), t=0.001, closed=true) | smooth(60) | dark() | head()
+gasket = sheet(on_shell([[(a*w,45+(u-45)*w,g) for (a,u) in _loop] for (w,g) in [(0.93,-0.006),(0.95,0.0024),(1.02,0.0030),(1.05,0.0008)]]), t=0.001, closed=true) | smooth(60) | dark() | nodding()
 face = sheet([[(0.081*sin(a),-0.034-0.101*cos(a)+0.10*max(-0.105-z,0),z) for i in range(11) for a in [1.45*(i/5-1)]] for z in [-0.112,-0.075,-0.035,0.005,0.045]], t=0.002) | smooth(60) | skin() | move(0,0.006,-0.004) | head()
 nose = loft([(z,[(w*cos(2*pi*i/8), -0.126-(d*max(-sin(2*pi*i/8),0))+0.008*max(sin(2*pi*i/8),0)) for i in range(8)]) for (z,w,d) in [(-0.060,0.012,0.012),(-0.052,0.018,0.028),(-0.040,0.014,0.030),(-0.015,0.009,0.018),(0.005,0.008,0.010)]]) | smooth(60) | skin() | move(0,0.006,-0.004) | head()
 eyes = [ellipsoid(0.0135,0.0050,0.0052,segs=8,rings=4) | rot(0,side*-6,side*22) | move(side*0.032,-0.1255,-0.008) for side in [1,-1]] | smooth(60) | dark() | move(0,0.006,-0.004) | head()
@@ -45,10 +47,10 @@ _across = nurbs([(-1,0,0),(-0.98,0.30,0),(-0.80,0.72,0),(-0.45,0.92,0),(-0.18,1.
 _along = nurbs([(0.012,0.140,0.036),(-0.052,0.134,0.014),(-0.105,0.121,0.016),(-0.150,0.101,0.022),(-0.190,0.076,0.042)],segs=7)
 _heights = nurbs([(0.028,0.145,0),(0.050,0.156,0),(0.084,0.162,0),(0.112,0.166,0),(0.132,0.166,0)],segs=7)
 _peak_vent = extrude2d(fillet2d([(0.040,-0.060),(0.068,-0.057),(0.077,-0.112),(0.042,-0.136)],r=0.008,segs=2),0.05,0.25)
-peak = sheet([[(m[1]*c[0], m[0]-m[2]*(1-abs(c[0])), h[0]+(h[1]-h[0])*c[1]) for c in _across] for i in range(8) for (m,h) in [(_along[i],_heights[i])]],t=0.004) | cut(_peak_vent) | cut(_peak_vent | mirror(x)) | smooth(40) | paint() | head()
-peak_screws = cyl(0.012,0.290,segs=14,axis=x,at=(0,-0.010,0.043)) | dark() | head()
+peak = sheet([[(m[1]*c[0], m[0]-m[2]*(1-abs(c[0])), h[0]+(h[1]-h[0])*c[1]) for c in _across] for i in range(8) for (m,h) in [(_along[i],_heights[i])]],t=0.004) | cut(_peak_vent) | cut(_peak_vent | mirror(x)) | smooth(40) | move(0,0.010,-0.043) | rot(10,0,0) | move(0,-0.010,0.043) | paint() | nodding()
+peak_screws = cyl(0.012,0.290,segs=14,axis=x,at=(0,-0.010,0.043)) | dark() | nodding()
 
-crown_ribs = loft(rings([45,52,59,66,73,80,86,92,97,100],36,0.0045)) | intersect(extrude2d([(0.018,-0.024),(0.050,-0.024),(0.050,0.20),(0.018,0.20)],-0.01,0.20) | add(extrude2d([(-0.050,-0.024),(-0.018,-0.024),(-0.018,0.20),(-0.050,0.20)],-0.01,0.20))) | smooth(50) | paint() | head()
-chin_panel = sheet(on_shell([[(a,lo+(hi-lo)*v,0.0026+0.0008*(1-(2*v-1)**2)) for (a,lo,hi) in [(-1.12,20.5,21),(-0.95,14,20.5),(-0.75,7,20.5),(-0.55,6,22),(-0.36,6,25),(-0.18,6,26),(0,6,26),(0.18,6,26),(0.36,6,25),(0.55,6,22),(0.75,7,20.5),(0.95,14,20.5),(1.12,20.5,21)]] for v in [0,0.33,0.67,1]]), t=0.001) | smooth(60) | paint() | head()
-mouth_vent = patch(0,0.36,15,0,6.2,0.45,0.0070,cols=10,rows=4,soft=8,low=0.0035,round=0.85) | dark() | head()
-vent_bars = [patch(0,0.21,u,0,1.0,0.1,0.0105,cols=6,rows=2,low=0.0070,round=0.7) for u in [13,17]] | white() | head()
+crown_ribs = loft(rings([45,52,59,66,73,80,86,92,97,100],36,0.0045)) | intersect(extrude2d([(0.018,-0.024),(0.050,-0.024),(0.050,0.20),(0.018,0.20)],-0.01,0.20) | add(extrude2d([(-0.050,-0.024),(-0.018,-0.024),(-0.018,0.20),(-0.050,0.20)],-0.01,0.20))) | smooth(50) | paint() | nodding()
+chin_panel = sheet(on_shell([[(a,lo+(hi-lo)*v,0.0026+0.0008*(1-(2*v-1)**2)) for (a,lo,hi) in [(-1.12,20.5,21),(-0.95,14,20.5),(-0.75,7,20.5),(-0.55,6,22),(-0.36,6,25),(-0.18,6,26),(0,6,26),(0.18,6,26),(0.36,6,25),(0.55,6,22),(0.75,7,20.5),(0.95,14,20.5),(1.12,20.5,21)]] for v in [0,0.33,0.67,1]]), t=0.001) | smooth(60) | paint() | nodding()
+mouth_vent = patch(0,0.36,15,0,6.2,0.45,0.0070,cols=10,rows=4,soft=8,low=0.0035,round=0.85) | dark() | nodding()
+vent_bars = [patch(0,0.21,u,0,1.0,0.1,0.0105,cols=6,rows=2,low=0.0070,round=0.7) for u in [13,17]] | white() | nodding()

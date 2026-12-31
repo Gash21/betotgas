@@ -16,6 +16,9 @@ test("the rider sits up at touring speed and lies low when racing", () => {
   const poise = new Poise();
   ride(poise, 3, () => ({ speed: 9, throttle: 0.4 }));
   expect(poise.posture.tuck).toBe(0);
+  ride(poise, 5, () => ({ speed: 27, throttle: 0.2 }));
+  expect(poise.posture.tuck).toBeGreaterThan(0.3);
+  expect(poise.posture.tuck).toBeLessThan(0.6);
   ride(poise, 5, () => ({ speed: 27, throttle: 1 }));
   expect(poise.posture.tuck).toBeGreaterThan(0.95);
 });
