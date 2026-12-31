@@ -102,9 +102,8 @@ export class BikeView {
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
   private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
-  private readonly dashboard = new Dashboard(0.14, 0.075);
+  private readonly dashboard: Dashboard;
   readonly lights: Lights;
-  private readonly hasGears: boolean;
   private readonly near: THREE.Object3D;
   private readonly far: THREE.Object3D;
   private readonly fork: THREE.Object3D;
@@ -124,7 +123,9 @@ export class BikeView {
 
   constructor(models: Models, look: RiderProfile, isFriend: boolean) {
     const { color, name } = look;
-    this.fit = BIKES.get(look.bike).fit;
+    const { fit, sound, tuning } = BIKES.get(look.bike);
+    this.fit = fit;
+    this.dashboard = new Dashboard(0.14, 0.075, { ...sound, gears: tuning.hasSteplessGearbox ? 0 : tuning.gearSpeeds.length });
     this.riderPose = restingRider(this.fit);
     const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.2 });
     const fabric = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
@@ -151,8 +152,7 @@ export class BikeView {
     this.far = personalize(bikeModels.far);
     this.lights = new Lights(this.near);
     this.ownMaterials.push(...this.lights.materials);
-    this.hasGears = !BIKES.get(look.bike).tuning.hasSteplessGearbox;
-    this.controls = new ControlParts(this.near, !this.hasGears);
+    this.controls = new ControlParts(this.near, tuning.hasSteplessGearbox);
     this.riderPose.hold = this.controls.hold;
     this.riderPose.posture = this.poise.posture;
     this.runningGear = new RunningGear(this.near, this.fit);
@@ -242,7 +242,7 @@ export class BikeView {
     this.dashboard.show({
       kilometresPerHour: Math.round(Math.abs(pose.speed) * 3.6),
       engineSpeed: pose.engineSpeed,
-      gear: this.hasGears && pose.gear !== undefined ? pose.gear + 1 : undefined,
+      gear: pose.gear === undefined ? undefined : pose.gear + 1,
       isLeftLit: this.lights.isLit.left,
       isRightLit: this.lights.isLit.right,
       isHighBeam: this.lights.isPassing,
