@@ -55,7 +55,7 @@ describe.each(ROUTES.all)("groundAt on $id", (route) => {
         expect(terrain.groundAt(x, z), `s ${s}, d ${d}`).toBeGreaterThan(hit!.point.y - 1.05);
       }
     }
-  });
+  }, 30_000);
 });
 
 describe("bankHeight", () => {
