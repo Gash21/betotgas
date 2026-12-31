@@ -263,7 +263,34 @@ const wideScreen: Face = {
   },
 };
 
-const FACES: Readonly<Record<string, Face>> = { matic: dialAndLcd, "matic-sport": dialAroundLcd, adventure: wideScreen };
+const UTILITY_DIAL: Dial = { x: 184, y: 186, radius: 146, from: Math.PI * 0.78, to: Math.PI * 2.22, labelRadius: 100, labelSize: 36 };
+/** Rugged commercial utility cluster: round analog speedometer beside a bold gear indicator and fuel bar. */
+const utilityCluster: Face = {
+  width: 0.19,
+  height: 0.11,
+  corners: [[-0.095, -0.055, 0.018], [0.095, -0.055, 0.018], [0.095, 0.055, 0.018], [-0.095, 0.055, 0.018]],
+  draw(pen, shown) {
+    drawScale(pen, UTILITY_DIAL);
+    write(pen, "km/h", 184, 286, 28, "#9aa7ad");
+    write(pen, String(shown.kilometresPerHour), 184, 246, 56, INK, "800");
+    drawNeedle(pen, UTILITY_DIAL, shown.kilometresPerHour, -22, 9);
+    pen.fillStyle = "#2c3236";
+    pen.beginPath();
+    pen.arc(184, 186, 18, 0, Math.PI * 2);
+    pen.fill();
+    drawArrow(pen, 396, 46, -1, shown.isLeftLit);
+    drawArrow(pen, 540, 46, 1, shown.isRightLit);
+    drawRevs(pen, shown.revs, [362, 114, 214, 34]);
+    pen.fillStyle = "#181d20";
+    pen.fillRect(362, 126, 108, 124);
+    if (shown.gear !== undefined) write(pen, String(shown.gear), 416, 190, 120, AMBER, "800");
+    if (shown.time) write(pen, shown.time, 526, 158, 38, INK);
+    drawFuel(pen, shown, 480, 198, 12);
+    drawLamps(pen, shown, 404, 298, 66);
+  },
+};
+
+const FACES: Readonly<Record<string, Face>> = { matic: dialAndLcd, "matic-sport": dialAroundLcd, adventure: wideScreen, niaga: utilityCluster };
 
 export function faceOf(bike: string, hasSteplessGearbox: boolean): Face {
   return FACES[bike] ?? (hasSteplessGearbox ? dialAndLcd : wideScreen);
