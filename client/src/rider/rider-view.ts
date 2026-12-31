@@ -35,6 +35,8 @@ export interface RiderPose {
   standing: number;
   /** Stands straight up, as on the flat floor of a scooter. */
   standsUpright?: boolean;
+  /** Metres the seat is lower than the one the body was drawn on. */
+  seatDrop?: number;
   /** From 0 with both hands on the bars to 1 for a rider who stands upright and aims along the road. */
   aim?: number;
   /** Radians the bike leans, positive to the right. */

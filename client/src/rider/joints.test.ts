@@ -178,6 +178,18 @@ test("the head turns towards the bend and stays closer to level than the bike", 
   expect(headInWorld.x).toBeLessThan(upward(bikeRoll).x * 0.6);
 });
 
+test("a low seat takes the hips down and leaves the hands, the feet and a standing rider where they are", () => {
+  const [usual, low] = [new Joints(REST), new Joints(REST)];
+  usual.solve(poseAt(0));
+  low.solve({ ...poseAt(0), seatDrop: 0.1 });
+  expect(low.position.torso.y).toBeCloseTo(usual.position.torso.y - 0.1);
+  for (const name of ["hand_left", "hand_right", "foot_left", "foot_right"] as const) expect(low.position[name]).toEqual(usual.position[name]);
+
+  usual.solve(poseAt(1));
+  low.solve({ ...poseAt(1), seatDrop: 0.1 });
+  expect(low.position.torso).toEqual(usual.position.torso);
+});
+
 test("both sides mirror each other when riding straight", () => {
   const joints = new Joints(REST);
   joints.solve(poseAt(0.4));

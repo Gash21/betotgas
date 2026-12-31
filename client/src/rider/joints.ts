@@ -170,7 +170,7 @@ export class Joints {
 
   solve(pose: RiderPose, mayWave = true): void {
     const { rest, position, turn } = this;
-    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture, standsUpright = false, aim = 0 } = pose;
+    const { standing, leftHand, rightHand, lean: bikeLean, look, hold = RESTING_HOLD, posture, standsUpright = false, seatDrop = 0, aim = 0 } = pose;
     const tuck = posture?.tuck ?? 0;
     const { footDown, stride, strideLift, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
     const planted = eased(footDown) * (1 - standing);
@@ -185,6 +185,7 @@ export class Joints {
     const torsoTurn = barAngle * TORSO_TURN_SHARE - bend * TORSO_TURN_TO_INSIDE + aiming * AIM_TURN;
 
     position.torso.copy(rest.torso).addScaledVector(standsUpright ? UPRIGHT_HIP_SHIFT : STANDING_HIP_SHIFT, standing);
+    position.torso.y -= seatDrop * (1 - standing);
     position.torso.x += toRight * HIP_TO_INSIDE - planted * HIPS_TO_PLANTED_FOOT;
     for (const side of SIDES) {
       const hand = position[`hand_${side}`];
