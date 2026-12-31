@@ -4,11 +4,13 @@ import type { Models } from "../content/models";
 import type { WornOutfit } from "../content/rider-look";
 import type { BodyPoint, Ragdoll, Vector } from "../sim/ride/ragdoll";
 import { bodyPlanOf, type BodyPlan, type Layer } from "./body";
+import { swingBehindEye } from "./cockpit-arms";
 import { makeCloth, makeSarong } from "./cloth";
 import { BONES, Joints, SIDES } from "./joints";
 import { LimpBody } from "./limp-body";
 import type { Posture } from "./poise";
 import { proportionsOf, shapeTorsoPoint } from "./proportions";
+import { makeSkin } from "./skin";
 import { makeVisorGlass } from "./visor-glass";
 
 const BODY_BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.2);
@@ -91,6 +93,7 @@ export class RiderView {
   /** The head and torso, which would block the view from the rider's own eyes. */
   private readonly hiddenInCockpit: THREE.Object3D[] = [this.head];
   private limp: LimpBody | null = null;
+  private isCockpit = false;
   /** A rider who gets up after a fall skips the rest of a wave that began on the ground. */
   private mayWave = true;
 
@@ -142,6 +145,7 @@ export class RiderView {
     if (pose.standsUpright) this.eye.position.copy(this.neck).lerp(this.joints.position.head, pose.standing).add(SEATED_EYE);
     else this.eye.position.lerpVectors(SEATED_EYE, STANDING_EYE, pose.standing).add(this.neck);
     this.eye.position.x = this.joints.position.head.x * EYE_FOLLOWS_HEAD;
+    this.hideShoulders();
   }
 
   /** Takes the rider off the bike, and gives where their body is in the world. */
@@ -179,10 +183,21 @@ export class RiderView {
     });
   }
 
+  /** The torso is hidden in the cockpit, so the open end of a sleeve would show in a deep tuck. */
+  private hideShoulders(): void {
+    if (!this.isCockpit) return;
+    for (const side of SIDES) {
+      swingBehindEye(this.bones[BONES.indexOf(`upper_arm_${side}`)]!, this.joints.position[`lower_arm_${side}`], this.eye.position.z);
+    }
+  }
+
   showFromCockpit(isCockpit: boolean): void {
+    if (this.isCockpit === isCockpit) return;
+    this.isCockpit = isCockpit;
+    // A photo is taken between two updates, so the arms have to change at once.
+    this.showJoints();
+    this.hideShoulders();
     for (const part of this.hiddenInCockpit) part.visible = !isCockpit;
-    // The sleeves share a mesh with the forearms, so the upper arms shrink into the shoulders instead.
-    for (const side of SIDES) this.bones[BONES.indexOf(`upper_arm_${side}`)]!.scale.setScalar(isCockpit ? 0 : 1);
   }
 
   dispose(): void {
@@ -204,6 +219,7 @@ export class RiderView {
         material.color.set(color);
         this.clothes.push(material);
       }
+      if (name === "skin") makeSkin(material);
       if (name === "visor") makeVisorGlass(material);
       materials.set(name, material);
     }

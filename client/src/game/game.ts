@@ -12,6 +12,7 @@ import { Mirrors } from "../render/mirrors";
 import { Stage } from "../render/stage";
 import { arrivalInput, autopilotInput } from "../sim/ride/autopilot";
 import { startingState, step, STEP_SECONDS, type RideInput, type RideState } from "../sim/ride/bike";
+import type { Solid } from "../sim/ride/ragdoll";
 import { telemetryOf, type Telemetry } from "../sim/ride/telemetry";
 import { createRoad, LANE_CENTER } from "../sim/road/road";
 import { World } from "../world/world";
@@ -56,6 +57,9 @@ export class Game {
   readonly cameraViews: CameraView[] = [];
   /** Other riders in the room, by player id. */
   readonly friends = new Map<number, FriendOnRoad>();
+
+  /** What a thrown rider cannot pass through. The feature that draws it keeps it up to date every frame. */
+  solids: readonly Solid[] = [];
 
   screen: Screen = "menu";
   roomCode: string | null = null;
@@ -234,7 +238,7 @@ export class Game {
   private placeCamera(seconds: number): void {
     const { bike, road, rig, stage } = this;
     const pose = { ...poseOf(this.drawnRide, this.input), controls: this.telemetry };
-    bike.update(pose, road, this.screen === "pause" ? 0 : seconds, stage.camera.position);
+    bike.update(pose, road, this.screen === "pause" ? 0 : seconds, stage.camera.position, this.solids);
     bike.root.updateWorldMatrix(true, true);
     bike.showFromCockpit(false);
     if (!this.cameraViews.some((view) => view(pose, seconds))) rig.follow(pose, road, seconds);
