@@ -80,7 +80,7 @@ export function createDamCrest(road: Road, { start, end, side, sign }: NonNullab
 }
 
 /** Stones of uneven size set in pale mortar. */
-function rubbleTexture(): THREE.CanvasTexture {
+export function rubbleTexture(): THREE.CanvasTexture {
   return paintTexture(256, 128, [2.4, 1.2], (context, random) => {
     context.fillStyle = "#8a877b";
     context.fillRect(0, 0, 256, 128);

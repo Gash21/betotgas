@@ -346,7 +346,7 @@ const RICE_COLORS = [0xb4d450, 0xcbd658, 0xe6cf5c, 0x9ccb4c].map((hex) => new TH
 const HILL_TERRACES = { levels: 5, rise: 0.5, back: 15.8 };
 const VALLEY_TERRACES = { levels: 4, rise: 0, back: 13 };
 
-function riceTuft(): THREE.BufferGeometry {
+export function riceTuft(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   for (let blade = 0; blade < 7; blade++) {

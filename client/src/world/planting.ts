@@ -4,6 +4,7 @@ import type { RouteSpec } from "../sim/road/route";
 import type { Clearance } from "./fork-view";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
+import { riverLand } from "./river-land";
 import { isAtJunction, isInTown, isValleyView } from "./town-stretch";
 import { waterLand } from "./water-land";
 
@@ -187,6 +188,11 @@ export function plantRoadside(road: Road, terrain: Terrain, clearance?: Clearanc
         const isAtGate = Math.abs(s - 28) < 1.5 || Math.abs(s - road.length + FINISH_MARGIN) < 1.5;
         if (isOnPad || (isAtGate && distance < 7)) continue;
         if (isInWaterView(road, s, side * distance, isLow, random)) continue;
+        const river = riverLand(road);
+        if (river?.isTaken(s, side * distance, isLow ? 0.3 : leafReach)) continue;
+        // Riders look down on the water on the way to the bridge and from it.
+        const { bridge } = river?.data.river ?? {};
+        if (bridge && !isLow && s > bridge.start - 35 && s < bridge.end + 15 && distance < 30 && random() > 0.35) continue;
         const tea = road.teaShareAt(s);
         if (tea > 0 && random() > 1 - tea * (1 - amongTea)) continue;
         if (!isLow && distance - leafReach < sightLine(road, s, side)) continue;
