@@ -1,0 +1,104 @@
+# A rest area of our own on a mountain road. The road is on the -Y side, and riders keep left, so most of them come from -X.
+floor = 0.05
+
+def paint_paving(m) = m | mat("paving", color=(0.36,0.36,0.35), roughness=0.95)
+def paint_stone(m) = m | mat("andesite", color=(0.15,0.155,0.16), roughness=0.95)
+def paint_white(m) = m | mat("white", color=(0.90,0.90,0.87), roughness=0.7)
+def paint_cream(m) = m | mat("cream", color=(0.86,0.78,0.60), roughness=0.85)
+def paint_tile(m) = m | mat("tile", color=(0.52,0.20,0.11), roughness=0.85)
+def paint_wood(m) = m | mat("wood", color=(0.28,0.15,0.08), roughness=0.8)
+def paint_black(m) = m | mat("black", color=(0.04,0.04,0.045), roughness=0.7)
+def paint_leaf(m) = m | mat("leaf", color=(0.13,0.26,0.08), roughness=0.9)
+def paint_amber(m) = m | mat("amber", color=(0.88,0.50,0.08), roughness=0.6)
+def paint_teal(m) = m | mat("teal", color=(0.03,0.27,0.27), roughness=0.6)
+
+# Block letters on a grid of 4 by 6, because text3d needs four times as many triangles. A letter that is not listed becomes a full block.
+def cutout(z0,z1) = [(1,z0),(3,z0),(3,z1),(1,z1)]
+def letter(c) = [(0,0),(1,0),(1,1.8),(3,1.8),(3,0),(4,0),(4,5),(3,6),(1,6),(0,5)] if c=="A" else [(0,0),(3.5,0),(4,0.5),(4,2.6),(3.6,3),(4,3.4),(4,5.5),(3.5,6),(0,6)] if c=="B" else [(0,0),(4,0),(4,1),(1,1),(1,2.5),(3.4,2.5),(3.4,3.5),(1,3.5),(1,5),(4,5),(4,6),(0,6)] if c=="E" else [(0,0),(4,0),(4,3.4),(2,3.4),(2,2.4),(3,2.4),(3,1),(1,1),(1,5),(4,5),(4,6),(0,6)] if c=="G" else [(1.5,0),(2.5,0),(2.5,6),(1.5,6)] if c=="I" or c=="1" else [(0,0),(1,0),(1,2.2),(1.6,2.9),(2.9,0),(4,0),(2.4,3.7),(4,6),(2.8,6),(1,3.6),(1,6),(0,6)] if c=="K" else [(0,0),(4,0),(4,1),(1,1),(1,6),(0,6)] if c=="L" else [(0,0),(0.9,0),(0.9,3.8),(2,2),(3.1,3.8),(3.1,0),(4,0),(4,6),(3.1,6),(2,4),(0.9,6),(0,6)] if c=="M" else [(0,0),(1,0),(1,3.8),(3,0),(4,0),(4,6),(3,6),(3,2.2),(1,6),(0,6)] if c=="N" else [(0.7,0),(3.3,0),(4,0.7),(4,5.3),(3.3,6),(0.7,6),(0,5.3),(0,0.7)] if c=="O" or c=="0" else [(0,0),(1,0),(1,2.3),(4,2.3),(4,6),(0,6)] if c=="P" else [(0,0),(1,0),(1,2.3),(1.8,2.3),(2.9,0),(4,0),(2.9,2.3),(4,2.3),(4,6),(0,6)] if c=="R" else [(0,0),(4,0),(4,3.5),(1,3.5),(1,5),(4,5),(4,6),(0,6),(0,2.5),(3,2.5),(3,1),(0,1)] if c=="S" or c=="5" else [(1.5,0),(2.5,0),(2.5,5),(4,5),(4,6),(0,6),(0,5),(1.5,5)] if c=="T" else [(0,0),(4,0),(4,6),(3,6),(3,1),(1,1),(1,6),(0,6)] if c=="U" else [(0,0),(4,0),(4,1),(1,1),(1,2.5),(4,2.5),(4,6),(0,6),(0,5),(3,5),(3,3.5),(0,3.5)] if c=="2" else [(0,0),(4,0),(4,3.5),(1,3.5),(1,5),(4,5),(4,6),(0,6)] if c=="6" else [(0,0),(4,0),(4,6),(0,6),(0,2.5),(3,2.5),(3,1),(0,1)] if c=="9" else [(0,0),(4,0),(4,6),(0,6)]
+def holes_of(c) = [cutout(2.8,5)] if c=="A" else [cutout(1,2.5),cutout(3.5,5)] if c=="B" or c=="8" else [cutout(1,5)] if c=="O" or c=="0" else [cutout(3.3,5)] if c=="P" or c=="R" else [cutout(1,2.5)] if c=="6" else [cutout(3.5,5)] if c=="9" else []
+def words(t,h) = union([extrude2d(letter(t[_i]),-0.03,0.03,holes=holes_of(t[_i]),plane="xz") | move(5*_i-2.5*len(t)+0.5,0,-3) for _i in range(len(t)) if t[_i]!=" "]) | scale(h/6,1,h/6)
+
+def rect(w,l) = [(-w/2,-l/2),(w/2,-l/2),(w/2,l/2),(-w/2,l/2)]
+def tiers(w0,l0,w1,l1,h,n) = loft([(h*_k/n+_lip, rect(w0+(w1-w0)*_k/n, l0+(l1-l0)*_k/n)) for _k in range(n) for _lip in [0,0.07]]+[(h, rect(w1,l1))])
+
+# Paved yard with places for cars
+yard = box(32,24,3.05,at=(0,0,floor-1.525)) | paint_paving()
+car_lines = union([box(0.12,4.6,0.03,at=(-9.2+2.6*i,-0.6,floor)) for i in range(5)]) | paint_white()
+
+# Name on a stone wall between the way in and the way out, behind a black and white kerb
+strip = box(12,2.2,0.5,at=(0,-10.7,0.1)) | paint_white()
+strip_marks = union([box(0.5,2.24,0.27,at=(-5.5+i,-10.7,0.19)) for i in range(12)]) | paint_black()
+wall = extrude2d([(-5.3,0.2),(5.3,0.2),(4.9,2),(-4.9,2)],-10.6,-10.0,plane="xz") | paint_stone()
+wall_cap = box(10,0.8,0.1,at=(0,-10.3,2.03)) | paint_white()
+name = words("TARIK NAPAS",0.8) | scale(1,3,1) | move(0,-10.62,1.42) | paint_white()
+wall_words = words("REST AREA",0.36) | move(0,-10.6,0.68) | paint_amber()
+shrubs = union([icosphere(0.42,subdiv=1,at=(x,-11.1,0.5)) for x in [-5,-3.9,3.9,5]]) | paint_leaf()
+gate = union([box(0.35,0.35,4.6,at=(x,-10.3,2.3)) for x in [-6.6,-11.6]]) | add(box(5.9,0.45,0.8,at=(-9.1,-10.3,4.3))) | paint_teal()
+gate_roof = tiers(6.8,1.5,5.4,0.1,0.75,3) | move(-9.1,-10.3,4.7) | paint_tile()
+gate_words = words("MASUK",0.42) | move(-9.1,-10.53,4.3) | paint_white()
+
+# Open food hall under a joglo roof, with a row of stalls along the back
+hx = -4
+hy = 7
+hall_floor = box(14.6,8,3.2,at=(hx,hy,-1.35)) | paint_white()
+hall_posts = union([box(0.2,0.2,3.1,at=(hx+x,hy+y,1.75)) for x in [-6.9,-2.3,2.3,6.9] for y in [-3.7,3.5]]+[box(0.26,0.26,4.2,at=(hx+x,hy+y,2.3)) for x in [-2.9,2.9] for y in [-1.4,1.4]]) | paint_wood()
+hall_beams = union([box(14.2,0.16,0.24,at=(hx,hy-3.7,3.12)), box(6.2,0.16,0.26,at=(hx,hy-1.4,3.9))]) | paint_wood()
+hall_skirt = tiers(16.2,9.4,7.2,3.8,1.35,5) | move(hx,hy,3.2) | paint_tile()
+hall_crown = tiers(7,3.6,4.2,0.3,1.9,6) | move(hx,hy,4.5) | paint_tile()
+hall_ridge = box(4.6,0.3,0.22,at=(hx,hy,6.45)) | add(union([cone(0.2,0.03,0.6,segs=4,at=(hx+side*2.2,hy,6.75)) for side in [-1,1]])) | paint_cream()
+back_wall = box(14.2,0.18,2.9,at=(hx,hy+3.6,1.65)) | add(union([box(0.14,1.9,2.5,at=(hx+x,hy+2.7,1.45)) for x in [-7.03,-3.5,0,3.5,7.03]])) | paint_cream()
+counters = union([box(3.1,0.6,0.95,at=(hx-5.25+3.5*i,hy+1.9,0.7)) for i in range(4)]) | paint_wood()
+counter_tops = union([box(3.2,0.75,0.06,at=(hx-5.25+3.5*i,hy+1.9,1.2)) for i in range(4)]) | paint_white()
+food_cases = union([box(1.2,0.4,0.55,at=(hx-5.8+3.5*i,hy+1.9,1.48)) for i in range(4)]) | paint_black()
+jars = union([cyl(0.12,0.3,segs=7,at=(hx-4.6+3.5*i+0.3*k,hy+1.9,1.37)) for i in range(4) for k in range(3)]) | paint_amber()
+banners_teal = union([box(3.3,0.08,0.6,at=(hx-5.25+3.5*i,hy+1.65,2.65)) for i in [0,2]]) | paint_teal()
+banners_amber = union([box(3.3,0.08,0.6,at=(hx-5.25+3.5*i,hy+1.65,2.65)) for i in [1,3]]) | paint_amber()
+_foods = ["SOTO","SATE","BAKSO","KOPI"]
+banner_words = union([words(_foods[i],0.36) | move(hx-5.25+3.5*i,hy+1.6,2.65) for i in range(4)]) | paint_white()
+_tables = [(hx+x,hy+y) for x in [-4.8,0,4.8] for y in [-2.4,-0.2]]
+tables = union([box(2.2,0.75,0.07,at=(x,y,0.98)) for (x,y) in _tables]+[box(0.08,0.6,0.75,at=(x+side*0.9,y,0.6)) for (x,y) in _tables for side in [-1,1]]) | paint_wood()
+_chairs = [(x+side*0.55,y+k*0.62,k) for (x,y) in _tables for side in [-1,1] for k in [-1,1]]
+chairs = union([box(0.42,0.4,0.06,at=(x,y,0.66)) for (x,y,k) in _chairs]+[box(0.05,0.36,0.42,at=(x+side*0.17,y,0.44)) for (x,y,k) in _chairs for side in [-1,1]]+[box(0.42,0.05,0.5,at=(x,y+k*0.18,0.92)) for (x,y,k) in _chairs]) | paint_teal()
+
+# Raised shelters for sitting on the floor
+_huts = [(-13.5,-8),(-13.5,-4.3),(-13.5,-0.6)]
+decks = union([box(2.7,2.7,0.14,at=(x,y,0.62)) for (x,y) in _huts]) | paint_wood()
+hut_posts = union([box(0.14,0.14,2.7,at=(x+sx*1.2,y+sy*1.2,1.35)) for (x,y) in _huts for sx in [-1,1] for sy in [-1,1]]) | paint_wood()
+hut_rails = union([box(2.4,0.07,0.09,at=(x,y+1.2,z)) for (x,y) in _huts for z in [0.95,1.2]]+[box(0.07,2.4,0.09,at=(x-1.2,y,z)) for (x,y) in _huts for z in [0.95,1.2]]) | paint_cream()
+hut_tables = union([box(1.2,0.7,0.28,at=(x,y,0.82)) for (x,y) in _huts]) | paint_amber()
+hut_roofs = union([tiers(3.7,3.7,0.2,0.2,1.5,5) | move(x,y,2.5) for (x,y) in _huts]) | paint_tile()
+hut_tops = union([cone(0.16,0.03,0.4,segs=4,at=(x,y,4.15)) for (x,y) in _huts]) | paint_cream()
+
+# Prayer room under a stacked roof
+mx = 12
+my = 7.6
+musala_floor = box(6.2,6.4,3.4,at=(mx,my-0.4,-1.3)) | paint_white()
+musala = box(4.8,4.6,3,at=(mx,my+0.4,1.8)) | paint_cream()
+musala_door = union([box(1.5,0.12,2.2,at=(mx,my-1.9,1.5)), box(0.9,0.12,1.3,at=(mx-1.65,my-1.9,1.8)), box(0.9,0.12,1.3,at=(mx+1.65,my-1.9,1.8))]) | paint_black()
+musala_frames = union([box(1.74,0.09,2.36,at=(mx,my-1.9,1.55)), box(1.1,0.09,1.5,at=(mx-1.65,my-1.9,1.8)), box(1.1,0.09,1.5,at=(mx+1.65,my-1.9,1.8))]) | paint_teal()
+musala_posts = union([box(0.18,0.18,2.8,at=(mx+x,my-3.2,1.75)) for x in [-2.8,-1,1,2.8]]) | paint_white()
+musala_skirt = tiers(7,7.4,3.6,3.6,1.3,4) | move(mx,my-0.1,3.05) | paint_tile()
+musala_neck = box(3.2,3.2,0.7,at=(mx,my-0.1,4.5)) | paint_cream()
+musala_crown = tiers(4.3,4.3,0.25,0.25,1.9,6) | move(mx,my-0.1,4.75) | paint_tile()
+musala_top = cone(0.24,0.03,0.8,segs=6,at=(mx,my-0.1,6.95)) | paint_white()
+musala_board = box(2.9,0.1,0.5,at=(mx,my-3.32,2.75)) | paint_teal()
+musala_words = words("MUSALA",0.32) | move(mx,my-3.37,2.75) | paint_white()
+
+# Toilets between the hall and the prayer room
+tx = 6.3
+toilets = box(3.9,4,5.8,at=(tx,8.8,0)) | paint_cream()
+toilet_doors = union([box(0.8,0.12,2,at=(tx-1.25+1.25*i,6.8,1.15)) for i in range(3)]) | paint_wood()
+toilet_vents = union([box(0.8,0.12,0.25,at=(tx-1.25+1.25*i,6.8,2.4)) for i in range(3)]) | paint_black()
+toilet_roof = tiers(4.5,5.4,2.4,0.3,1.2,4) | move(tx,8.5,2.85) | paint_tile()
+toilet_board = box(2.4,0.1,0.46,at=(tx,5.85,2.72)) | paint_teal()
+toilet_words = words("TOILET",0.3) | move(tx,5.8,2.72) | paint_white()
+
+# Covered parking for ten motorbikes, 0.75 by 2 m each
+px = 11
+py = -3
+bike_posts = union([box(0.12,0.12,2.7,at=(px+x,py+1.25,1.35)) for x in [-3.9,0,3.9]]) | paint_teal()
+bike_roof = extrude2d([(-1.6,2.95),(1.7,2.5),(1.7,2.58),(-1.6,3.03)],px-4.2,px+4.2,plane="yz") | move(0,py,0) | paint_tile()
+bike_struts = union([extrude2d([(-1.4,2.8),(1.25,1.9),(1.25,2.05),(-1.4,2.92)],px+x-0.05,px+x+0.05,plane="yz") | move(0,py,0) for x in [-3.9,0,3.9]]) | paint_teal()
+bike_lines = union([box(0.07,2,0.03,at=(px-3.75+0.75*i,py,floor)) for i in range(11)]) | paint_white()
+bike_board = box(3.9,0.08,0.42,at=(px,py-1.6,2.8)) | paint_teal()
+bike_words = words("PARKIR MOTOR",0.26) | move(px,py-1.64,2.8) | paint_white()
