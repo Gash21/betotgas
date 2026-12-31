@@ -6,6 +6,8 @@ const SQUEAL_HERTZ = 880;
 /** Share of the grip in use at which a tyre starts to complain. */
 const FIRST_CHIRP = 0.82;
 const MIN_SPEED = 2;
+/** Loose stones are heard under a tyre that grips, too. */
+const GRAVEL_CRUNCH = 0.45;
 const GLIDE_SECONDS = 0.05;
 
 export interface TyreLevels {
@@ -28,7 +30,7 @@ export function tyreLevels(telemetry: Telemetry): TyreLevels {
   const complaint = rolling * share(warning ** 2 * 0.35 + slide * 0.65);
   return {
     squeal: surface === "dry" ? complaint : 0,
-    hiss: surface === "dry" ? complaint * 0.25 : complaint,
+    hiss: surface === "dry" ? complaint * 0.25 : Math.max(complaint, surface === "gravel" ? rolling * GRAVEL_CRUNCH : 0),
     scrape: rolling * pegScrape,
     pitch: 1.08 - slide * 0.22,
   };
