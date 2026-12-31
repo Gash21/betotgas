@@ -1,13 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { Dashboard, tachometer, type Readings } from "./dashboard";
+import { Dashboard, type Readings } from "./dashboard";
+import { faceGeometry, faceOf, needleAngle, tachometer } from "./dashboard-faces";
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("the dashboard is drawn again only when something on it changes", () => {
+test.each(["matic", "matic-sport", "adventure"])("the %s dashboard is drawn again only when something on it changes", (bike) => {
   const fillText = vi.fn();
-  const context = new Proxy({ fillText } as Record<string, unknown>, { get: (target, name) => target[String(name)] ?? (() => {}) });
+  const context = new Proxy({ fillText, canvas: {} } as Record<string, unknown>, { get: (target, name) => target[String(name)] ?? (() => {}) });
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => context }) });
-  const dashboard = new Dashboard(0.14, 0.075, small);
+  const dashboard = new Dashboard(faceOf(bike, false), small);
   const readings: Readings = {
     kilometresPerHour: 40, engineSpeed: 0.5, gear: 3, fuel: 0.9, time: "07:45",
     isLeftLit: false, isRightLit: false, isHighBeam: false, isFuelLow: false, hasStalled: false, isSliding: false,
@@ -42,4 +43,29 @@ test("only the top of the scale is red", () => {
   const { bars, redFrom } = tachometer(fast, 0.5);
   expect(redFrom).toBeGreaterThan(bars * 0.8);
   expect(redFrom).toBeLessThan(bars);
+});
+
+test("the needle rests on zero, moves clockwise and stops just past the scale", () => {
+  const dial = { from: 1, to: 5 };
+  expect(needleAngle(dial, 0)).toBe(1);
+  expect(needleAngle(dial, 60)).toBeGreaterThan(needleAngle(dial, 40));
+  expect(needleAngle(dial, 300)).toBe(needleAngle(dial, 200));
+  expect(needleAngle(dial, 300)).toBeLessThan(5.2);
+});
+
+test("a scooter has another face than a bike with gears, also when the bike is new", () => {
+  expect(faceOf("matic", true)).not.toBe(faceOf("adventure", false));
+  expect(faceOf("new-scooter", true)).toBe(faceOf("matic", true));
+  expect(faceOf("new-bike", false)).toBe(faceOf("adventure", false));
+});
+
+test.each(["matic", "matic-sport", "adventure"])("the %s face keeps its size, shows no stretched edges and faces the rider", (bike) => {
+  const face = faceOf(bike, false);
+  const geometry = faceGeometry(face);
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  expect(max.x - min.x).toBeGreaterThan(face.width * 0.95);
+  expect(max.y - min.y).toBeCloseTo(face.height);
+  expect(geometry.getAttribute("normal").getZ(0)).toBe(1);
+  for (const share of geometry.getAttribute("uv").array) expect(share).toBeCloseTo(Math.min(Math.max(share, 0), 1));
 });
