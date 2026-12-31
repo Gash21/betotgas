@@ -2,9 +2,28 @@
 #settings { display: contents; }
 #settings > * { order: 1; }
 #restart, #exit { order: 2; }
+#pause-menu {
+  grid-template-columns: repeat(2, minmax(0, 250px));
+  place-content: safe center;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#pause-menu > h2, #pause-menu > .primary, #settings > p { grid-column: 1 / -1; }
+#pause-menu button { width: 100%; min-width: 0; padding-inline: 0.5rem; }
+#pause-menu > .primary { max-width: 250px; }
 body[data-screen="pause"] #pause-menu { display: grid; }
 
+@media (max-width: 480px) {
+  #pause-menu > .primary { max-width: none; }
+}
+/* The rows of a phone on its side, with room for the browser's bar. */
 @media (max-height: 460px) {
-  #pause-menu { grid-template-columns: auto auto; }
-  #pause-menu :is(h2, .primary) { grid-column: 1 / -1; }
+  #pause-menu { gap: 6px 10px; }
+  #pause-menu button { min-height: 44px; }
+}
+@media (max-height: 460px) and (min-width: 560px) {
+  #pause-menu { grid-template-columns: repeat(3, minmax(0, 220px)); }
+  #pause-menu > h2 { grid-column: 1; align-self: center; }
+  #pause-menu > .primary { grid-column: 2 / -1; max-width: none; }
 }

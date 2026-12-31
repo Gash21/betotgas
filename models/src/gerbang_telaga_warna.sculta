@@ -1,0 +1,45 @@
+# The entrance house of the lake park: a low rust red roof, turquoise walls and dark stones below.
+# Letters are 0.66 wide and 1 high, with the front at y 0
+_a = extrude2d([(0,0),(0.2,0),(0.24,0.2),(0.42,0.2),(0.46,0),(0.66,0),(0.45,1),(0.21,1)],0,1,holes=[[(0.27,0.37),(0.39,0.37),(0.33,0.74)]],plane="xz")
+_e = extrude2d([(0,0),(0.62,0),(0.62,0.18),(0.2,0.18),(0.2,0.41),(0.54,0.41),(0.54,0.59),(0.2,0.59),(0.2,0.82),(0.62,0.82),(0.62,1),(0,1)],0,1,plane="xz")
+_g = extrude2d([(0.16,0),(0.5,0),(0.66,0.16),(0.66,0.54),(0.34,0.54),(0.34,0.38),(0.46,0.38),(0.46,0.24),(0.4,0.18),(0.26,0.18),(0.2,0.24),(0.2,0.76),(0.26,0.82),(0.4,0.82),(0.46,0.76),(0.46,0.7),(0.66,0.7),(0.66,0.84),(0.5,1),(0.16,1),(0,0.84),(0,0.16)],0,1,plane="xz")
+_l = extrude2d([(0,0),(0.62,0),(0.62,0.18),(0.2,0.18),(0.2,1),(0,1)],0,1,plane="xz")
+_n = extrude2d([(0,0),(0.19,0),(0.19,0.6),(0.46,0),(0.66,0),(0.66,1),(0.47,1),(0.47,0.4),(0.2,1),(0,1)],0,1,plane="xz")
+_r = extrude2d([(0,0),(0.2,0),(0.2,0.36),(0.28,0.36),(0.45,0),(0.67,0),(0.48,0.39),(0.66,0.52),(0.66,0.88),(0.5,1),(0,1)],0,1,holes=[[(0.2,0.54),(0.42,0.54),(0.46,0.58),(0.46,0.78),(0.42,0.82),(0.2,0.82)]],plane="xz")
+_t = extrude2d([(0.23,0),(0.43,0),(0.43,0.82),(0.66,0.82),(0.66,1),(0,1),(0,0.82),(0.23,0.82)],0,1,plane="xz")
+_w = extrude2d([(0.1,0),(0.27,0),(0.33,0.42),(0.39,0),(0.56,0),(0.68,1),(0.5,1),(0.46,0.42),(0.4,0.8),(0.26,0.8),(0.2,0.42),(0.16,1),(-0.02,1)],0,1,plane="xz")
+
+def paint_wall(m) = m | mat("turquoise", color=(0.22,0.58,0.55), roughness=0.9)
+def paint_roof(m) = m | mat("rust", color=(0.42,0.15,0.09), roughness=0.85)
+def paint_stone(m) = m | mat("stone", color=(0.20,0.20,0.19), roughness=0.95)
+def paint_mortar(m) = m | mat("mortar", color=(0.72,0.71,0.66), roughness=0.95)
+def paint_wood(m) = m | mat("wood", color=(0.28,0.18,0.11), roughness=0.9)
+def paint_pane(m) = m | mat("pane", color=(0.06,0.08,0.09), roughness=0.3)
+def paint_white(m) = m | mat("white", color=(0.90,0.89,0.85), roughness=0.8)
+def paint_red(m) = m | mat("red", color=(0.68,0.06,0.06), roughness=0.8)
+def gable(w,rise,t) = [(-w,0),(0,rise),(w,0),(w,t),(0,rise+t),(-w,t)]
+
+# House with an open porch in the middle
+walls = box(5.6,5.6,6.2,at=(-5.4,1.2,0.1)) | add(box(5.6,5.6,6.2,at=(5.4,1.2,0.1))) | add(box(6,0.3,6.2,at=(0,3.6,0.1))) | paint_wall()
+plinth = union([box(5.9,5.9,4.2,at=(x,1.2,-0.9)) for x in [-5.4,5.4]]) | paint_stone()
+joints = union([box(5.96,5.96,0.07,at=(x,1.2,z)) for x in [-5.4,5.4] for z in [0.35,0.75,1.2]]+[box(0.07,5.96,1.2,at=(x+k*1.4,1.2,0.6)) for x in [-5.4,5.4] for k in [-1.5,-0.5,0.5,1.5]]) | paint_mortar()
+windows = union([box(1.5,5.7,1.2,at=(x,1.2,2.1)) for x in [-6.6,-4.2,4.2,6.6]]) | paint_pane()
+frames = union([box(1.8,5.66,1.5,at=(x,1.2,2.1)) for x in [-6.6,-4.2,4.2,6.6]]) | paint_white()
+roof = extrude2d(gable(4.4,2.1,0.16),-9.2,9.2,plane="yz") | move(0,1.2,2.75) | paint_roof()
+ribs = union([extrude2d(gable(4.42,2.1,0.24),x-0.05,x+0.05,plane="yz") for x in [-8.7+k*1.16 for k in range(16)]]) | move(0,1.2,2.75) | paint_roof()
+attic = extrude2d([(-2.8,0.4),(0,2.0),(2.8,0.4)],-8.1,8.1,plane="yz") | move(0,1.2,2.75) | paint_wall()
+porch_roof = extrude2d(gable(3.5,1.9,0.18),-5.6,1.5,plane="xz") | move(0,0,2.9) | paint_roof()
+porch_gable = extrude2d([(-2.9,0.3),(0,1.85),(2.9,0.3)],-4.9,-4.7,plane="xz") | move(0,0,2.9) | paint_wall()
+porch_posts = union([box(0.28,0.28,6.2,at=(x,-4.8,0.1)) for x in [-2.7,2.7]]) | add(box(5.8,0.25,0.3,at=(0,-4.8,3.1))) | paint_wood()
+floor = box(18,16,3.1,at=(0,-1.6,-1.45)) | mat("paving", color=(0.46,0.45,0.41), roughness=0.95)
+
+# Name on a low wall of the same dark stones
+name_wall = box(10.6,0.6,4.6,at=(-9.6,-8.4,-0.7)) | add(box(0.9,0.9,5,at=(-15,-8.4,-0.3))) | add(box(0.9,0.9,5,at=(-4.2,-8.4,-0.3))) | paint_stone()
+name_cap = box(10.6,0.8,0.12,at=(-9.6,-8.4,1.66)) | paint_mortar()
+name = union([_g | move(0.8*(_i-5.5)-0.33,0,0) | scale(1.0,0.14,1.0) | move(-9.6,-8.84,0.35) for (_g,_i) in [(_t,0),(_e,1),(_l,2),(_a,3),(_g,4),(_a,5),(_w,7),(_a,8),(_r,9),(_n,10),(_a,11)]]) | paint_white()
+
+flag_pole = cyl(0.06,10.5,segs=6,at=(6.6,-6.2,2.25)) | paint_white()
+flag_red = box(2.1,0.04,0.7,at=(7.7,-6.2,7.0)) | paint_red()
+flag_white = box(2.1,0.04,0.7,at=(7.7,-6.2,6.3)) | paint_white()
+board = box(2.6,0.1,1.5,at=(11.6,-6.6,1.9)) | paint_white()
+board_posts = union([box(0.12,0.12,5,at=(x,-6.5,0.1)) for x in [10.5,12.7]]) | paint_wood()
