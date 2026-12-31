@@ -106,7 +106,7 @@ const pictures = await page.evaluate(async () => {
     draw(`helmet-${id}`, figure, { from: [-1.5, neck + 0.12, -1.6], at: [0, neck - 0.02, 0.05], fov: 11.5 });
   }
   for (const { id } of OUTFITS.all) {
-    const { figure, neck } = standing({ outfit: id, body: "male", helmet: "racing" });
+    const { figure, neck } = standing({ outfit: id, body: "male", helmet: "" });
     draw(`outfit-${id}`, figure, { from: [-1.7, neck + 0.1, -3], at: [0, neck - 0.36, 0.2], fov: 17 });
   }
   for (const { id } of BODIES) {
