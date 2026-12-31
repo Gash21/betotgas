@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { Stop } from "../sim/road/route";
+import { TARMAC_HALF_WIDTH } from "../sim/road/road";
+import type { RouteSpec, Stop } from "../sim/road/route";
 import { BIKES, OUTFITS, ROUTES } from "./catalog";
 import { STALLS } from "./stalls";
 import { WARDROBE } from "./wardrobe";
@@ -38,6 +39,17 @@ test("a route keeps its features on the road", () => {
   }
 });
 
+test("gravel lies on dry tarmac and leaves a way past it", () => {
+  for (const { id, gravel = [], wetZone } of ROUTES.all as readonly RouteSpec[]) {
+    for (const { s, d, length, width } of gravel) {
+      expect(s + length / 2 < wetZone.start || s - length / 2 > wetZone.end, `${id} at ${s} m`).toBe(true);
+      const [left, right] = [d - width / 2, d + width / 2];
+      expect(Math.max(left, right, -left, -right), `${id} at ${s} m`).toBeLessThanOrEqual(TARMAC_HALF_WIDTH);
+      expect(Math.max(left + TARMAC_HALF_WIDTH, -right), `${id} at ${s} m`).toBeGreaterThan(0.8);
+    }
+  }
+});
+
 test("every stall of a route has a model", () => {
   for (const { id, stops } of ROUTES.all) {
     for (const { stall } of stops as readonly Stop[]) if (stall) expect([...STALLS.keys()], id).toContain(stall);
@@ -46,4 +58,8 @@ test("every stall of a route has a model", () => {
 
 test("every bike has gears in order", () => {
   for (const { tuning } of BIKES.all) expect([...tuning.gearSpeeds].sort((a, b) => a - b)).toEqual(tuning.gearSpeeds);
+});
+
+test("every number plate faces up, towards the camera behind the bike", () => {
+  for (const { id, fit } of BIKES.all) expect(fit.plate.tilt, id).toBeLessThan(0);
 });

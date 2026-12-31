@@ -1,7 +1,6 @@
 import type { RiderProfile } from "../content/rider-profile";
-import { decodeSnapshot, encodeRideState, type NetworkRideState, type PlayerState } from "./codec";
+import { decodeSnapshot, encodeRideState, PROTOCOL_VERSION, type NetworkRideState, type PlayerState } from "./codec";
 
-const PROTOCOL_VERSION = 2;
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 6;
 const FIRST_RETRY_MS = 500;

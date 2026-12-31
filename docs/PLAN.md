@@ -8,20 +8,28 @@ A relaxed tour with friends that starts within seconds of opening a link on a mi
 |---|---|
 | Frame rate on a mid-range phone | 30 FPS or more, steady |
 | First load | under 8 MB |
-| Room size | 8 riders |
+| Room size | 10 riders |
 
-## In the first version
+## In the game
 
-One 1.2 km road, one scooter, rooms by code, rain, crashes, touch and tilt steering, wheelies, standing up and a cockpit camera.
+- Three roads: Bukit Kopi, and parts of the real roads over Puncak and Gunung Lawu.
+- Two scooters and an adventure bike with a clutch and six gears, each with its own sound.
+- A rider with a choice of body, build, clothes, helmet and colours.
+- Brakes that fade, tyres that slide, potholes, wheelies and crashes.
+- Rooms by code with a lobby, traffic, turn signals, a drone camera and photographers in the bends.
 
 ## Next
 
-- Tune frame rate and ride feel on real phones.
-- A rider whose arms follow the bars.
-- Puddles and drops on the lens in the rain zone.
-- A second bike, so a group looks mixed.
-- A second road.
+The [roadmap](https://github.com/arisros/betotgas/issues/46) lists every open ticket, what it needs first and who works on it. In short:
 
-## Not planned yet
+- Frame rate and ride feel, measured on real phones.
+- More bikes and clothes, then a garage to choose them in.
+- Points for riding smoothly.
+- Fuel and petrol stations.
+- The road from Kasembon to Batu.
+- Talking to each other while riding.
+- Your own bike, made from photos.
 
-Off-road riding, collisions between players, accounts, scoreboards and a garage.
+## Not planned
+
+Off-road riding, collisions between players and accounts with a login.

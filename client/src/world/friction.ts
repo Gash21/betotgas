@@ -19,22 +19,26 @@ const FLIES: Record<RubKind, Record<Surface, Flying>> = {
   tyre: {
     dry: { puffs: 34, cloud: "smoke" },
     wet: { water: 110, puffs: 16, cloud: "mist" },
+    gravel: { dirt: 80, puffs: 26, cloud: "dust" },
     verge: { dirt: 90, puffs: 22, cloud: "soil" },
   },
   metal: {
     dry: { sparks: 200, puffs: 16, cloud: "dust" },
     wet: { sparks: 50, water: 90, puffs: 8, cloud: "mist" },
+    gravel: { sparks: 90, dirt: 90, puffs: 20, cloud: "dust" },
     verge: { dirt: 110, puffs: 20, cloud: "soil" },
   },
-  rail: { dry: RAIL, wet: RAIL, verge: RAIL },
+  rail: { dry: RAIL, wet: RAIL, gravel: RAIL, verge: RAIL },
   cloth: {
     dry: { puffs: 18, cloud: "dust" },
     wet: { water: 80, puffs: 8, cloud: "mist" },
+    gravel: { dirt: 50, puffs: 20, cloud: "dust" },
     verge: { dirt: 60, puffs: 16, cloud: "soil" },
   },
   hit: {
     dry: { dirt: 22, puffs: 7, cloud: "dust" },
     wet: { water: 45, puffs: 3, cloud: "mist" },
+    gravel: { dirt: 28, puffs: 8, cloud: "dust" },
     verge: { dirt: 18, puffs: 4, cloud: "soil" },
   },
 };

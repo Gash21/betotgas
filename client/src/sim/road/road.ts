@@ -1,5 +1,5 @@
 import { extendRoad } from "./beyond";
-import type { Bank, RouteSpec, Stretch } from "./route";
+import type { Bank, Patch, RouteSpec, Stretch } from "./route";
 
 export const LANE_CENTER = -1.6;
 export const TARMAC_HALF_WIDTH = 3.2;
@@ -18,11 +18,19 @@ const TEA_BLEND = 12;
 const MIST_BLEND = 300;
 const SPEED_BUMP_HALF_LENGTH = 0.6;
 const SPEED_BUMP_HEIGHT = 0.06;
-const WET_GRIP = 0.68;
-const VERGE_GRIP = 0.6;
 
-export type Surface = "dry" | "wet" | "verge";
-const GRIP: Record<Surface, number> = { dry: 1, wet: WET_GRIP, verge: VERGE_GRIP };
+/** Metres. The world paints the lines where these say, so a rider can see what is slippery. */
+export const LINE_WIDTH = 0.11;
+export const EDGE_LINE_OFFSET = TARMAC_HALF_WIDTH - 0.18;
+export const CENTER_LINE = { spacing: 8, dash: 3 };
+
+export type Surface = "dry" | "wet" | "gravel" | "verge";
+const GRIP: Record<Surface, number> = { dry: 1, wet: 0.68, gravel: 0.58, verge: 0.6 };
+const WET_PAINT_GRIP = 0.42;
+/** Metres a loose stone lifts a wheel, and how many radians of the pattern pass in a metre. */
+const STONE_HEIGHT = 0.005;
+const STONES_ALONG = 8.3;
+const STONES_ACROSS = 6;
 
 export interface RoadPoint {
   x: number;
@@ -69,6 +77,8 @@ export interface Road {
   mistAt(s: number): number;
   surfaceAt(s: number, d: number): Surface;
   gripAt(s: number, d: number): number;
+  /** The grip a rider counts on here, which paint and gravel do not have. */
+  steadyGripAt(s: number, d: number): number;
 }
 
 function smooth(raw: Float64Array, reach: number): Float64Array {
@@ -117,8 +127,18 @@ function padsOf({ start, end, side }: Plaza): Pad[] {
 const DEFAULT_BANKS: NonNullable<RouteSpec["banks"]> = [{ start: 0, left: "valley", right: "cliff" }];
 const CLIFF_SHARE: Record<Bank, number> = { valley: 0, cliff: 1 };
 
+/** 0 in the middle of a patch and 1 at its edge. */
+export const fromMiddleOf = (patch: Patch, s: number, d: number) =>
+  ((s - patch.s) / (patch.length / 2)) ** 2 + ((d - patch.d) / (patch.width / 2)) ** 2;
+
+function isOnPaint(s: number, d: number): boolean {
+  if (Math.abs(Math.abs(d) - EDGE_LINE_OFFSET) < LINE_WIDTH / 2) return true;
+  const { spacing, dash } = CENTER_LINE;
+  return Math.abs(d) < LINE_WIDTH / 2 && ((s % spacing) + spacing) % spacing < dash;
+}
+
 export function createRoad(route: RouteSpec): Road {
-  const { segments, slope, speedBumps, potholes = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
+  const { segments, slope, speedBumps, potholes = [], gravel = [], wetZone, banks = DEFAULT_BANKS, tea = [], mist = [] } = route;
   const length = segments.reduce((sum, [segmentLength]) => sum + segmentLength, 0);
   const rawCurvature = new Float64Array(length + 1);
   let segmentStart = 0;
@@ -165,10 +185,13 @@ export function createRoad(route: RouteSpec): Road {
     grade: interpolate(tracks.grade, s),
   });
 
-  const surfaceAt = (s: number, d: number): Surface => {
+  const steadySurfaceAt = (s: number, d: number) => {
     if (Math.abs(d) > TARMAC_HALF_WIDTH) return "verge";
     return s > wetZone.start && s < wetZone.end ? "wet" : "dry";
   };
+  const gravelAt = (s: number, d: number) =>
+    Math.abs(d) > TARMAC_HALF_WIDTH ? undefined : gravel.find((patch) => fromMiddleOf(patch, s, d) < 1);
+  const surfaceAt = (s: number, d: number): Surface => (gravelAt(s, d) ? "gravel" : steadySurfaceAt(s, d));
 
   return {
     route,
@@ -194,10 +217,11 @@ export function createRoad(route: RouteSpec): Road {
         }
       }
       for (const hole of potholes) {
-        const fromMiddle = ((s - hole.s) / (hole.length / 2)) ** 2 + ((d - hole.d) / (hole.width / 2)) ** 2;
+        const fromMiddle = fromMiddleOf(hole, s, d);
         if (fromMiddle < 1) return -hole.depth * (1 - fromMiddle ** 2);
       }
-      return 0;
+      const stones = gravelAt(s, d);
+      return stones ? STONE_HEIGHT * (1 - fromMiddleOf(stones, s, d)) * Math.sin(s * STONES_ALONG + Math.sin(d * STONES_ACROSS)) : 0;
     },
     cliffShareAt(s, side) {
       const shareOf = (index: number) => CLIFF_SHARE[side > 0 ? banks[index]!.right : banks[index]!.left];
@@ -211,6 +235,10 @@ export function createRoad(route: RouteSpec): Road {
     teaShareAt: (s) => shareInside(tea, s, TEA_BLEND),
     mistAt: (s) => shareInside(mist, s, MIST_BLEND),
     surfaceAt,
-    gripAt: (s, d) => GRIP[surfaceAt(s, d)],
+    gripAt(s, d) {
+      const surface = surfaceAt(s, d);
+      return surface === "wet" && isOnPaint(s, d) ? WET_PAINT_GRIP : GRIP[surface];
+    },
+    steadyGripAt: (s, d) => GRIP[steadySurfaceAt(s, d)],
   };
 }

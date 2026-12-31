@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { ROUTES } from "../../content/catalog";
-import { createRoad, TARMAC_HALF_WIDTH } from "./road";
+import { createRoad, EDGE_LINE_OFFSET, TARMAC_HALF_WIDTH } from "./road";
 
 const road = createRoad(ROUTES.get("bukit-kopi"));
 
@@ -78,6 +78,23 @@ test("tea and mist grow from the ends of their stretch", () => {
   expect([teaShareAt(99), teaShareAt(250), teaShareAt(401)]).toEqual([0, 1, 0]);
   expect([mistAt(99), mistAt(500), mistAt(901)]).toEqual([0, 1, 0]);
   expect(mistAt(250)).toBeCloseTo(0.5);
+});
+
+test("painted lines are slippery in the rain and like any tarmac when dry", () => {
+  const { start } = road.route.wetZone;
+  const dash = Math.ceil(start / 8) * 8 + 1;
+  for (const [s, d] of [[dash, 0], [dash, EDGE_LINE_OFFSET], [dash, -EDGE_LINE_OFFSET]] as const) {
+    expect(road.gripAt(s, d)).toBeLessThan(road.gripAt(s, 1.6) * 0.75);
+    expect(road.gripAt(s - 400, d)).toBe(1);
+  }
+  expect(road.gripAt(dash + 4, 0)).toBe(road.gripAt(dash, 1.6));
+});
+
+test("gravel lies only in its patch and has less grip than a wet road", () => {
+  const { surfaceAt, gripAt } = createRoad({ ...road.route, gravel: [{ s: 100, d: -1.6, length: 6, width: 1.4 }] });
+  expect([surfaceAt(100, -1.6), surfaceAt(102.5, -1.6)]).toEqual(["gravel", "gravel"]);
+  expect([surfaceAt(103.5, -1.6), surfaceAt(100, -0.8), surfaceAt(102.5, -2.2)]).toEqual(["dry", "dry", "dry"]);
+  expect(gripAt(100, -1.6)).toBeLessThan(gripAt(road.route.wetZone.start + 10, 1.6));
 });
 
 test("bumps, rain and the verge change the surface", () => {

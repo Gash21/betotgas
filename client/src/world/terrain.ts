@@ -1,11 +1,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
+import {
+  BARRIER_OFFSET, CENTER_LINE, EDGE_LINE_OFFSET, LINE_WIDTH, TARMAC_HALF_WIDTH, type Road, type RoadPoint,
+} from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
+import { waterLand } from "./water-land";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
+/** Land farther from the road than this is past the draw distance, so it gets no triangles. */
+const DRAWN_REACH = 420;
 const ROAD_SAMPLE_SPACING = 5;
 const RAIL_OFFSET = BARRIER_OFFSET + 0.35;
 const RAIL_BOTTOM = 0.38;
@@ -156,6 +161,7 @@ export function createTerrain(road: Road): Terrain {
   const packed = Float64Array.from(samples.flatMap(({ x, y, z, heading, leftCliff, rightCliff }) =>
     [x, y, z, Math.cos(heading), Math.sin(heading), leftCliff, rightCliff - leftCliff]));
   const land = buildingLand(road);
+  const lake = waterLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let nearestSample = 0;
@@ -188,12 +194,13 @@ export function createTerrain(road: Road): Terrain {
       cliffSum / weightSum,
     );
     const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
-    const height = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const ground = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const height = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
     return { distance, tea: tea * (1 - lawn), lawn, height };
   };
 
   const groundAt = (x: number, z: number) => {
-    let height = surfaceAt(x, z).height;
+    let height = Math.max(surfaceAt(x, z).height, lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
     samples.forEach((sample, index) => {
       const right = x - sample.x;
       const forward = z - sample.z;
@@ -223,21 +230,26 @@ export function createTerrain(road: Road): Terrain {
   const teaShares: number[] = [];
   const indices: number[] = [];
   const color = new THREE.Color();
+  const isFar: boolean[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const x = left + column * GRID_SPACING;
       const z = back + row * GRID_SPACING;
       const { height, distance, tea, lawn } = surfaceAt(x, z);
       positions.push(x, height, z);
+      isFar.push(distance > DRAWN_REACH);
       uvs.push(x / TEA_TILE, z / TEA_TILE);
       teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
       color.copy(GRASS).lerp(TEA, patch * 0.8).lerp(FOREST, smoothstep(distance, 45, 120)).lerp(TEA_ROWS, tea).lerp(LAWN, lawn);
       colors.push(color.r, color.g, color.b);
-      if (row + 1 < rows && column + 1 < columns) {
-        const corner = row * columns + column;
-        indices.push(corner, corner + columns, corner + 1, corner + 1, corner + columns, corner + columns + 1);
-      }
+    }
+  }
+  for (let row = 0; row + 1 < rows; row++) {
+    for (let column = 0; column + 1 < columns; column++) {
+      const corner = row * columns + column;
+      if ([corner, corner + 1, corner + columns, corner + columns + 1].every((at) => isFar[at])) continue;
+      indices.push(corner, corner + columns, corner + 1, corner + 1, corner + columns, corner + columns + 1);
     }
   }
 
@@ -681,9 +693,12 @@ export function createRoadSurface(road: Road): THREE.Group {
   const worn = { color: (s: number, d: number) => [1, 1, 1, 0.55 + 0.45 * smoothstep(noise(s / 6, d + 100), 0.2, 0.6)] };
   const lines: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
-    lines.push(ribbon(road, strip(side * (TARMAC_HALF_WIDTH - 0.18), 0.11, 0.012), road.start, road.end, 2, worn));
+    lines.push(ribbon(road, strip(side * EDGE_LINE_OFFSET, LINE_WIDTH, 0.012), road.start, road.end, 2, worn));
   }
-  for (let s = Math.ceil(road.start / 8) * 8; s + 3 < road.end; s += 8) lines.push(ribbon(road, strip(0, 0.11, 0.012), s, s + 3, 1.5, worn));
+  const { spacing, dash } = CENTER_LINE;
+  for (let s = Math.ceil(road.start / spacing) * spacing; s + dash < road.end; s += spacing) {
+    lines.push(ribbon(road, strip(0, LINE_WIDTH, 0.012), s, s + dash, 1.5, worn));
+  }
   add(mergeGeometries(lines), paint).renderOrder = -1;
 
   const zinc = { color: 0xd3d6d6, metalness: 0.35, roughness: 0.55 };

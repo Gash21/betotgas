@@ -80,7 +80,7 @@ crash_bars = union([tube([(s*0.16,-0.33,0.215),(s*0.280,-0.39,0.290),(s*0.300,-0
 fog_bodies = union([cyl(0.030,0.045,segs=12,axis=y,at=(s*0.262,-0.500,0.505)) for s in [-1,1]]) | dark()
 fog_lamps = union([cyl(0.024,0.006,segs=12,axis=y,at=(s*0.262,-0.525,0.505)) for s in [-1,1]]) | lamp()
 
-plate_arm = extrude2d([(0.770,0.752),(0.880,0.805),(0.950,0.735),(1.012,0.52),(0.990,0.51),(0.930,0.690),(0.840,0.728)], -0.045, 0.045, plane="yz") | add(box(0.205,0.008,0.092,at=(0,0.990,0.565),rot=(16,0,0))) | add(union([tube([(s*0.04,0.930,0.735),(s*0.135,0.940,0.735)],r=0.007,segs=6) for s in [-1,1]])) | dark()
+plate_arm = extrude2d([(0.770,0.752),(0.880,0.805),(0.950,0.735),(1.012,0.52),(0.990,0.51),(0.930,0.690),(0.840,0.728)], -0.045, 0.045, plane="yz") | add(box(0.245,0.008,0.107,at=(0,1.000,0.565),rot=(16,0,0))) | add(union([tube([(s*0.04,0.930,0.735),(s*0.135,0.940,0.735)],r=0.007,segs=6) for s in [-1,1]])) | dark()
 # The lens is clear and sticks out of its housing to the outside. The client lights it by its group.
 def signal_housing(s, x, y, z) = ellipsoid(0.034,0.0165,0.0135,segs=8,rings=5) | move(s*x,y,z)
 def signal_lens(s, x, y, z, way) = ellipsoid(0.033,0.0160,0.0130,segs=10,rings=6) | move(s*(x+0.004),y+way*0.0055,z+0.0015) | smooth(80) | lamp()

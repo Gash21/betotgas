@@ -76,7 +76,7 @@ export class Controls {
     }
   }
 
-  /** The button opens the throttle halfway, and sliding the finger up or down gives more or less. */
+  /** The button opens the throttle fully, and sliding the finger down eases it off. */
   bindThrottle(button: HTMLElement): void {
     const show = (touch: ThrottleTouch) => {
       button.style.setProperty("--shut", `${touch.shutAt - button.getBoundingClientRect().top}px`);

@@ -1,13 +1,17 @@
 /** What rises or falls beside the road. */
 export type Bank = "cliff" | "valley";
 
-/** A hole in the tarmac, in metres. The middle is at `s` and `d`. */
-export interface Pothole {
+/** An oval place on the tarmac, in metres. The middle is at `s` and `d`. */
+export interface Patch {
   s: number;
   d: number;
   /** Along the road. */
   length: number;
   width: number;
+}
+
+/** A hole in the tarmac. */
+export interface Pothole extends Patch {
   depth: number;
 }
 
@@ -30,6 +34,16 @@ export interface Building {
   radius: number;
   /** Two lines on a wall beside the road, before the building. */
   sign?: readonly [string, string];
+}
+
+/** Still water seen from the road, such as a reservoir. */
+export interface Water {
+  /** Metres of the surface above the road at the start, so below 0 for water lower than that. */
+  level: number;
+  /** The corners of the shore in order, as world x and z. The road starts at 0, 0 and heads towards -Z. */
+  shore: readonly (readonly [x: number, z: number])[];
+  /** Where the road runs on the dam that holds the water, and the side the water is on. */
+  dam?: Stretch & { side: -1 | 1 };
 }
 
 /** Everything that makes one road different from another. */
@@ -65,8 +79,11 @@ export interface RouteSpec {
   /** Known places and bends in the order they are passed. The map names them. */
   landmarks?: readonly { s: number; name: string }[];
   buildings?: readonly Building[];
+  water?: Water;
   speedBumps: readonly number[];
   potholes?: readonly Pothole[];
+  /** Loose stones on dry tarmac. The rain washes them away, so keep them out of `wetZone`. */
+  gravel?: readonly Patch[];
   wetZone: Stretch;
   /** Black and white posts behind the rail, where the land falls away. */
   guidePosts?: boolean;
