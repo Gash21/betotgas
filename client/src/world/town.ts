@@ -3,14 +3,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FINISH_MARGIN, TARMAC_HALF_WIDTH, type Road } from "../sim/road/road";
 import { facingRoad } from "./props";
 import { bankAt, ribbon, type Terrain } from "./terrain";
-import { townOf, type Town } from "./town-stretch";
+import { isKeptClear, townOf, type Town } from "./town-stretch";
 
 /*
  * A town drawn from code, so it adds nothing to the download: houses and shophouses, pavements, street lamps,
  * parked bikes, people, and Alun-Alun Batu at the end. Every shop name is a plain word, never a business.
  */
 
-const random = (seed: number) => () => {
+export const random = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 2 ** 32;
 };
@@ -21,8 +21,11 @@ const SHOP_SIGNS = [
 ] as const;
 const MOSQUE_SIGN = SHOP_SIGNS.length;
 const SQUARE_SIGN = SHOP_SIGNS.length + 1;
-const SIGNS = [...SHOP_SIGNS, "MASJID AGUNG AN-NUR", "ALUN-ALUN KOTA BATU"];
-const SIGN_PIXELS = { width: 512, height: 96 };
+const SIGNS = [
+  ...SHOP_SIGNS, "MASJID AGUNG AN-NUR", "ALUN-ALUN KOTA BATU", "BALAI KOTA AMONG TANI", "SEKOLAH", "SPBU",
+];
+export const SIGN_INDEX = { hall: SQUARE_SIGN + 1, school: SQUARE_SIGN + 2, fuel: SQUARE_SIGN + 3 };
+export const SIGN_PIXELS = { width: 512, height: 96 };
 
 const WALLS = [0xe6dcc0, 0xd9a58a, 0x9fc3b4, 0xb7c6d8, 0xe2c36b, 0xf0ece2, 0xc98f8f, 0xa9c48a];
 const ROOFS = [0x8c2f22, 0xa4492c, 0x6e2a20, 0x44546a, 0x5a3b2e];
@@ -34,7 +37,7 @@ const STEEL = 0x5d646b;
 const unitBox = new THREE.BoxGeometry().toNonIndexed();
 
 /** Shapes of one colour each, gathered into one mesh. */
-class Shapes {
+export class Shapes {
   private readonly parts: THREE.BufferGeometry[] = [];
   private readonly signs: THREE.BufferGeometry[] = [];
   private readonly color = new THREE.Color();
@@ -100,10 +103,10 @@ class Shapes {
   }
 }
 
-const pick = <T>(from: readonly T[], next: () => number) => from[Math.floor(next() * from.length)]!;
+export const pick = <T>(from: readonly T[], next: () => number) => from[Math.floor(next() * from.length)]!;
 
 /** A gable roof whose ridge runs along the front. */
-function roof(width: number, depth: number, height: number, y: number): THREE.BufferGeometry {
+export function roof(width: number, depth: number, height: number, y: number): THREE.BufferGeometry {
   const half = depth / 2 + 0.4;
   const profile = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, height)]);
   const length = width + 0.5;
@@ -111,7 +114,7 @@ function roof(width: number, depth: number, height: number, y: number): THREE.Bu
     .rotateY(Math.PI / 2).translate(-length / 2, y, 0);
 }
 
-function house(shapes: Shapes, width: number, next: () => number): void {
+export function house(shapes: Shapes, width: number, next: () => number): void {
   const depth = 6 + next() * 2;
   const height = 3 + (next() < 0.3 ? 2.6 : 0);
   shapes.box(width, height + 1, depth, 0, height / 2 - 0.5, 0, pick(WALLS, next));
@@ -147,14 +150,14 @@ function scooter(shapes: Shapes, x: number, z: number, hex: number): void {
   shapes.box(0.62, 0.07, 0.07, x, 1.07, z + 0.45, STEEL);
 }
 
-function person(shapes: Shapes, x: number, z: number, next: () => number): void {
+export function person(shapes: Shapes, x: number, z: number, next: () => number): void {
   shapes.box(0.3, 0.8, 0.2, x, 0.4, z, 0x2a2e38);
   shapes.box(0.44, 0.62, 0.26, x, 1.11, z, pick(SHIRTS, next));
   shapes.box(0.25, 0.27, 0.25, x, 1.57, z, 0xb9825c);
 }
 
 /** A round crown on a thin trunk. */
-function tree(shapes: Shapes, x: number, z: number, size: number): void {
+export function tree(shapes: Shapes, x: number, z: number, size: number): void {
   shapes.box(0.25, 2.4 * size, 0.25, x, 1.2 * size, z, 0x5a4634);
   shapes.add(new THREE.IcosahedronGeometry(1.7 * size, 0).scale(1, 0.8, 1).translate(x, 3 * size, z), 0x3f6a2c);
 }
@@ -244,21 +247,26 @@ function createStreets(road: Road, terrain: Terrain, shapes: Shapes, town: Town,
   for (const { from, spread, shops } of [{ from: 10, spread: 1.5, shops: 0.65 }, { from: 20, spread: 4, shops: 0.2 }, { from: 33, spread: 10, shops: 0 }]) {
     for (const side of [-1, 1]) {
       for (let s = town.start + (from > 10 ? 6 : 2); s < end; s += 8.5 + next() * 3 + (from > 30 ? 5 : 0)) {
+        // At the edge of town the houses stand apart, and no third row yet.
+        const isEdge = s < (town.dense ?? town.start);
+        if (isEdge && (from > 30 || next() < 0.35)) continue;
+        if (isKeptClear(road, s, side)) continue;
         const width = 5.5 + next() * 2.5;
         const d = side * (from + 3.5 + next() * spread);
         const { x, z } = road.toWorld(s, d);
         if ((from < 30 && isByStop(s, side, 9)) || isInFront(s, side, from) || !isFree(x, z, width / 2 + 0.3)) continue;
         taken.add(x, z, width / 2);
         place(s, d, (next() - 0.5) * (from > 10 ? 0.4 : 0));
-        if (next() < shops) shophouse(shapes, width, next);
+        if (next() < (isEdge ? 0 : shops)) shophouse(shapes, width, next);
         else house(shapes, width, next);
       }
     }
   }
   for (const side of [-1, 1]) {
     for (let s = town.start + 5; s < end; s += 4) {
-      if (isByStop(s, side, 8)) continue;
-      const roll = next();
+      if (isByStop(s, side, 8) || isKeptClear(road, s, side)) continue;
+      // Few people and parked bikes before the shops start.
+      const roll = next() + (s < (town.dense ?? town.start) ? 0.22 : 0);
       const d = side * (7 + next() * 1.6);
       const { x, z } = road.toWorld(s, d);
       if (terrain.distanceToRoad(x, z) < 6.2 || isInside(outline, x, z)) continue;
