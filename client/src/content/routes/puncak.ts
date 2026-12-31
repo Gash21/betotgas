@@ -11,7 +11,8 @@ export default {
   tea: [{ start: 60, end: 2260 }, { start: 3380, end: 3980 }],
   mist: [{ start: 2050, end: 2880 }, { start: 2880, end: 3450 }],
   landmarks: [
-    { s: 172, name: "Riung Gunung" }, { s: 225, name: "Letter S" }, { s: 519, name: "Bukit Paralayang" }, { s: 783, name: "Masjid Atta'awun" },
+    { s: 172, name: "Riung Gunung" }, { s: 225, name: "Letter S" }, { s: 519, name: "Bukit Paralayang" },
+    { s: 783, name: "Masjid Atta'awun" },
     { s: 1105, name: "Huruf Puncak" }, { s: 1764, name: "Letter U" }, { s: 2788, name: "Rindu Alam" },
     { s: 2960, name: "Warpat" }, { s: 3089, name: "Telaga Warna" },
     { s: 3221, name: "Puncak Pass" }, { s: 3630, name: "Tugu Kecap" },
@@ -37,9 +38,11 @@ export default {
   stops: [
     { s: 100, side: -1 }, { s: 113, side: -1 }, { s: 310, side: 1 }, { s: 440, side: -1, stall: "lapak_gemblong" },
     { s: 704, side: -1 }, { s: 717, side: -1 }, { s: 730, side: -1 }, { s: 743, side: -1 },
-    { s: 1190, side: 1 }, { s: 1330, side: -1, stall: "lapak_mochi" }, { s: 1484, side: -1 }, { s: 1497, side: -1 }, { s: 2010, side: -1, stall: "lapak_mochi" }, { s: 2170, side: -1 },
+    { s: 1190, side: 1 }, { s: 1330, side: -1, stall: "lapak_mochi" }, { s: 1484, side: -1 }, { s: 1497, side: -1 },
+    { s: 2010, side: -1, stall: "lapak_mochi" }, { s: 2170, side: -1 },
     { s: 2560, side: -1, stall: "lapak_gemblong" },
     { s: 2822, side: 1 }, { s: 2835, side: 1 }, { s: 2848, side: 1 }, { s: 2861, side: 1 }, { s: 2874, side: 1 },
-    { s: 3420, side: -1, stall: "lapak_gemblong" }, { s: 3500, side: -1 }, { s: 3513, side: -1 }, { s: 3720, side: -1, stall: "lapak_mochi" }, { s: 3785, side: -1 },
+    { s: 3420, side: -1, stall: "lapak_gemblong" }, { s: 3500, side: -1 }, { s: 3513, side: -1 },
+    { s: 3720, side: -1, stall: "lapak_mochi" }, { s: 3785, side: -1 },
   ],
 } satisfies RouteSpec;
