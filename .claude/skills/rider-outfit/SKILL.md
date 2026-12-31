@@ -62,7 +62,7 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | `jacket`, `denim` | Cloth in its own colour |
 | `reflective` | Light strips |
 | `helmet`, `dark`, `leather`, `skin`, `hair` | As named |
-| `visor` | Tinted glass. `client/src/rider/visor-glass.ts` makes it see-through and adds the reflection, so put a face or a `dark` gasket behind it, never the bare shell |
+| `visor` | Tinted glass. `client/src/rider/visor-glass.ts` makes it see-through and adds the reflection, so whatever is behind it shows |
 | `shield` | Clear glass over the whole face |
 
 Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `client/src/rider/cloth.ts`. Do not model them. A new cloth material must be added to `CLOTH` in `rider-view.ts`. Keep the rider's colour visible on the back, because that is how friends tell each other apart.
@@ -102,7 +102,8 @@ Measure the outline from the side and rear photos instead of guessing. A real fu
 
 Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are the two outlines of the shell. Everything else is placed on it by `on_shell`, as a turn from the front, a percentage of the way to the crown and a height above the shell.
 
-- Lay visors, seals, stripes and vents on the shell with `patch` and `stripe`. Cutting the shell with a polygon gives sharp corners, and a box for a vent looks glued on.
+- Lay visors, stripes and vents on the shell with `patch` and `stripe`. Cutting the shell with a polygon gives sharp corners, and a box for a vent looks glued on.
+- The glass is see-through, so every helmet needs an opening and a face with eyes behind it. `helm_racing` cuts `_port`, a thick sheet with the outline of the visor, out of the shell. Make it a little smaller than the seal, which hides the cut edge.
 - End a full-face visor at the temple, not halfway along the head, with a thin dark seal and a cover in the shell's colour behind it.
 - Make a peak one wide shell from pivot to pivot, not a board with arms.
 - Let vents and spoilers grow out of the shell with a low `soft`, and put a slim dark slot in them.

@@ -11,7 +11,7 @@ const REFLECTION = /* glsl */ `
     float edge = pow(1.0 - saturate(dot(normal, towardsEye)), 3.0);
     float shine = saturate(0.10 + 0.75 * sky + 0.35 * edge);
     diffuseColor.rgb *= shine;
-    diffuseColor.a = mix(0.66, 0.94, shine);
+    diffuseColor.a = mix(0.38, 0.82, shine);
   }
 `;
 
