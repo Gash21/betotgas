@@ -30,7 +30,7 @@ export interface RideFeel {
 
 const TUCK_STARTS = 11;
 const TUCK_ENDS = 25;
-const CRUISING_TUCK = 0.7;
+const CRUISING_TUCK = 0.35;
 const TUCK_SECONDS = 0.9;
 const SIT_UP_SECONDS = 0.35;
 const SWAY_PER_ACCELERATION = 0.013;

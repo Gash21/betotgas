@@ -38,9 +38,16 @@ const AIM_ELBOWS = { left: new THREE.Vector3(0.06, -0.16, 0), right: new THREE.V
 const AIM_ROLLS = { left: 1.9, right: -1.4 };
 const UPRIGHT_STRIDE = { left: -0.07, right: 0.11 };
 const AIM_BOW = 1.3;
-/** Seen from how the back is drawn. `curl` bends the chest forward at the waist, `stretch` is how straight the arms are. */
-const RELAXED = { lean: THREE.MathUtils.degToRad(-7), curl: THREE.MathUtils.degToRad(9), stretch: 0.87 };
-const TUCKED = { lean: THREE.MathUtils.degToRad(20), curl: THREE.MathUtils.degToRad(15), stretch: 0.8 };
+/** Radians from how the back is drawn, on a bike with high bars and on one with low bars. The rider bends at the hips. */
+const RELAXED_LEAN = { high: THREE.MathUtils.degToRad(-2), low: THREE.MathUtils.degToRad(4) };
+const TUCKED_LEAN = { high: THREE.MathUtils.degToRad(8), low: THREE.MathUtils.degToRad(24) };
+const HIGH_BARS = 1.13;
+const LOW_BARS = 0.975;
+/** The jacket is drawn with a round back, which the chest straightens. */
+const CHEST_OUT = THREE.MathUtils.degToRad(10);
+/** How straight the arms are. */
+const RELAXED_STRETCH = 0.87;
+const TUCKED_STRETCH = 0.8;
 const HANGING_STRETCH = 0.96;
 const HIPS_FORWARD = 0.1;
 const HIPS_BACK = 0.09;
@@ -49,6 +56,8 @@ const HANGING_HIPS_BACK = 0.16;
 const LOW_SEAT_HIPS_FORWARD = 0.14;
 /** The neck bends back as the chest goes down, so the head moves less than the collar. */
 const HEAD_SHIFT = new THREE.Vector3(0, 0.06, 0.055);
+/** The head is drawn ahead of the shoulders, which makes a straight back look hunched. */
+const HEAD_OVER_SHOULDERS = new THREE.Vector3(0, -0.018, 0.035);
 const LEAN_OF_HEAD_SHIFT = STANDING_LEAN - SEATED_LEAN;
 const MOST_HEAD_SHIFT = 1.7;
 const NOD = THREE.MathUtils.degToRad(8);
@@ -177,9 +186,10 @@ export class Joints {
     const { footDown, stride, strideLift, wave, waveSwing } = posture?.gesture ?? RESTING_GESTURE;
     const planted = eased(footDown) * (1 - standing);
     const raised = mayWave ? eased(wave) : 0;
-    const sitting = (name: keyof typeof RELAXED) => THREE.MathUtils.lerp(RELAXED[name], TUCKED[name], tuck);
-    const seatedLean = posture ? sitting("lean") + posture.sway : SEATED_LEAN;
-    const curl = posture ? sitting("curl") * (1 - standing) : 0;
+    const lowBars = THREE.MathUtils.clamp((HIGH_BARS - (leftHand.y + rightHand.y) / 2) / (HIGH_BARS - LOW_BARS), 0, 1);
+    const leanOver = ({ high, low }: typeof RELAXED_LEAN) => THREE.MathUtils.lerp(high, low, lowBars);
+    const seatedLean = posture ? THREE.MathUtils.lerp(leanOver(RELAXED_LEAN), leanOver(TUCKED_LEAN), tuck) + posture.sway : SEATED_LEAN;
+    const curl = posture ? -CHEST_OUT * (1 - standing) : 0;
     const barAngle = Math.atan2(leftHand.z - rightHand.z, rightHand.x - leftHand.x);
     const bend = THREE.MathUtils.clamp(bikeLean / FULL_LEAN, -1, 1);
     const toRight = bend * THREE.MathUtils.lerp(1, STANDING_HANGS_OUT, standing);
@@ -216,7 +226,7 @@ export class Joints {
     if (posture) {
       position.torso.y += posture.lift * (1 - standing);
       leanTo(lean);
-      position.torso.z += this.slideToBars(armLength * THREE.MathUtils.lerp(sitting("stretch"), HANGING_STRETCH, posture.hang), posture.hang) * (1 - standing);
+      position.torso.z += this.slideToBars(armLength * THREE.MathUtils.lerp(THREE.MathUtils.lerp(RELAXED_STRETCH, TUCKED_STRETCH, tuck), HANGING_STRETCH, posture.hang), posture.hang) * (1 - standing);
     }
     this.plantFoot(planted, stride, strideLift, bikeLean);
     this.lowerHipsToReachFeet(planted);
@@ -241,6 +251,7 @@ export class Joints {
     const bowedByLean = THREE.MathUtils.clamp((lean + extraLean + curl - SEATED_LEAN) / LEAN_OF_HEAD_SHIFT, 0, MOST_HEAD_SHIFT);
     const bowed = standsUpright ? THREE.MathUtils.lerp(posture ? bowedByLean : 0, THREE.MathUtils.lerp(UPRIGHT_BOW, AIM_BOW, aiming), standing) : posture ? bowedByLean : standing;
     position.head.addScaledVector(HEAD_SHIFT, bowed);
+    if (posture) position.head.addScaledVector(HEAD_OVER_SHOULDERS, 1 - standing);
     turn.head.setFromEuler(
       this.angles.set(-NOD * bowed - (posture?.nod ?? 0), -look - raised * WAVE_LOOK, bikeLean * HEAD_STAYS_LEVEL + aiming * AIM_HEAD_ROLL),
     );

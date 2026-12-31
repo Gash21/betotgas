@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use axum::extract::ws::Message;
+use serde::Serialize;
 use tokio::sync::mpsc;
 
 use crate::protocol::{
@@ -24,6 +25,19 @@ struct Room {
     route: String,
     players: [Option<Player>; MAX_PLAYERS],
     has_new_state: bool,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct RoomOverview {
+    pub code: String,
+    pub route: String,
+    pub riders: Vec<RiderOverview>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct RiderOverview {
+    pub name: String,
+    pub bike: String,
 }
 
 #[derive(Default)]
@@ -129,6 +143,32 @@ impl Rooms {
             .map(|room| room.players.iter().flatten().count())
             .sum();
         (self.rooms.len(), players)
+    }
+
+    /// The fullest room comes first.
+    pub fn overview(&self) -> Vec<RoomOverview> {
+        let mut rooms: Vec<_> = self
+            .rooms
+            .iter()
+            .map(|(code, room)| RoomOverview {
+                code: code.clone(),
+                route: room.route.clone(),
+                riders: room
+                    .players
+                    .iter()
+                    .flatten()
+                    .map(|Player { profile, .. }| RiderOverview {
+                        name: profile.name.clone(),
+                        bike: profile.bike.clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        rooms.sort_by(|a, b| {
+            let by_riders = b.riders.len().cmp(&a.riders.len());
+            by_riders.then_with(|| a.code.cmp(&b.code))
+        });
+        rooms
     }
 }
 
