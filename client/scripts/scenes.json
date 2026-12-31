@@ -23,6 +23,8 @@
   { "name": "drone-free", "s": 82, "speed": 11, "keys": ["KeyV", "KeyB", "KeyB"] },
   { "name": "standing", "s": 460, "speed": 12, "keys": ["KeyF"] },
   { "name": "potholes", "s": 539, "speed": 6 },
+  { "name": "gravel", "s": 176, "speed": 6 },
+  { "name": "gravel-stall", "route": "lawu", "s": 184, "speed": 5 },
   { "name": "flooded-pothole", "s": 736, "speed": 5 },
   { "name": "rain", "s": 745, "speed": 13 },
   { "name": "portrait", "s": 560, "speed": 12, "width": 390, "height": 844 },

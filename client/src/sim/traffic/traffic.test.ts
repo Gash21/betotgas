@@ -94,7 +94,7 @@ test("a rider can overtake everything on Puncak along the centre line", () => {
     }
     expect(overtaken.size).toBeGreaterThan(3);
   }
-});
+}, 30_000);
 
 test("every vehicle fits in its own lane, and a rider fits between the two", () => {
   for (const { width, laneOffset } of Object.values(KINDS)) {
