@@ -43,8 +43,8 @@ const MAX_TRIANGLES = {
   spbu: 9000,
   rest_area: 9000,
 };
-/** Together with the body above, one of each makes a rider of at most 8,900. */
-const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 1800, sarung: 2600, rambut: 250 };
+/** Together with the body above, one of each makes a rider of at most 12,900. */
+const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 5800, sarung: 2600, rambut: 250 };
 
 async function countTriangles(glbPath) {
   const glb = await readFile(glbPath);

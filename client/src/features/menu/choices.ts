@@ -7,8 +7,8 @@ interface Question {
   id: string;
   title: string;
   choices: readonly Choice[];
-  /** Shows the drawing of each choice, its id as a colour, or the shape of the road. */
-  shows: PictureKind | "color" | "route";
+  /** Shows the drawing of each choice, its id as a colour, the shape of the road, or only its name. */
+  shows: PictureKind | "color" | "route" | "name";
   /** The id of the choice that is on now. */
   current(): string;
   choose(id: string): void;
@@ -23,15 +23,23 @@ export interface Choices {
 function sampleOf(shows: Question["shows"], id: string): HTMLElement | null {
   if (shows === "color") {
     const swatch = build(`<i class="swatch"></i>`);
-    swatch.style.background = id;
+    swatch.style.backgroundColor = id;
     return swatch;
   }
+  if (shows === "name") return null;
   if (shows === "route") return routeShape(id);
   const address = pictureOf(shows, id);
   if (!address) return null;
   const picture = build<HTMLImageElement>(`<img alt="" draggable="false" />`);
   picture.src = address;
   return picture;
+}
+
+/** Rows of small swatches above each other, in the height of one card. */
+export function stack(rows: readonly Choices[]): Choices {
+  const element = build(`<div class="stack"></div>`);
+  element.append(...rows.map((row) => row.element));
+  return { element, refresh: () => rows.forEach((row) => row.refresh()) };
 }
 
 /** A row of cards to pick one from. */
