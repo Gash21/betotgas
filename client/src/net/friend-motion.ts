@@ -96,7 +96,8 @@ export class FriendMotion {
       wheelie, steer, gesture, engine,
       // A phone that lost its connection while honking would honk until the server lets go of it.
       flags: share < 1 ? latest.flags & ~RideFlag.horn : latest.flags,
-      s: Math.min(Math.max(s, 0), this.roadLength),
+      // A fork has places far past the end of the road.
+      s: Math.max(Math.min(s, latest.flags & RideFlag.fork ? Infinity : this.roadLength), 0),
       d: clampMagnitude(d, MAX_FRIEND_OFFSET),
       heading: latest.heading + error.heading.at(sinceError),
       lean: latest.lean + error.lean.at(sinceError),
@@ -128,7 +129,7 @@ export class FriendMotion {
   private withinLimits(state: NetworkRideState): NetworkRideState {
     return {
       ...state,
-      s: Math.min(state.s, this.roadLength),
+      s: state.flags & RideFlag.fork ? state.s : Math.min(state.s, this.roadLength),
       d: clampMagnitude(state.d, MAX_FRIEND_OFFSET),
       heading: clampMagnitude(state.heading, MAX_FRIEND_ANGLE),
       lean: clampMagnitude(state.lean, MAX_FRIEND_ANGLE),

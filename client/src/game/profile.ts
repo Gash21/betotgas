@@ -1,7 +1,7 @@
 import { BIKES, OUTFITS } from "../content/catalog";
 import type { RiderProfile } from "../content/rider-profile";
 
-export const BIKE_COLORS = ["#d8342b", "#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6", "#33363b"];
+export const BIKE_COLORS = ["#d8342b", "#f2a413", "#2f7d4f", "#2a62b8", "#e9e4d6", "#33363b", "#4a2f20"];
 const STORAGE_KEY = "betotgas-profile";
 const ID = /^[a-z0-9-]{1,24}$/;
 

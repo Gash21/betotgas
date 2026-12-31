@@ -39,6 +39,8 @@ export class Room {
   private failedAttempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private sequence = 0;
+  /** Intervals that passed without a send. The next one counts them, because friends tell the time by the sequence. */
+  private skipped = 0;
   private hasLeft = false;
 
   constructor(
@@ -50,11 +52,14 @@ export class Room {
     this.connect();
   }
 
-  send(state: Omit<NetworkRideState, "sequence">): void {
+  /** `intervals` is how many send intervals passed since the last call. */
+  send(state: Omit<NetworkRideState, "sequence">, intervals: number): void {
     const { socket } = this;
     if (this.ownId === null || socket?.readyState !== WebSocket.OPEN) return;
+    this.skipped += intervals;
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) return;
-    this.sequence = (this.sequence + 1) & 0xffff;
+    this.sequence = (this.sequence + this.skipped) & 0xffff;
+    this.skipped = 0;
     socket.send(encodeRideState({ ...state, sequence: this.sequence }));
   }
 

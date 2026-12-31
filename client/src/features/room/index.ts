@@ -4,7 +4,7 @@ import type { Feature } from "../../game/feature";
 import type { Game } from "../../game/game";
 import { build, find, icon, showNotice, slots } from "../../game/shell";
 import { MAX_PLAYERS, RideFlag } from "../../net/codec";
-import { placeAt, SEND_INTERVAL_MS, SendClock } from "../../net/send-clock";
+import { secondsSince, SEND_INTERVAL_MS, SendClock, type Tick } from "../../net/send-clock";
 import { Room, type RejectReason, type RosterEntry } from "../../net/room";
 import { Friends } from "./friends";
 import { nextStep } from "./gathering";
@@ -25,8 +25,8 @@ const ROUTE_PROBLEMS = {
   moved: "Room ini udah ganti rute. Masuk lagi buat ikut.",
 };
 
-/** The ride was last worked out at `rodeAt`, and counts as sent at `moment`. */
-function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game, rodeAt: number, moment: number): void {
+/** The ride was last worked out at `rodeAt`. */
+function sendRide(room: Room, { ride, input, controls, screen, telemetry, road }: Game, rodeAt: number, { moment, intervals }: Tick): void {
   const isPaused = document.hidden || screen === "pause";
   let flags = 0;
   if (input.frontBrake > 0.05 || input.rearBrake > 0.05) flags |= RideFlag.brake;
@@ -36,10 +36,14 @@ function sendRide(room: Room, { ride, input, controls, screen, telemetry }: Game
   if (ride.standing > 0.5) flags |= RideFlag.standing;
   const { heading, lean, wheelie } = ride;
   const speed = isPaused ? 0 : ride.speed;
+  const metres = speed * secondsSince(rodeAt, moment);
+  const s = road.advance(ride.s, metres * Math.cos(heading), ride.d);
+  const d = ride.d + metres * Math.sin(heading);
+  if (road.isOnFork(s)) flags |= RideFlag.fork;
   room.send({
-    flags, ...placeAt({ ...ride, speed }, rodeAt, moment), heading, lean, wheelie, speed,
+    flags, s: road.progress(s), d, heading, lean, wheelie, speed,
     steer: input.steer, gesture: 0, engine: telemetry.engineSpeed,
-  });
+  }, intervals);
 }
 
 function riderRow({ id, name, color }: RosterEntry, ownId: number): HTMLElement {
