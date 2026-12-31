@@ -3,9 +3,9 @@ import type { Feature } from "../../game/feature";
 import { settingRow } from "../../game/setting-rows";
 import { defineSetting } from "../../game/settings";
 import { build, find, slots } from "../../game/shell";
-import { alertFor, type BendShape, bendsOn, shapeOf } from "./bends";
+import { bendAhead, type BendShape, bendsOn, shapeOf } from "./bends";
 
-const mode = defineSetting("bend-alert", ["fast", "sharp", "hidden"]);
+const mode = defineSetting("bend-sign", ["always", "alert", "hidden"]);
 
 /** Arrows to the left. The sign is mirrored for a bend to the right. */
 const ARROWS: Record<BendShape, string> = {
@@ -24,20 +24,22 @@ export default {
         <b>Rem</b>
       </div>`);
     slots.hud.append(sign);
-    slots.settings.view.append(settingRow("Peringatan tikungan", mode, [["fast", "Pas ngebut"], ["sharp", "Selalu"], ["hidden", "Mati"]]));
+    slots.settings.view.append(settingRow("Rambu tikungan", mode, [["always", "Selalu"], ["alert", "Pas ngebut"], ["hidden", "Mati"]]));
     const arrow = sign.querySelector("path")!;
     const brake = find(sign, "b");
 
+    let isAlertOn = false;
     game.onFrame(() => {
       const { ride } = game;
       const isRiding = game.screen === "ride" && mode.value !== "hidden" && ride.crashSecondsLeft === 0 && !ride.finished;
-      const alert = isRiding ? alertFor(bends, road, ride, game.bikeSpec.tuning) : null;
-      sign.hidden = !alert || (mode.value === "fast" && !alert.isTooFast);
-      if (!alert || sign.hidden) return;
-      arrow.setAttribute("d", ARROWS[shapeOf(alert.bend)]);
-      sign.classList.toggle("is-right", alert.bend.side === "right");
-      sign.classList.toggle("is-too-fast", alert.isTooFast);
-      brake.hidden = !alert.isTooFast;
+      const ahead = isRiding ? bendAhead(bends, road, ride, game.bikeSpec.tuning, isAlertOn) : null;
+      isAlertOn = ahead?.isTooFast ?? false;
+      sign.hidden = !ahead || (mode.value === "alert" && !ahead.isTooFast);
+      if (!ahead || sign.hidden) return;
+      arrow.setAttribute("d", ARROWS[shapeOf(ahead.bend)]);
+      sign.classList.toggle("is-right", ahead.bend.side === "right");
+      sign.classList.toggle("is-too-fast", ahead.isTooFast);
+      brake.hidden = !ahead.isTooFast;
     });
   },
 } satisfies Feature;
