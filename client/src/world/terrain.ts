@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BARRIER_OFFSET, TARMAC_HALF_WIDTH, type Road, type RoadPoint } from "../sim/road/road";
 import type { Stretch } from "../sim/road/route";
 import { buildingLand } from "./building-land";
+import { waterLand } from "./water-land";
 
 const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
@@ -156,6 +157,7 @@ export function createTerrain(road: Road): Terrain {
   const packed = Float64Array.from(samples.flatMap(({ x, y, z, heading, leftCliff, rightCliff }) =>
     [x, y, z, Math.cos(heading), Math.sin(heading), leftCliff, rightCliff - leftCliff]));
   const land = buildingLand(road);
+  const lake = waterLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
     let nearestSample = 0;
@@ -188,12 +190,13 @@ export function createTerrain(road: Road): Terrain {
       cliffSum / weightSum,
     );
     const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
-    const height = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const ground = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
+    const height = lake ? lake.shape(x, z, ground, samples[nearestSample]!.y) : ground;
     return { distance, tea: tea * (1 - lawn), lawn, height };
   };
 
   const groundAt = (x: number, z: number) => {
-    let height = surfaceAt(x, z).height;
+    let height = Math.max(surfaceAt(x, z).height, lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
     samples.forEach((sample, index) => {
       const right = x - sample.x;
       const forward = z - sample.z;
