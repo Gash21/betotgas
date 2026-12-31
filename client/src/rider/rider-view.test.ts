@@ -3,7 +3,10 @@ import { expect, test } from "vitest";
 import type { Models } from "../content/models";
 import type { WornOutfit } from "../content/rider-look";
 import { BIKES } from "../content/catalog";
+import type { BikePose } from "../bike/bike-view";
 import { restingRider } from "../bike/contacts";
+import { CameraRig } from "../render/camera-rig";
+import type { Road } from "../sim/road/road";
 import { BONES, LIMBS, type JointName } from "./joints";
 import { RiderView } from "./rider-view";
 
@@ -40,6 +43,11 @@ const models = {
 const outfit = { id: "test", name: "Test", body: "male", jacket: "test", helmet: "test", gloves: "test", colors: {} } as WornOutfit;
 const TUCK = { tuck: 1, sway: 0, lift: 0, hang: 0, nod: 0 };
 
+const STRAIGHT_ROAD = { at: () => ({ heading: 0, grade: 0 }) } as unknown as Road;
+const RIDING: BikePose = {
+  s: 0, d: 0, heading: 0, lean: 0, speed: 12, steer: 0, frontHeight: 0, rearHeight: 0, wheelie: 0, standing: 0, isBraking: false, isFallen: false,
+};
+
 function riderOn(bikeId: string) {
   const rider = new RiderView(models, outfit, (source) => source);
   const bones = rider.root.children.filter((node): node is THREE.Bone => node instanceof THREE.Bone);
@@ -58,6 +66,30 @@ test.each(BIKES.all)("the upper arms stay whole in the cockpit of $id, with the 
       expect(arm.scale.toArray()).toEqual([1, 1, 1]);
       expect(arm.position.z).toBeGreaterThan(eye.z - 1e-6);
     }
+  }
+});
+
+test.each(BIKES.all)("both hands are in the cockpit picture of $id on an upright phone", ({ id, fit }) => {
+  const { rider, arms, pose } = riderOn(id);
+  const camera = new THREE.PerspectiveCamera(60, 390 / 844, 0.05, 100);
+  const rig = new CameraRig(camera);
+  rider.showFromCockpit(true);
+  rider.update(pose);
+  const stepBack = () => rig.stepBackToShow(rider.fromEyes(new THREE.Vector3(...fit.rightGrip)));
+  rider.eyesBack = stepBack();
+  expect(stepBack()).toBe(rider.eyesBack);
+  rider.update(pose);
+  const eye = rider.eyePosition(new THREE.Vector3());
+  rig.rideAlong(RIDING, eye, STRAIGHT_ROAD);
+  camera.updateMatrixWorld();
+  for (const wrist of [pose.leftHand, pose.rightHand]) {
+    const outside = wrist.clone().add(new THREE.Vector3(Math.sign(wrist.x) * 0.05, 0, 0.05)).project(camera);
+    expect(Math.abs(outside.x)).toBeLessThan(1);
+    expect(Math.abs(outside.y)).toBeLessThan(0.75);
+  }
+  for (const arm of arms) {
+    const shoulder = arm.getWorldPosition(new THREE.Vector3()).project(camera);
+    expect(shoulder.z > 1 || Math.max(Math.abs(shoulder.x), Math.abs(shoulder.y)) > 1).toBe(true);
   }
 });
 
