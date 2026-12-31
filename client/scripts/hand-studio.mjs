@@ -6,6 +6,7 @@ const VIEWS = ["left", "right", "outside", "cockpit"];
 const HANDS_ON_GRIPS = { engineLoad: 0, clutch: 0, gearPedal: 0, frontBrake: 0, rearBrake: 0 };
 const POSES = {
   rest: {},
+  reach: { isBraking: true, controls: { ...HANDS_ON_GRIPS, clutch: 0.05, frontBrake: 0.05, rearBrake: 0.05 } },
   brake: { isBraking: true, controls: { ...HANDS_ON_GRIPS, clutch: 1, frontBrake: 1, rearBrake: 1 } },
   throttle: { controls: { ...HANDS_ON_GRIPS, engineLoad: 1 } },
   standing: { standing: 1 },

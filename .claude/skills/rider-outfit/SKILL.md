@@ -42,6 +42,7 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 - Headgear that is not a helmet, such as `helm_peci`, is a helmet piece too, with the whole head in it.
 - The jacket folds at the waist, 24 cm above the hips, when the rider falls. `body.ts` splits it there, so give `torso` a ring of points every 9 cm or less around that height.
 - Put the four fingers of a glove in `hand_left/fingers_left` and `hand_right/fingers_right`, with the pivot of `sarung_touring`. They reach for the levers while the thumb holds on. Gloves without these groups still work, but their fingers stay on the grip.
+- The game bends a hand like skin at the wrist and along the knuckles, in `body.ts`. The four fingers can therefore be one mesh with the hand, as in `sarung_polos`, as long as `hand_*/fingers_*` still holds the nails and the pivot. Run a bare hand about 7 cm on into the forearm.
 - Keep the pivots of the existing pieces, or the arms and legs come apart:
 
 | Group | Pivot |
@@ -63,7 +64,7 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 | `paint` | Glossy parts in the rider's colour, such as a helmet stripe |
 | `jacket`, `denim` | Cloth in its own colour |
 | `reflective` | Light strips |
-| `helmet`, `dark`, `silver`, `leather`, `skin`, `hair` | As named |
+| `helmet`, `dark`, `silver`, `leather`, `skin`, `nail`, `hair` | As named |
 | `teeth` | Parts of a helmet that stay white in every colour |
 | `visor` | Tinted glass. `client/src/rider/visor-glass.ts` makes it see-through and adds the reflection, so whatever is behind it shows |
 | `shield` | Clear glass over the whole face |
@@ -89,7 +90,7 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
    npm run hand-studio -- shots rest,brake,throttle matic:male:touring:racing:touring matic:male:touring:racing:touring::fat
    ```
 
-   The poses are `rest`, `brake`, `throttle`, `standing` and `steer`, or `all`. Each gives a left, right, outside and cockpit photo.
+   The poses are `rest`, `reach`, `brake`, `throttle`, `standing` and `steer`, or `all`. Each gives a left, right, outside and cockpit photo.
 5. **Compare with the photos**, fix, and repeat. Show the photos to the person who asked before opening a pull request.
 6. **Check the cockpit** with `npm run screenshots -- shots cockpit adventure-cockpit`, then run the client checks.
 
@@ -124,6 +125,7 @@ Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are
 
 - The head moves forward when the rider leans, so hair that hangs right in the rest pose sinks into the back. Look at the seated and the standing photo.
 - A glove is narrowest at the crease of the wrist, and its cuff is no wider than the palm. A wide cuff looks like a cup around the arm.
+- Bare hands put together from separate shapes look like clay. Fuse them with `smooth_add`, thin them out with `decimate`, and leave veins, tendons and creases to `client/src/rider/skin.ts`, which draws them on the material `skin` of hands and forearms.
 - End a sleeve flat at the wrist. A round end reaches into the hand and comes through the glove when the throttle is open.
 - The print on the back is a separate curved plane in `rider-view.ts`. Move it when the back of the jacket changes shape.
 - Give every `sweep`, `ellipse2d` and `sphere` its `segs`. Round caps on small rings and an unseen face cost hundreds of triangles.
