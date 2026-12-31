@@ -46,5 +46,7 @@
   { "name": "traffic-oncoming", "s": 50, "speed": 11 },
   { "name": "traffic-motorbike", "route": "puncak", "s": 64, "speed": 11 },
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
-  { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } }
+  { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } },
+  { "name": "forecourt-lawu", "route": "lawu", "s": 2962, "speed": 4, "settings": { "graphics": "realistic" } },
+  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } }
 ]
