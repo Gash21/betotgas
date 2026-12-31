@@ -19,7 +19,7 @@ export function forkAngle(steer: number, speed: number): number {
   return (-steer * FULL_STEER_ANGLE) / (1 + speed / 4);
 }
 
-export function restingRider({ rightGrip, rightFootrest, standsUpright }: BikeFit): RiderPose {
+export function restingRider({ rightGrip, rightFootrest, standsUpright, seatDrop }: BikeFit): RiderPose {
   return {
     leftHand: onLeft(rightGrip),
     rightHand: onRight(rightGrip),
@@ -27,6 +27,7 @@ export function restingRider({ rightGrip, rightFootrest, standsUpright }: BikeFi
     rightFoot: onRight(rightFootrest),
     standing: 0,
     standsUpright,
+    seatDrop,
     lean: 0,
     look: 0,
   };
