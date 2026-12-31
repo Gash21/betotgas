@@ -38,6 +38,8 @@ The file name decides where it belongs. Add `models/src/<name>.sculta`, build it
 
 - A piece replaces the body's part in every group it has. A rain jacket with `thigh_*` and `shin_*` covers the trousers.
 - Hair is added to the helmet and does not replace it.
+- `sarung_polos` is bare hands, for clothes that are worn without gloves.
+- Headgear that is not a helmet, such as `helm_peci`, is a helmet piece too, with the whole head in it.
 - The jacket folds at the waist, 24 cm above the hips, when the rider falls. `body.ts` splits it there, so give `torso` a ring of points every 9 cm or less around that height.
 - Put the four fingers of a glove in `hand_left/fingers_left` and `hand_right/fingers_right`, with the pivot of `sarung_touring`. They reach for the levers while the thumb holds on. Gloves without these groups still work, but their fingers stay on the grip.
 - Keep the pivots of the existing pieces, or the arms and legs come apart:
