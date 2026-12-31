@@ -25,11 +25,19 @@ const MAX_TRIANGLES = {
   rumah: 4000,
   pos_ronda: 4000,
   saung: 4000,
+  huruf_puncak: 4000,
+  gerbang_telaga_warna: 4000,
+  tugu_puncak_pass: 4000,
+  pos_polisi: 4000,
+  resto_lereng: 4000,
+  bukit_paralayang: 4000,
   jemuran: 800,
   masjid_attaawun: 9000,
   angkot: 2500,
   truk: 2500,
   motor_warga: 2500,
+  spbu: 9000,
+  rest_area: 9000,
 };
 /** Together with the body above, one of each makes a rider of at most 12,900. */
 const MAX_PIECE_TRIANGLES = { jaket: 2850, helm: 5800, sarung: 2600, rambut: 250 };
