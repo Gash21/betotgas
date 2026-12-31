@@ -55,6 +55,6 @@ export default {
     game.onKey("KeyF", toggleStanding);
 
     addSteeringSettings(controls, find(pad, "span"));
-    retireSteeringHint(pad);
+    retireSteeringHint(pad, controls);
   },
 } satisfies Feature;
