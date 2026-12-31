@@ -107,7 +107,7 @@ export class BikeView {
   private readonly fit: BikeFit;
   private readonly riderPose: RiderPose;
   private readonly poise = new Poise();
-  private readonly plate = new TextPanel(0.19, 0.075, "#15181a", "#f4f1e6");
+  private readonly plate = new TextPanel(0.23, 0.092, "#15181a", "#f4f1e6");
   private readonly dashboard: Dashboard;
   private readonly tank = new Tank();
   private readonly clock = new Clock();
