@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { availableParallelism } from "node:os";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -57,6 +58,11 @@ const MAX_TRIANGLES = {
   lapak_susu: 4000,
   lapak_sayur: 4000,
   lapak_ruko: 4000,
+  lapak_apel: 3500,
+  lapak_keripik: 2500,
+  lapak_oleholeh: 2500,
+  rumah_oleholeh: 4000,
+  gerbang_batu: 6000,
   angkot: 2500,
   truk: 2500,
   truk_boks: 2500,
@@ -93,7 +99,7 @@ function withoutExtras(glb) {
 }
 
 /** Buildings and stalls, which the client copies into one mesh. Others are drawn from the file as it is. */
-const PACKED = /^(lapak|masjid|gerbang|huruf|tugu|pos_polisi|resto|bukit|jembatan|warpat)/;
+const PACKED = /^(lapak|masjid|gerbang|huruf|tugu|pos_polisi|resto|bukit|jembatan|warpat|rumah_)/;
 const SHORT = 5122;
 const BYTE = 5120;
 
@@ -194,7 +200,12 @@ const names = requested.length
 
 await mkdir(outputDir, { recursive: true });
 await mkdir(clientDir, { recursive: true });
-const results = await Promise.allSettled(names.map(buildModel));
+// One build takes a few hundred MB, so all of them at once run a CI machine out of memory.
+const results = [];
+const queue = names.entries();
+await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  for (const [index, name] of queue) [results[index]] = await Promise.allSettled([buildModel(name)]);
+}));
 for (const result of results) {
   if (result.status === "fulfilled") console.log(result.value);
   else console.error(result.reason.stderr || result.reason.message);

@@ -60,5 +60,7 @@
   { "name": "realistic", "s": 460, "speed": 12, "settings": { "graphics": "realistic" } },
   { "name": "light", "s": 460, "speed": 12, "settings": { "graphics": "light" } },
   { "name": "forecourt-lawu", "route": "lawu", "s": 2962, "speed": 4, "settings": { "graphics": "realistic" } },
-  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } }
+  { "name": "forecourt-puncak", "route": "puncak", "s": 690, "speed": 4, "settings": { "graphics": "realistic" } },
+  { "name": "batu-gate", "route": "batu", "s": 1825, "speed": 11, "settings": { "graphics": "realistic" } },
+  { "name": "batu-alun-alun", "route": "batu", "s": 8285, "speed": 11, "settings": { "graphics": "realistic" } }
 ]
