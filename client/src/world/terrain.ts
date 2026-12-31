@@ -145,6 +145,35 @@ function hills(x: number, z: number): number {
 }
 
 const PACKED_NUMBERS = 7;
+const SAMPLES_IN_STRETCH = 12;
+/** A stretch counts as one point when it is this many times, or this many metres, farther away than the nearest road. */
+const FAR_STRETCH = 4;
+const FAR_METRES = 300;
+
+interface SampleStretch {
+  /** The average of its samples. */
+  middle: Float64Array;
+  radius: number;
+  from: number;
+  to: number;
+}
+
+/** Groups the road samples, so land far from most of the road does not read them one by one. */
+function stretchesOf(packed: Float64Array): SampleStretch[] {
+  const stretches: SampleStretch[] = [];
+  const size = SAMPLES_IN_STRETCH * PACKED_NUMBERS;
+  for (let from = 0; from < packed.length; from += size) {
+    const to = Math.min(from + size, packed.length);
+    const middle = new Float64Array(PACKED_NUMBERS);
+    for (let at = from; at < to; at++) middle[(at - from) % PACKED_NUMBERS]! += (packed[at]! * PACKED_NUMBERS) / (to - from);
+    let radius = 0;
+    for (let at = from; at < to; at += PACKED_NUMBERS) {
+      radius = Math.max(radius, Math.hypot(packed[at]! - middle[0]!, packed[at + 2]! - middle[2]!));
+    }
+    stretches.push({ middle, radius, from, to });
+  }
+  return stretches;
+}
 
 export function createTerrain(road: Road): Terrain {
   const samples: (RoadPoint & { leftCliff: number; rightCliff: number; tea: number })[] = [];
@@ -154,9 +183,9 @@ export function createTerrain(road: Road): Terrain {
     });
   }
 
-  // Every point of the land reads every sample, so they lie side by side as plain numbers.
   const packed = Float64Array.from(samples.flatMap(({ x, y, z, heading, leftCliff, rightCliff }) =>
     [x, y, z, Math.cos(heading), Math.sin(heading), leftCliff, rightCliff - leftCliff]));
+  const stretches = stretchesOf(packed);
   const land = buildingLand(road);
   const surfaceAt = (x: number, z: number) => {
     let nearest = Infinity;
@@ -164,21 +193,32 @@ export function createTerrain(road: Road): Terrain {
     let weightSum = 0;
     let heightSum = 0;
     let cliffSum = 0;
-    for (let at = 0; at < packed.length; at += PACKED_NUMBERS) {
-      const right = x - packed[at]!;
-      const forward = z - packed[at + 2]!;
-      const squared = right * right + forward * forward;
-      if (squared < nearest) {
-        nearest = squared;
-        nearestSample = at / PACKED_NUMBERS;
+    let reach = Infinity;
+    for (const { middle, radius } of stretches) {
+      reach = Math.min(reach, Math.sqrt((x - middle[0]!) ** 2 + (z - middle[2]!) ** 2) + radius);
+    }
+    reach = Math.min(reach * FAR_STRETCH, reach + FAR_METRES);
+    for (const { middle, radius, from, to } of stretches) {
+      const isFar = (x - middle[0]!) ** 2 + (z - middle[2]!) ** 2 > (reach + radius) ** 2;
+      const numbers = isFar ? middle : packed;
+      const count = isFar ? (to - from) / PACKED_NUMBERS : 1;
+      const end = isFar ? PACKED_NUMBERS : to;
+      for (let at = isFar ? 0 : from; at < end; at += PACKED_NUMBERS) {
+        const right = x - numbers[at]!;
+        const forward = z - numbers[at + 2]!;
+        const squared = right * right + forward * forward;
+        if (!isFar && squared < nearest) {
+          nearest = squared;
+          nearestSample = at / PACKED_NUMBERS;
+        }
+        const softened = squared + 4;
+        const weight = count / (softened * softened);
+        weightSum += weight;
+        heightSum += weight * numbers[at + 1]!;
+        const d = right * numbers[at + 3]! + forward * numbers[at + 4]!;
+        const rightShare = d >= 6 ? 1 : d <= -6 ? 0 : (d / 6 + 1) / 2;
+        cliffSum += weight * (numbers[at + 5]! + numbers[at + 6]! * rightShare);
       }
-      const softened = squared + 4;
-      const weight = 1 / (softened * softened);
-      weightSum += weight;
-      heightSum += weight * packed[at + 1]!;
-      const d = right * packed[at + 3]! + forward * packed[at + 4]!;
-      const rightShare = d >= 6 ? 1 : d <= -6 ? 0 : (d / 6 + 1) / 2;
-      cliffSum += weight * (packed[at + 5]! + packed[at + 6]! * rightShare);
     }
     const { tea } = samples[nearestSample]!;
     const distance = Math.sqrt(nearest);
@@ -192,6 +232,17 @@ export function createTerrain(road: Road): Terrain {
     const lawn = Math.max(land.shareAt(x, z), (garden * cliffSum) / weightSum);
     const height = land.level(x, z, heightSum / weightSum - 2 + slope) - lawn * LAWN_DEPTH;
     return { distance, tea: tea * (1 - lawn), lawn, height };
+  };
+
+  const distanceToRoad = (x: number, z: number) => {
+    let nearest = Infinity;
+    for (const { middle, radius, from, to } of stretches) {
+      if ((x - middle[0]!) ** 2 + (z - middle[2]!) ** 2 > (nearest + radius) ** 2) continue;
+      for (let at = from; at < to; at += PACKED_NUMBERS) {
+        nearest = Math.min(nearest, Math.sqrt((x - packed[at]!) ** 2 + (z - packed[at + 2]!) ** 2));
+      }
+    }
+    return nearest;
   };
 
   const groundAt = (x: number, z: number) => {
@@ -257,7 +308,7 @@ export function createTerrain(road: Road): Terrain {
     mesh: new THREE.Mesh(geometry, hasTea ? teaHillMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true })),
     heightAt: (x, z) => surfaceAt(x, z).height,
     groundAt,
-    distanceToRoad: (x, z) => surfaceAt(x, z).distance,
+    distanceToRoad,
   };
 }
 
