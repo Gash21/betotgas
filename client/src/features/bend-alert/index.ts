@@ -3,7 +3,7 @@ import type { Feature } from "../../game/feature";
 import { settingRow } from "../../game/setting-rows";
 import { defineSetting } from "../../game/settings";
 import { build, find, slots } from "../../game/shell";
-import { bendAhead, type BendShape, bendsOn, shapeOf } from "./bends";
+import { bendAhead, type BendShape, planBends } from "./bends";
 
 const mode = defineSetting("bend-sign", ["always", "alert", "hidden"]);
 
@@ -17,7 +17,7 @@ const ARROWS: Record<BendShape, string> = {
 export default {
   mount(game) {
     const { road } = game;
-    const bends = bendsOn(road);
+    let plan = planBends(road, game.bikeSpec.tuning);
     const sign = build(`
       <div id="bend-alert" hidden>
         <svg viewBox="0 0 60 60" aria-hidden="true"><rect x="11" y="11" width="38" height="38" rx="5" transform="rotate(45 30 30)"/><path/></svg>
@@ -30,14 +30,15 @@ export default {
 
     let isAlertOn = false;
     game.onFrame(() => {
-      const { ride } = game;
+      const { ride, bikeSpec: { tuning } } = game;
+      if (plan.tuning !== tuning) plan = planBends(road, tuning, plan.bends);
       const isRiding = game.screen === "ride" && mode.value !== "hidden" && ride.crashSecondsLeft === 0 && !ride.finished;
-      const ahead = isRiding ? bendAhead(bends, road, ride, game.bikeSpec.tuning, isAlertOn) : null;
+      const ahead = isRiding ? bendAhead(plan, ride, isAlertOn) : null;
       isAlertOn = ahead?.isTooFast ?? false;
       sign.hidden = !ahead || (mode.value === "alert" && !ahead.isTooFast);
       if (!ahead || sign.hidden) return;
-      arrow.setAttribute("d", ARROWS[shapeOf(ahead.bend)]);
-      sign.classList.toggle("is-right", ahead.bend.side === "right");
+      arrow.setAttribute("d", ARROWS[ahead.shape]);
+      sign.classList.toggle("is-right", ahead.side === "right");
       sign.classList.toggle("is-too-fast", ahead.isTooFast);
       brake.hidden = !ahead.isTooFast;
     });

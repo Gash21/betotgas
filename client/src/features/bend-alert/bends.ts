@@ -39,9 +39,19 @@ export interface Bend {
 }
 
 export interface BendAhead {
-  bend: Bend;
+  shape: BendShape;
+  side: Bend["side"];
   /** Only when this bike, on this road and with these brakes, has to slow down now. */
   isTooFast: boolean;
+}
+
+/** What one bike can do on one road, worked out once because the sign is drawn every frame. */
+export interface BendPlan {
+  road: Road;
+  tuning: BikeTuning;
+  bends: readonly Bend[];
+  /** `limitAt` for every metre of the route. */
+  limits: Float64Array;
 }
 
 type Riding = Pick<RideState, "s" | "speed" | "frontHeat" | "rearHeat">;
@@ -73,31 +83,45 @@ export function limitAt(s: number, road: Road, { tyreGrip, maxLean, bendAssist }
   return Math.sqrt((cornering * GRAVITY) / (Math.max(Math.abs(road.at(s).curvature), 1e-4) * (1 - bendAssist)));
 }
 
-function braking({ s, frontHeat, rearHeat }: Riding, road: Road, tuning: BikeTuning): number {
+export const planBends = (road: Road, tuning: BikeTuning, bends: readonly Bend[] = bendsOn(road)): BendPlan => ({
+  road,
+  tuning,
+  bends,
+  limits: Float64Array.from({ length: Math.ceil(road.length) }, (_, s) => limitAt(s, road, tuning)),
+});
+
+function braking({ s, frontHeat, rearHeat }: Riding, { road, tuning }: BendPlan): number {
   const brakes = tuning.frontBrake * brakePower(frontHeat) + tuning.rearBrake * 0.5 * brakePower(rearHeat);
   const grip = tuning.tyreGrip * road.steadyGripAt(s, LANE_CENTER) * GRAVITY;
   return Math.max(BRAKE_SHARE * Math.min(brakes, grip) + road.at(s).grade * GRAVITY, 1);
 }
 
 /** The first place ahead that the rider reaches too fast, even if they brake now. */
-function placeToBrakeFor(road: Road, ride: Riding, tuning: BikeTuning, reach: number, share: number): number | null {
+function placeToBrakeFor(plan: BendPlan, ride: Riding, reach: number, share: number): number | null {
   const { s, speed } = ride;
-  const slowing = braking(ride, road, tuning);
+  const slowing = braking(ride, plan);
   for (let ahead = 0; ahead <= reach; ahead += LOOK_STEP) {
+    const limit = plan.limits[Math.round(s + ahead)] ?? Infinity;
     const brakingMetres = Math.max(ahead - speed * REACTION_SECONDS, 0);
-    if (speed ** 2 > (share * limitAt(s + ahead, road, tuning)) ** 2 + 2 * slowing * brakingMetres) return s + ahead;
+    if (speed ** 2 > (share * limit) ** 2 + 2 * slowing * brakingMetres) return s + ahead;
   }
   return null;
 }
 
+/** A curve can be too fast for this bike and still too gentle to be on the list of bends. */
+function curveAt(place: number, { road, bends }: BendPlan): Pick<BendAhead, "shape" | "side"> {
+  const bend = bends.find(({ start, end }) => start <= place + LOOK_STEP && end >= place - LOOK_STEP);
+  if (bend) return { shape: shapeOf(bend), side: bend.side };
+  return { shape: "slight", side: road.at(place).curvature > 0 ? "right" : "left" };
+}
+
 /** The bend to show. One that needs braking now goes before one that is only next. */
-export function bendAhead(bends: readonly Bend[], road: Road, ride: Riding, tuning: BikeTuning, isAlertOn = false): BendAhead | null {
+export function bendAhead(plan: BendPlan, ride: Riding, isAlertOn = false): BendAhead | null {
   const { s, speed } = ride;
   if (speed < SLOWEST_SPEED) return null;
   const reach = Math.max(speed * NOTICE_SECONDS, SHORTEST_NOTICE);
-  const place = placeToBrakeFor(road, ride, tuning, reach, isAlertOn ? RELIEF_SHARE : SPEED_SHARE);
-  const tooFastFor = place === null ? undefined : bends.find(({ end }) => end >= place - LOOK_STEP);
-  if (tooFastFor) return { bend: tooFastFor, isTooFast: true };
-  const next = bends.find(({ start, peak, turn }) => peak >= s && start - s <= reach && turn >= SMALLEST_TURN);
-  return next ? { bend: next, isTooFast: false } : null;
+  const place = placeToBrakeFor(plan, ride, reach, isAlertOn ? RELIEF_SHARE : SPEED_SHARE);
+  if (place !== null) return { ...curveAt(place, plan), isTooFast: true };
+  const next = plan.bends.find(({ start, peak, turn }) => peak >= s && start - s <= reach && turn >= SMALLEST_TURN);
+  return next ? { shape: shapeOf(next), side: next.side, isTooFast: false } : null;
 }
