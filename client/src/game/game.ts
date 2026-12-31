@@ -15,6 +15,7 @@ import { startingState, step, STEP_SECONDS, type RideInput, type RideState } fro
 import { telemetryOf, type Telemetry } from "../sim/ride/telemetry";
 import { createRoad, LANE_CENTER } from "../sim/road/road";
 import { World } from "../world/world";
+import { betweenSteps } from "./between-steps";
 import { chosenRoute } from "./chosen-route";
 import { Events, type GameEvents, type Screen } from "./events";
 import { RoomMessages } from "./room-messages";
@@ -77,6 +78,8 @@ export class Game {
   private readonly frameListeners: FrameListener[] = [];
   private readonly rearWheel = new Vector3();
   private leftoverSeconds = 0;
+  /** The ride one physics step ago. */
+  private rideBefore = this.ride;
   private lastFrame = performance.now();
 
   constructor(readonly stage: Stage, readonly models: Models, readonly profile: RiderProfile) {
@@ -160,11 +163,15 @@ export class Game {
     this.rig.snapTo(poseOf(this.ride, this.input));
     this.show("menu");
     this.progress.start();
-    this.stage.renderer.setAnimationLoop(() => this.frame());
+    this.stage.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
   private readTelemetry(): Telemetry {
     return telemetryOf(this.ride, this.input, this.road, this.bikeSpec.tuning);
+  }
+
+  private get drawnRide(): RideState {
+    return betweenSteps(this.rideBefore, this.ride, this.leftoverSeconds / STEP_SECONDS);
   }
 
   private createBike(): BikeView {
@@ -173,8 +180,10 @@ export class Game {
     return bike;
   }
 
-  private frame(): void {
-    const now = performance.now();
+  /** `now` is when the browser began the frame, which is steadier than when this code gets its turn. */
+  private frame(now: number): void {
+    // The first frame can begin before the game was ready, and nothing moves in no time.
+    if (now <= this.lastFrame) return;
     const frameSeconds = (now - this.lastFrame) / 1000;
     const seconds = Math.min(frameSeconds, MAX_CATCH_UP_SECONDS);
     this.lastFrame = now;
@@ -211,6 +220,7 @@ export class Game {
     while (this.leftoverSeconds >= STEP_SECONDS) {
       if (this.screen === "finish") this.input = arrivalInput(this.ride, this.road, tuning, this.parkingSpot);
       else if (autopilotSpeed !== null) this.input = autopilotInput(this.ride, this.road, tuning, autopilotSpeed);
+      this.rideBefore = this.ride;
       this.ride = step(this.ride, this.input, this.road, tuning);
       if (this.screen === "ride" && (this.rideSeconds > 0 || this.ride.speed !== 0)) this.rideSeconds += STEP_SECONDS;
       this.leftoverSeconds -= STEP_SECONDS;
@@ -223,7 +233,7 @@ export class Game {
 
   private placeCamera(seconds: number): void {
     const { bike, road, rig, stage } = this;
-    const pose = { ...poseOf(this.ride, this.input), controls: this.telemetry };
+    const pose = { ...poseOf(this.drawnRide, this.input), controls: this.telemetry };
     bike.update(pose, road, this.screen === "pause" ? 0 : seconds, stage.camera.position);
     bike.root.updateWorldMatrix(true, true);
     bike.showFromCockpit(false);
