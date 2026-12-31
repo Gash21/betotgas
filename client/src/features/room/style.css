@@ -68,8 +68,8 @@ body[data-screen="lobby"] #hud > :not(#notice) { display: none; }
   #lobby ol:has(li:nth-child(9)) { gap: 4px 6px; }
   #lobby ol:has(li:nth-child(9)) li { min-height: 26px; padding-block: 0; }
 }
-/* A small phone held sideways has room for two columns of names, in rows that end above the notice. */
-@media (max-width: 760px) and (max-height: 460px) {
+/* A very small phone held sideways has room for two columns of names, in rows that end above the notice. */
+@media (max-width: 559px) and (max-height: 460px) {
   #riders { grid-template-rows: repeat(4, auto); column-gap: 8px; font-size: 0.85rem; line-height: 1.1; }
   #riders:has(li:nth-child(9)) { grid-template-rows: repeat(3, auto); }
   #riders i { width: 8px; height: 8px; margin-right: 5px; }
@@ -77,6 +77,26 @@ body[data-screen="lobby"] #hud > :not(#notice) { display: none; }
 @media (max-width: 600px) and (max-height: 460px) {
   #riders:has(li:nth-child(9)) { grid-template-rows: repeat(4, auto); font-size: 0.72rem; line-height: 1; }
 }
+/* On a phone on its side the names stand in one column below the small map, so each fits and the top stays free. */
+@media (max-height: 460px) and (min-width: 560px) {
+  #hud #riders {
+    top: calc(var(--top) + 100px);
+    left: var(--left);
+    right: auto;
+    width: 126px;
+    grid: repeat(10, auto) / minmax(0, 1fr);
+    font-size: 0.8rem;
+    line-height: 1.05;
+  }
+  #riders i { width: 8px; height: 8px; margin-right: 5px; }
+  #share { padding: 0; }
+  #share span { display: none; }
+}
+/* The large map takes that column, and shows the friends itself. */
+@media (max-height: 460px) and (min-width: 560px) {
+  body:has(#route-map.is-large) #hud #riders { display: none; }
+}
+
 /* Upright, the buttons fill the top, so the list stands beside the map. */
 @media (max-width: 480px) {
   #riders {
