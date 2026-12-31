@@ -24,6 +24,7 @@ export default {
     game.cameraViews.push((pose) => {
       if (camera.value !== "cockpit" || !game.isPlaying || pose.isFallen) return false;
       game.bike.showFromCockpit(true);
+      game.bike.moveEyesBack((grip) => game.rig.stepBackToShow(grip));
       game.rig.rideAlong(pose, game.bike.eyePosition(eye), game.road);
       return true;
     });
