@@ -6,8 +6,6 @@ import { noise } from "./terrain";
 import { waterLand } from "./water-land";
 
 const DAM_SPACING = 5;
-/** Metres over which the face of the dam grows out of the ordinary bank. */
-const DAM_BLEND = 40;
 /** The fog is worked out at corners, so the water needs corners near the road. */
 const WATER_EDGE = 30;
 /** A lake shows through haze that swallows the bank around it, so it takes only part of the fog. */
@@ -59,7 +57,7 @@ function createDam(road: Road, { start, end, side }: NonNullable<NonNullable<Roa
   for (let step = 0; step <= steps; step++) {
     const s = Math.min(start + step * DAM_SPACING, end);
     for (let row = 0; row < rows; row++) {
-      const { d, y } = land.damFace(s, row / (rows - 1), THREE.MathUtils.smoothstep(s, start, start + DAM_BLEND));
+      const { d, y } = land.damFace(s, row / (rows - 1));
       const world = road.toWorld(s, side * d);
       positions.push(world.x, world.y + y, world.z);
       color.copy(STONE).lerp(MOSS, noise(s / 11, row * 1.7)).multiplyScalar(COURSES[row]! * (0.85 + 0.3 * noise(s / 3, row * 3.1 + 5)));

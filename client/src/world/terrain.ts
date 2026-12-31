@@ -262,17 +262,41 @@ export function createTerrain(road: Road): Terrain {
     return nearest;
   };
 
+  /** Where a point lies beside a sample, or null when it is beside another one or too far away. */
+  const besideSample = (sample: RoadPoint, x: number, z: number, farthest: number, halfLength = ROAD_SAMPLE_SPACING / 2) => {
+    const right = x - sample.x;
+    const forward = z - sample.z;
+    if (right ** 2 + forward ** 2 > (farthest + ROAD_SAMPLE_SPACING) ** 2) return null;
+    const d = right * Math.cos(sample.heading) + forward * Math.sin(sample.heading);
+    const along = right * Math.sin(sample.heading) - forward * Math.cos(sample.heading);
+    // Beside a bend the samples fan out, so each one covers more ground on the outside.
+    const reach = halfLength * (1 + Math.abs(d * sample.curvature)) + 0.5;
+    return Math.abs(d) > farthest || Math.abs(along) > reach ? null : { d, along };
+  };
+
+  const dam = road.route.water?.dam;
+  const damSamples = samples.flatMap((sample, index) => {
+    const s = road.start + index * ROAD_SAMPLE_SPACING;
+    return lake && dam && s >= dam.start && s <= dam.end ? [{ sample, top: lake.damFace(s, 0), toe: lake.damFace(s, 1) }] : [];
+  });
+  /** The higher of the two samples around a point, so it is never below the face that is drawn between them. */
+  const damHeightAt = (x: number, z: number) => {
+    let height = -Infinity;
+    for (const { sample, top, toe } of damSamples) {
+      const across = (besideSample(sample, x, z, toe.d, ROAD_SAMPLE_SPACING)?.d ?? 0) * dam!.side;
+      if (across < top.d) continue;
+      height = Math.max(height, sample.y + THREE.MathUtils.mapLinear(across, top.d, toe.d, top.y, toe.y));
+    }
+    return height;
+  };
+
   const groundAt = (x: number, z: number) => {
-    let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
+    const waterHeight = lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity;
+    let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), waterHeight, damHeightAt(x, z));
     const readSample = (sample: (typeof samples)[number], index: number) => {
-      const right = x - sample.x;
-      const forward = z - sample.z;
-      if (right ** 2 + forward ** 2 > (BANK_REACH + ROAD_SAMPLE_SPACING) ** 2) return;
-      const d = right * Math.cos(sample.heading) + forward * Math.sin(sample.heading);
-      const along = right * Math.sin(sample.heading) - forward * Math.cos(sample.heading);
-      // Beside a bend the samples fan out, so each one covers more ground on the outside.
-      const reach = (ROAD_SAMPLE_SPACING / 2) * (1 + Math.abs(d * sample.curvature)) + 0.5;
-      if (Math.abs(d) > BANK_REACH || Math.abs(along) > reach) return;
+      const beside = besideSample(sample, x, z, BANK_REACH);
+      if (!beside) return;
+      const { d, along } = beside;
       const s = road.start + index * ROAD_SAMPLE_SPACING + along;
       const bank = bankAt(road, s, d);
       height = Math.max(height, road.at(s).y + (Math.abs(d) < BARRIER_OFFSET ? 0 : bank));
