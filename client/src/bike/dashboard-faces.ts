@@ -425,10 +425,35 @@ const singleDial: Face = {
   },
 };
 
+const CHOPPER_DIAL: Dial = { x: 192, y: 192, radius: 180, from: Math.PI * 0.8, to: Math.PI * 2.2, labelRadius: 130, labelSize: 38 };
+/** One round chrome-rimmed speedometer with every lamp inside it, as on a chopper. */
+const roundDial: Face = {
+  width: 0.12,
+  height: 0.12,
+  corners: [[-0.06, -0.06, 0.06], [0.06, -0.06, 0.06], [0.06, 0.06, 0.06], [-0.06, 0.06, 0.06]],
+  draw(pen, shown) {
+    drawScale(pen, CHOPPER_DIAL);
+    drawNeedle(pen, CHOPPER_DIAL, shown.kilometresPerHour, -34, 9);
+    pen.fillStyle = "#c9ccce";
+    pen.beginPath();
+    pen.arc(CHOPPER_DIAL.x, CHOPPER_DIAL.y, 20, 0, Math.PI * 2);
+    pen.fill();
+    drawArrow(pen, 122, 176, -1, shown.isLeftLit);
+    drawArrow(pen, 262, 176, 1, shown.isRightLit);
+    if (shown.gear !== undefined) write(pen, String(shown.gear), 192, 284, 92, AMBER, "800");
+    drawHighBeam(pen, 118, 238, shown.isHighBeam);
+    drawEngineLamp(pen, 266, 238, shown.hasStalled);
+    drawSlideLamp(pen, 262, 294, shown.isSliding);
+    drawFuel(pen, shown, 100, 286, 11);
+    if (shown.time) write(pen, shown.time, 192, 344, 32, "#9aa7ad");
+  },
+};
+
 const FACES: Readonly<Record<string, Face>> = {
   matic: dialAndLcd,
   "matic-sport": dialAroundLcd,
   adventure: wideScreen,
+  chopper: roundDial,
   "ayam-jago": revCluster,
   niaga: utilityCluster,
   raja: twinDials,

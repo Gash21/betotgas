@@ -1,9 +1,15 @@
+mod caller;
+mod history;
+mod honeypot;
+mod intruders;
 mod limits;
+mod monitor;
 mod progress;
 mod protocol;
 mod rooms;
 mod socket;
 mod store;
+mod visit;
 
 use std::{
     path::Path,
@@ -12,15 +18,19 @@ use std::{
 };
 
 use axum::{
-    Json, Router,
-    extract::State,
+    Extension, Json, Router,
+    extract::{Request, State},
     http::{HeaderName, HeaderValue, header},
+    middleware::from_fn,
     routing::get,
 };
+pub use caller::CallerHeaders;
+pub use monitor::{Monitor, monitor_page};
 pub use progress::ProgressApi;
 use rooms::Rooms;
 pub use store::{StoreResult, restore};
 use tokio::time::MissedTickBehavior;
+use tower::ServiceExt;
 use tower_http::{
     services::{ServeDir, ServeFile},
     set_header::SetResponseHeaderLayer,
@@ -38,22 +48,35 @@ impl SharedRooms {
     }
 }
 
-pub fn app(client_dir: &Path, rooms: SharedRooms, progress: ProgressApi) -> Router {
+pub fn app(
+    client_dir: &Path,
+    rooms: SharedRooms,
+    progress: ProgressApi,
+    monitor: Monitor,
+) -> Router {
     let is_storing = progress.is_storing();
     let hashed_assets = Router::new()
         .fallback_service(ServeDir::new(client_dir.join("assets")))
         .layer(static_header(header::CACHE_CONTROL, ONE_YEAR_CACHE));
-    let pages = ServeDir::new(client_dir).fallback(ServeFile::new(client_dir.join("index.html")));
+    let start_page = ServeFile::new(client_dir.join("index.html"));
+    let unknown_page = ServiceExt::<Request>::map_response(start_page, |mut response| {
+        response.extensions_mut().insert(honeypot::UnknownPage);
+        response
+    });
+    let pages = ServeDir::new(client_dir).fallback(unknown_page);
 
     Router::new()
         .route(
             "/healthz",
             get(move |rooms: State<SharedRooms>| health(rooms, is_storing)),
         )
+        .route("/ws/visit", get(visit::open))
         .route("/ws/{code}", get(socket::open))
         .nest("/api", progress::routes(progress))
         .nest("/assets", hashed_assets)
         .fallback_service(pages)
+        .layer(from_fn(honeypot::watch))
+        .layer(Extension(monitor))
         .layer(static_header(header::CACHE_CONTROL, "no-cache"))
         .layer(static_header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(static_header(

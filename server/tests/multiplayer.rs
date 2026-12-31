@@ -1,6 +1,6 @@
 use std::{path::Path, time::Duration};
 
-use betotgas_server::{ProgressApi, SharedRooms, app, send_snapshots};
+use betotgas_server::{Monitor, ProgressApi, SharedRooms, app, send_snapshots};
 use futures_util::{SinkExt, StreamExt};
 use tokio::{net::TcpListener, net::TcpStream, time::timeout};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
@@ -13,7 +13,12 @@ async fn start_server() -> String {
     let address = listener.local_addr().unwrap();
     tokio::spawn(send_snapshots(rooms.clone()));
     tokio::spawn(async move {
-        let service = app(Path::new("missing"), rooms, ProgressApi::default());
+        let service = app(
+            Path::new("missing"),
+            rooms,
+            ProgressApi::default(),
+            Monitor::default(),
+        );
         axum::serve(listener, service).await.unwrap();
     });
     format!("ws://{address}/ws/ABC234")
