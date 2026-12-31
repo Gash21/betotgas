@@ -386,14 +386,18 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     if (isLeaning && hasSnappedBack) return fallDown(next, "highside");
   }
 
-  if (Math.abs(d) > BARRIER_OFFSET) {
+  const edge = road.edgeAt(s, Math.sign(d));
+  if (Math.abs(d) > edge) {
     const side = Math.sign(d);
-    if (sideways * side > BARRIER_CRASH_SPEED) return bounceOffBarrier(fallDown(next, "barrier"));
-    next.d = side * BARRIER_OFFSET;
+    if (sideways * side > BARRIER_CRASH_SPEED) return bounceOffBarrier(fallDown(next, "barrier"), edge);
+    next.d = side * edge;
     next.heading = nextSpeed < 0 ? 0 : -side * Math.min(Math.abs(heading) * 0.4, 0.06);
     next.speed *= 0.995;
-    next.scraping = true;
-    next.barrierTouch = 1;
+    // An open forecourt has nothing to scrape along.
+    if (edge === BARRIER_OFFSET) {
+      next.scraping = true;
+      next.barrierTouch = 1;
+    }
   }
   return next;
 }
