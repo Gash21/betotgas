@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { availableParallelism } from "node:os";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -198,7 +199,12 @@ const names = requested.length
 
 await mkdir(outputDir, { recursive: true });
 await mkdir(clientDir, { recursive: true });
-const results = await Promise.allSettled(names.map(buildModel));
+// One build takes a few hundred MB, so all of them at once run a CI machine out of memory.
+const results = [];
+const queue = names.entries();
+await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  for (const [index, name] of queue) [results[index]] = await Promise.allSettled([buildModel(name)]);
+}));
 for (const result of results) {
   if (result.status === "fulfilled") console.log(result.value);
   else console.error(result.reason.stderr || result.reason.message);
