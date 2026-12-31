@@ -12,13 +12,14 @@ const route: RouteSpec = {
   credit: "© OpenStreetMap contributors",
   startHeight: 60,
   ...shape,
-  // The import sees the town's cut terraces as cliffs: a cliff above, the valley over Batu, then the flat town.
+  // As imported up to the edge of town: the cut slope on the right and the drop to Songgoriti on the left.
+  // In town the import sees the cut terraces as cliffs, so the land is flat there.
   banks: [
     { start: 0, left: "valley", right: "cliff" },
     { start: 100, left: "cliff", right: "cliff" },
     { start: 200, left: "cliff", right: "valley" },
     { start: 800, left: "valley", right: "cliff" },
-    { start: 1830, left: "flat", right: "flat" },
+    { start: 4650, left: "flat", right: "flat" },
   ],
   climate: "highland",
   air: "morning",
@@ -61,6 +62,17 @@ const route: RouteSpec = {
     { s: 1420, side: -1, stall: "lapak_sate" },
     { s: 1433, side: -1 },
     { s: 1446, side: -1, stall: "lapak_jagung" },
+    // More roofed warungs on the edge of the valley.
+    { s: 1940, side: -1 },
+    { s: 1953, side: -1, stall: "lapak_jagung" },
+    { s: 2890, side: -1, stall: "lapak_susu" },
+    { s: 2903, side: -1 },
+    { s: 3160, side: -1 },
+    { s: 3173, side: -1, stall: "lapak_sate" },
+    { s: 3400, side: -1, stall: "lapak_jagung" },
+    { s: 3413, side: -1 },
+    { s: 3718, side: -1, stall: "lapak_jagung" },
+    { s: 3752, side: -1 },
     { s: 4200, side: -1, stall: "lapak_ruko" },
     { s: 4420, side: -1, stall: "lapak_apel" },
     { s: 4700, side: 1, stall: "lapak_keripik" },
