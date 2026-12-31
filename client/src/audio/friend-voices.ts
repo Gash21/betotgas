@@ -51,6 +51,27 @@ export interface FriendBike {
 export type FriendBikes = ReadonlyMap<number, FriendBike>;
 export type Listener = Pick<RideState, "s" | "d" | "heading" | "speed">;
 
+/** Where a sound comes from, in metres from the rider, and which ear hears it. */
+export interface Heard {
+  ahead: number;
+  side: number;
+  distance: number;
+  pan: number;
+}
+
+/** Tells where the rider hears a place on the road. */
+export function listenFrom(ride: Listener, road: Pick<Road, "at" | "toWorld">): (s: number, d: number) => Heard {
+  const rider = road.toWorld(ride.s, ride.d);
+  const facing = road.at(ride.s).heading + ride.heading;
+  return (s, d) => {
+    const place = road.toWorld(s, d);
+    const [east, south] = [place.x - rider.x, place.z - rider.z];
+    const ahead = east * Math.sin(facing) - south * Math.cos(facing);
+    const side = east * Math.cos(facing) + south * Math.sin(facing);
+    return { ahead, side, distance: Math.hypot(ahead, side), pan: panOf(ahead, side) };
+  };
+}
+
 class PassingBike {
   private readonly source: AudioBufferSourceNode;
   private readonly muffler: BiquadFilterNode;
@@ -181,15 +202,9 @@ export class FriendVoices {
     this.crowd = 0;
     if (friends.size === 0) return;
 
-    const rider = road.toWorld(ride.s, ride.d);
-    const facing = road.at(ride.s).heading + ride.heading;
+    const hear = listenFrom(ride, road);
     for (const [id, friend] of friends) {
-      const place = road.toWorld(friend.s, friend.d);
-      const [east, south] = [place.x - rider.x, place.z - rider.z];
-      const ahead = east * Math.sin(facing) - south * Math.cos(facing);
-      const side = east * Math.cos(facing) + south * Math.sin(facing);
-      const distance = Math.hypot(ahead, side);
-      const pan = panOf(ahead, side);
+      const { ahead, distance, pan } = hear(friend.s, friend.d);
       const spec = BIKES.get(friend.bike);
       this.playHorn(id, friend, spec, pan, distance, loudShare);
       this.playCrash(id, friend, pan, loudClosenessOf(distance));
