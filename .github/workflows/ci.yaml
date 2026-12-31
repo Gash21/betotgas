@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2] }
+      matrix: { part: [1, 2, 3] }
     defaults: { run: { working-directory: client } }
     steps:
       - uses: actions/checkout@v7
@@ -39,7 +39,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run screenshots
-        env: { SHARD: "${{ matrix.part }}/2" }
+        env: { SHARD: "${{ matrix.part }}/${{ strategy.job-total }}" }
       - uses: actions/upload-artifact@v7
         with: { name: "screenshots-${{ matrix.part }}", path: client/screenshots, retention-days: 14 }
 
