@@ -15,6 +15,7 @@ import { Rain } from "./rain";
 import { splitLargeMeshes } from "./split";
 import { Spray } from "./spray";
 import { plantTea } from "./tea";
+import { createTown } from "./town";
 import { createRoadSurface, createTerrain, type Terrain } from "./terrain";
 import { createWater } from "./water";
 
@@ -43,7 +44,7 @@ export class World {
     this.grillSmoke = new GrillSmoke(road);
     this.root.add(
       terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
-      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), this.rain.lines, this.spray.points, this.friction.root,
+      createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createTown(road, terrain), this.rain.lines, this.spray.points, this.friction.root,
     );
     splitLargeMeshes(this.root);
     this.root.add(this.paragliders.root, this.grillSmoke.points);

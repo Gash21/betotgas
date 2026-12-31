@@ -3,6 +3,7 @@ import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, type Road } from "../sim/ro
 import type { RouteSpec } from "../sim/road/route";
 import { createPlants, moveWind, type Plant, type PlantKind } from "./foliage";
 import { bankAt, lawnShareAt, type Terrain } from "./terrain";
+import { isInTown } from "./town-stretch";
 import { waterLand } from "./water-land";
 
 const CHUNK_LENGTH = 70;
@@ -168,6 +169,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
         const s = start + random() * length;
         const scale = size[0] + (size[1] - size[0]) * random();
         const isLow = height * scale < LOW_PLANT_HEIGHT;
+        // A town has paving and houses where the country has plants.
+        if (isInTown(road, s)) continue;
         const leafReach = radius * scale;
         const distance = Math.max(
           nearest + (farthest - nearest) * random() ** 1.5, leafReach + (isLow ? LOW_LEAF_EDGE : HIGH_LEAF_EDGE),

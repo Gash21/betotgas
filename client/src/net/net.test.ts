@@ -71,3 +71,8 @@ test("room codes accept what people type", () => {
   expect(normalizeRoomCode("ABC10O")).toBeNull();
   expect(normalizeRoomCode(createRoomCode())).not.toBeNull();
 });
+  test("keeps a friend on a fork at places past the end of the road", () => {
+    const friend = new FriendMotion({ ...riding(1, 100_200, 10), flags: RideFlag.fork }, 0, 1000);
+    expect(friend.poseAt(100).s).toBeCloseTo(100_201);
+  });
+

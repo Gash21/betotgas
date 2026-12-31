@@ -17,11 +17,14 @@ body.is-parked[data-screen="finish"] #finish { visibility: visible; opacity: 1; 
 #finish h2 { white-space: nowrap; }
 #finish button { width: 100%; min-width: 0; }
 #finish-route { font: 600 1.4rem/1 var(--display); }
+#finish-extras:empty { display: none; }
 #finish dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; width: 100%; margin: 6px 0 10px; }
 #finish dt { font-size: 0.85rem; opacity: 0.75; }
 #finish dd { margin: 0; font: 600 1.6rem/1.05 var(--display); }
 
 @media (max-height: 460px) {
+  body[data-screen="finish"] #finish { grid-template-columns: 1fr 1fr; }
+  #finish > :not(button) { grid-column: 1 / -1; }
   #finish dl { margin: 0 0 4px; gap: 4px 20px; }
 }
 @media (max-aspect-ratio: 1/1) {

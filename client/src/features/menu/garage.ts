@@ -8,7 +8,7 @@ import { createChoices, stack } from "./choices";
 import { createRouteNote } from "./routes";
 import { createTabs } from "./tabs";
 
-const COLOR_NAMES = ["Merah", "Kuning", "Hijau", "Biru", "Krem", "Hitam"];
+const COLOR_NAMES = ["Merah", "Kuning", "Hijau", "Biru", "Krem", "Hitam", "Coklat"];
 const ICONS = {
   route: `<circle cx="6" cy="18.500" r="2" /><circle cx="18" cy="5.500" r="2" /><path d="M8 18.500h7.500a3.250 3.250 0 0 0 0-6.500h-7a3.250 3.250 0 0 1 0-6.500H16" />`,
   bike: `<circle cx="5.5" cy="16.5" r="3" /><circle cx="18.500" cy="16.5" r="3" /><path d="M5.500 16.500l4-6h5.500l3.500 6M15 10.500L13.500 6.500H17M7 10.500h3" />`,
@@ -60,7 +60,7 @@ export function createGarage(game: Game, { openRoute, onLoadFailed }: GarageEven
       createRouteNote(road.route, road.length),
     ] },
     { id: "bike", name: "Motor", iconPaths: ICONS.bike, rows: [
-      createChoices({ id: "bikes", title: "Motor", shows: "bike", choices: BIKES.all, current: () => profile.bike, choose: (bike) => change({ bike }) }),
+      createChoices({ id: "bikes", title: "Motor", shows: "bike", choices: BIKES.all, current: () => profile.bike, choose: (bike) => change({ bike, color: BIKES.get(bike).color ?? profile.color }) }),
     ] },
     { id: "color", name: "Warna", iconPaths: ICONS.color, rows: [
       createChoices({
