@@ -35,6 +35,16 @@ pub enum RejectReason {
     Invalid,
 }
 
+impl RejectReason {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Version => "version",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct RosterEntry {
     pub id: u8,
@@ -152,11 +162,11 @@ pub fn parse_room_message(text: &str) -> Option<RoomMessage> {
     }
 }
 
-fn is_short_text(text: &str) -> bool {
+pub fn is_short_text(text: &str) -> bool {
     text.chars().count() <= MAX_NAME_CHARS && !text.chars().any(char::is_control)
 }
 
-fn is_id(text: &str) -> bool {
+pub fn is_id(text: &str) -> bool {
     (1..=MAX_ID_LENGTH).contains(&text.len())
         && text
             .bytes()

@@ -22,7 +22,7 @@ One ticket changes one area. Each area is a folder, so people do not meet in the
 | `client/src/content` | Loaded models and data files | Hold hand-edited GLB files |
 | `client/src/features/<name>` | One feature: its logic, markup and styles | Import another feature |
 | `client/src/game` | The ride loop, events, slots and shared styles | Import a feature |
-| `server` | Rooms, relay, static files (Rust, axum) | Simulate bikes |
+| `server` | Rooms, relay, static files, stored progress, the monitor (Rust, axum) | Simulate bikes |
 | `models` | `.sculta` sources and the GLB build into `client/src/content/models` | |
 
 ## Adding a feature

@@ -11,7 +11,12 @@ const CHASE_JOLT = 0.07;
 const KNEES_SOAK_UP = 0.6;
 
 /** Radians the rider looks down. Upright they look further down, which leaves room for the buttons below the handlebar. */
-const LOOK_DOWN = { sideways: 0.27, upright: 0.46 };
+const LOOK_DOWN = { sideways: 0.34, upright: 0.46 };
+/** Degrees from the bottom to the top of the picture. */
+const COCKPIT_VIEW = { sideways: 74, upright: 94 };
+/** Metres from the grip to the outside of the hand, and back to the wrist. */
+const HAND = { outside: 0.07, behind: 0.07 };
+const MOST_STEP_BACK = 0.45;
 
 const joltOf = ({ frontJolt = 0, rearJolt = 0, standing }: BikePose) =>
   Math.max(frontJolt, rearJolt) * (1 - standing * KNEES_SOAK_UP);
@@ -24,6 +29,16 @@ export class CameraRig {
 
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
+  /** Metres the eyes move back so that both hands fit in a narrow picture. The grip is measured from the eyes. */
+  stepBackToShow(grip: THREE.Vector3): number {
+    if (this.camera.aspect >= 1) return 0;
+    const halfWidth = Math.tan(THREE.MathUtils.degToRad(COCKPIT_VIEW.upright / 2)) * this.camera.aspect;
+    const [ahead, down] = [Math.cos(LOOK_DOWN.upright), Math.sin(LOOK_DOWN.upright)];
+    const depth = (-grip.z - HAND.behind) * ahead - grip.y * down;
+    const wantedDepth = (Math.abs(grip.x) + HAND.outside) / halfWidth;
+    return THREE.MathUtils.clamp((wantedDepth - depth) / ahead, 0, MOST_STEP_BACK);
+  }
+
   /** The view from the rider's eyes. */
   rideAlong(pose: BikePose, eye: THREE.Vector3, road: Road): void {
     this.camera.position.copy(eye);
@@ -33,10 +48,10 @@ export class CameraRig {
     const { heading, grade } = road.at(pose.s);
     const { heading: bendHeading } = road.at(pose.s + 6 + pose.speed * 0.6);
     const lookHeading = heading + pose.heading * 0.6 + (bendHeading - heading) * 0.45;
-    const isUpright = this.camera.aspect < 1;
-    const lookPitch = Math.atan(grade) - (isUpright ? LOOK_DOWN.upright : LOOK_DOWN.sideways) + pose.wheelie * 0.45;
+    const hold = this.camera.aspect < 1 ? "upright" : "sideways";
+    const lookPitch = Math.atan(grade) - LOOK_DOWN[hold] + pose.wheelie * 0.45;
     this.camera.rotation.set(lookPitch, -lookHeading, -pose.lean * 0.6, "YXZ");
-    this.zoomTo((isUpright ? 88 : 74) + speedShare * 8);
+    this.zoomTo(COCKPIT_VIEW[hold] + speedShare * 8);
   }
 
   snapTo(pose: BikePose): void {

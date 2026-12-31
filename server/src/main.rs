@@ -4,7 +4,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use betotgas_server::{ProgressApi, SharedRooms, StoreResult, app, restore, send_snapshots};
+use axum::http::HeaderName;
+use betotgas_server::{
+    CallerHeaders, Monitor, ProgressApi, SharedRooms, StoreResult, app, monitor_page, restore,
+    send_snapshots,
+};
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
@@ -30,24 +34,36 @@ async fn serve(data_dir: Option<&Path>) -> StoreResult<()> {
     let address = env::var("BETOTGAS_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8080".into());
     let client_dir =
         PathBuf::from(env::var("BETOTGAS_CLIENT_DIR").unwrap_or_else(|_| "../client/dist".into()));
+    let caller_headers = CallerHeaders {
+        address: header_named_by("BETOTGAS_CLIENT_IP_HEADER")?,
+        city: header_named_by("BETOTGAS_CITY_HEADER")?,
+        country: header_named_by("BETOTGAS_COUNTRY_HEADER")?,
+    };
     let progress = match data_dir {
-        Some(folder) => {
-            let client_ip_header = env::var("BETOTGAS_CLIENT_IP_HEADER").ok();
-            ProgressApi::open(
-                folder,
-                client_ip_header.map(|name| name.parse()).transpose()?,
-            )?
-        }
+        Some(folder) => ProgressApi::open(folder, caller_headers.address.clone())?,
         None => {
             println!("BETOTGAS_DATA_DIR is not set, so progress is not stored");
             ProgressApi::default()
         }
     };
+    let stats_dir = env::var_os("BETOTGAS_STATS_DIR").map(PathBuf::from);
+    let monitor = Monitor::open(stats_dir.as_deref(), caller_headers)?;
     let rooms = SharedRooms::default();
-    let service = app(&client_dir, rooms.clone(), progress.clone())
-        .into_make_service_with_connect_info::<SocketAddr>();
+    let service = app(
+        &client_dir,
+        rooms.clone(),
+        progress.clone(),
+        monitor.clone(),
+    )
+    .into_make_service_with_connect_info::<SocketAddr>();
     let listener = TcpListener::bind(&address).await?;
     println!("listening on {address}");
+    if let Ok(address) = env::var("BETOTGAS_MONITOR_ADDRESS") {
+        let listener = TcpListener::bind(&address).await?;
+        println!("monitor on {address}");
+        let page = monitor_page(monitor.clone(), rooms.clone());
+        tokio::spawn(async move { axum::serve(listener, page).await });
+    }
 
     let mut terminate = signal(SignalKind::terminate())?;
     // Open sockets never finish on their own, so a graceful drain would hang until the kill.
@@ -55,8 +71,14 @@ async fn serve(data_dir: Option<&Path>) -> StoreResult<()> {
         result = axum::serve(listener, service) => result?,
         () = send_snapshots(rooms) => (),
         () = progress.keep_backups() => (),
+        () = monitor.keep_history() => (),
         _ = terminate.recv() => (),
         _ = tokio::signal::ctrl_c() => (),
     }
     Ok(())
+}
+
+fn header_named_by(variable: &str) -> StoreResult<Option<HeaderName>> {
+    let name = env::var(variable).ok();
+    Ok(name.map(|name| name.parse()).transpose()?)
 }

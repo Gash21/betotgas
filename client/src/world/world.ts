@@ -2,6 +2,9 @@ import * as THREE from "three";
 import type { Models } from "../content/models";
 import type { Rub } from "../sim/ride/rub";
 import type { Road } from "../sim/road/road";
+import { createCrossTraffic, type CrossTraffic } from "./cross-traffic";
+import { createFork } from "./fork";
+import { clearOfFork } from "./fork-view";
 import { Friction } from "./friction";
 import { createGravel } from "./gravel";
 import { GrillSmoke } from "./grill-smoke";
@@ -40,6 +43,7 @@ export class World {
   private readonly friction = new Friction();
   private readonly paragliders: Paragliders;
   private readonly grillSmoke: GrillSmoke;
+  private readonly crossTraffic: CrossTraffic;
   private readonly terrain: Terrain;
 
   constructor(private readonly road: Road, models: Models) {
@@ -47,14 +51,18 @@ export class World {
     this.terrain = terrain;
     this.paragliders = new Paragliders(road);
     this.grillSmoke = new GrillSmoke(road);
+    this.crossTraffic = createCrossTraffic(road);
+    const clearance = clearOfFork(road);
     this.scenery.add(
-      terrain.mesh, createRoadSurface(road), createPotholes(road), createGravel(road), plantRoadside(road, terrain), createProps(road, models),
+      terrain.mesh, createRoadSurface(road, { clearance }), createPotholes(road), createGravel(road), plantRoadside(road, terrain, clearance),
+      createProps(road, models), ...createFork(road, terrain, models),
       createPlazas(road, models), plantTea(road, terrain),createPowerLine(road), createWater(road), createTown(road, terrain), createSights(road, terrain),
     );
     splitLargeMeshes(this.scenery);
     this.scenery.settle();
     this.root.add(
       this.scenery, this.rain.lines, this.spray.points, this.friction.root, this.paragliders.root, this.grillSmoke.points,
+      this.crossTraffic.root,
     );
   }
 
@@ -69,6 +77,7 @@ export class World {
     this.friction.update(rubs, seconds);
     this.paragliders.update(seconds);
     this.grillSmoke.update(camera, seconds);
+    this.crossTraffic.update(camera);
     this.rain.update(camera, this.road.route.wetZone, s, seconds);
   }
 }
