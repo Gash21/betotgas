@@ -1,5 +1,6 @@
 import type { EngineSound } from "../content/catalog";
 import { oncePerContext } from "./once-per-context";
+import scooterTwoStrokeUrl from "./recordings/scooter-two-stroke.mp3?url";
 import singleCylinderUrl from "./recordings/single-cylinder.mp3?url";
 
 /** Where one loop sits in the file. Times are whole hundredths, so they fall on whole samples at 44100 and 48000. */
@@ -20,8 +21,14 @@ export interface EngineLoops {
   coasting: EngineLoop[];
 }
 
+interface Recording {
+  url: string;
+  pulling: LoopSpan[];
+  coasting: LoopSpan[];
+}
+
 /** Each loop runs on for 0.1 s at both ends, which hides the silence that MP3 decoders add. */
-export const SINGLE_CYLINDER: { url: string; pulling: LoopSpan[]; coasting: LoopSpan[] } = {
+export const SINGLE_CYLINDER: Recording = {
   url: singleCylinderUrl,
   pulling: [
     { rpm: 1694, start: 0.1, seconds: 1.7 },
@@ -39,6 +46,24 @@ export const SINGLE_CYLINDER: { url: string; pulling: LoopSpan[]; coasting: Loop
   ],
 };
 
+export const SCOOTER_TWO_STROKE: Recording = {
+  url: scooterTwoStrokeUrl,
+  pulling: [
+    { rpm: 1200, start: 0.1, seconds: 1.7 },
+    { rpm: 2200, start: 2, seconds: 1.2 },
+    { rpm: 3500, start: 3.4, seconds: 1.2 },
+    { rpm: 5150, start: 4.8, seconds: 1.2 },
+    { rpm: 7000, start: 6.2, seconds: 1.2 },
+  ],
+  coasting: [
+    { rpm: 1200, start: 7.6, seconds: 1.7 },
+    { rpm: 2200, start: 9.5, seconds: 1.2 },
+    { rpm: 3500, start: 10.9, seconds: 1.2 },
+    { rpm: 5150, start: 12.3, seconds: 1.2 },
+    { rpm: 7000, start: 13.7, seconds: 1.2 },
+  ],
+};
+
 export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, { start, seconds }: Omit<LoopSpan, "rpm">): Float32Array<ArrayBuffer> {
   const first = Math.round(start * sampleRate);
   return samples.slice(first, first + Math.round(seconds * sampleRate));
@@ -46,11 +71,12 @@ export function cutLoop(samples: Float32Array<ArrayBuffer>, sampleRate: number, 
 
 /** Nothing when there is no recording of this kind of engine. */
 export async function loadRecording(context: BaseAudioContext, sound: EngineSound): Promise<EngineLoops | null> {
+  if (sound.recording === "scooter-two-stroke") return loadScooterTwoStroke(context);
   return sound.cylinders === 1 && sound.strokes !== 2 ? loadSingleCylinder(context) : null;
 }
 
-const loadSingleCylinder = oncePerContext(async (context): Promise<EngineLoops> => {
-  const response = await fetch(SINGLE_CYLINDER.url);
+const loaderOf = ({ url, pulling, coasting }: Recording) => oncePerContext(async (context): Promise<EngineLoops> => {
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`Engine recording answered ${response.status}`);
   const recording = await context.decodeAudioData(await response.arrayBuffer());
   const samples = recording.getChannelData(0);
@@ -60,5 +86,8 @@ const loadSingleCylinder = oncePerContext(async (context): Promise<EngineLoops> 
     buffer.copyToChannel(loop, 0);
     return { rpm: span.rpm, buffer };
   };
-  return { pulling: SINGLE_CYLINDER.pulling.map(cut), coasting: SINGLE_CYLINDER.coasting.map(cut) };
+  return { pulling: pulling.map(cut), coasting: coasting.map(cut) };
 });
+
+const loadSingleCylinder = loaderOf(SINGLE_CYLINDER);
+const loadScooterTwoStroke = loaderOf(SCOOTER_TWO_STROKE);

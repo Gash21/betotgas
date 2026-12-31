@@ -5,15 +5,16 @@ import { mufflerInto } from "./muffler";
 
 /** At half the work of the usual 44100 or 48000. */
 const SAMPLE_RATE = 24_000;
-/** The recorded and the synthesized loops both have a layer at this speed. */
+/** Friends are heard at one loop, close to the middle of the range of every bike. */
 const LOOP_RPM = 4500;
+const MIDDLE_LAYER = 2;
 
 export const powerOf = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length);
 
 /** The recording as it leaves this bike's exhaust, as loud as the synthesized loop. Filtered once, so seven friends need no filters. */
 async function recordedLoop(context: BaseAudioContext, sound: EngineSound, power: number): Promise<EngineLoop | null> {
   const loops = await loadRecording(context, sound);
-  const layer = loops?.pulling.find(({ rpm }) => rpm === LOOP_RPM);
+  const layer = loops?.pulling[MIDDLE_LAYER];
   if (!layer) return null;
   const { length, sampleRate } = layer.buffer;
   const workshop = new OfflineAudioContext(1, length * 2, sampleRate);
@@ -26,7 +27,7 @@ async function recordedLoop(context: BaseAudioContext, sound: EngineSound, power
   const gain = power / powerOf(samples);
   const buffer = context.createBuffer(1, length, sampleRate);
   buffer.copyToChannel(samples.map((sample) => sample * gain), 0);
-  return { rpm: LOOP_RPM, buffer };
+  return { rpm: layer.rpm, buffer };
 }
 
 /** One engine loop for each kind of bike that comes near, made when it is first heard. */
