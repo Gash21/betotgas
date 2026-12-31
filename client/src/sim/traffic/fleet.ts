@@ -1,6 +1,6 @@
 import type { Road } from "../road/road";
 
-export type VehicleKind = "angkot" | "truck" | "boxTruck" | "chickenTruck" | "pigPickup" | "motorbike";
+export type VehicleKind = "angkot" | "truck" | "boxTruck" | "chickenTruck" | "pigPickup" | "motorbike" | "bus";
 
 export interface KindSpec {
   /** Bumper to bumper. */
@@ -23,6 +23,8 @@ export const KINDS: Record<VehicleKind, KindSpec> = {
   chickenTruck: { length: 6, width: 1.96, laneOffset: 1.75, slowestCruise: 7, fastestCruise: 8, acceleration: 0.9, bendComfort: 0.8 },
   pigPickup: { length: 4.5, width: 1.72, laneOffset: 1.8, slowestCruise: 7.5, fastestCruise: 9, acceleration: 1.3, bendComfort: 0.9 },
   motorbike: { length: 1.95, width: 0.64, laneOffset: 2.3, slowestCruise: 8.5, fastestCruise: 10.5, acceleration: 2, bendComfort: 1.4 },
+  // Never dealt into the fleet. It comes and goes by itself, see bus.ts.
+  bus: { length: 11, width: 2.4, laneOffset: 1.95, slowestCruise: 20, fastestCruise: 24, acceleration: 4, bendComfort: 5 },
 };
 
 const METRES_PER_VEHICLE = 130;
@@ -72,7 +74,7 @@ export interface Vehicle {
 }
 
 /** Numbers from 0 to 1 that are the same on every phone for the same text. */
-function randomFrom(text: string): () => number {
+export function randomFrom(text: string): () => number {
   let state = 2166136261;
   for (const letter of text) state = Math.imul(state ^ letter.codePointAt(0)!, 16777619);
   return () => {
