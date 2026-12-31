@@ -1,5 +1,6 @@
 import { LANE_CENTER, type Road } from "../road/road";
 import type { RideInput, RideState } from "./bike";
+import { brakePower } from "./brakes";
 import { GRAVITY } from "./crash";
 import type { BikeTuning } from "./tuning";
 
@@ -38,7 +39,9 @@ export function parkingPlace(road: Road, spot: number): number {
 export function arrivalInput(state: RideState, road: Road, tuning: BikeTuning, spot = 0): RideInput {
   const left = parkingPlace(road, spot) - state.s;
   const needed = left > 0.3 ? state.speed ** 2 / (2 * left) : Infinity;
-  const brake = needed > GENTLE_BRAKING ? Math.min(needed / (tuning.frontBrake + tuning.rearBrake * 0.5), HARDEST_BRAKE) : 0;
+  const frontPower = brakePower(state.frontHeat);
+  const fullBraking = tuning.frontBrake * frontPower + tuning.rearBrake * 0.5 * brakePower(state.rearHeat);
+  const brake = needed > GENTLE_BRAKING ? Math.min(needed / fullBraking, HARDEST_BRAKE / frontPower, 1) : 0;
   const d = state.speed > PULL_OVER_SPEED || left > PULL_OVER_DISTANCE ? LANE_CENTER : PARKED_D;
   return {
     throttle: brake === 0 && state.speed < ROLLING_SPEED ? 0.6 : 0, frontBrake: brake, rearBrake: brake * 0.5,

@@ -1,7 +1,7 @@
 import "./style.css";
 import type { Feature } from "../../game/feature";
 import { build, find, icon, slots } from "../../game/shell";
-import { requestTilt } from "../../input/tilt";
+import { addSteeringSettings } from "./steering-settings";
 
 const ICONS = {
   gas: `<path d="M5 9l7-7 7 7M8 18l4 4 4-4M12 5v14"/>`,
@@ -53,17 +53,6 @@ export default {
     });
     game.onKey("KeyF", toggleStanding);
 
-    const steerMode = build(`<button type="button" id="steer-mode">Belok: geser jari</button>`);
-    slots.settings.append(steerMode);
-    steerMode.addEventListener("click", async () => {
-      const wantsTilt = !controls.isTiltSteering;
-      if (wantsTilt && !(await requestTilt())) {
-        steerMode.textContent = "Belok: geser jari (sensor ditolak)";
-        return;
-      }
-      controls.isTiltSteering = wantsTilt;
-      find(pad, "span").hidden = wantsTilt;
-      steerMode.textContent = wantsTilt ? "Belok: miringin HP" : "Belok: geser jari";
-    });
+    addSteeringSettings(controls, find(pad, "span"));
   },
 } satisfies Feature;

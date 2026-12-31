@@ -1,0 +1,38 @@
+w = 1.96
+half = w/2
+def paint(m) = m | mat("paint", color=(0.16,0.36,0.52), roughness=0.4)
+def panel(m) = m | mat("panel", color=(0.86,0.85,0.80), roughness=0.55)
+def pane(m) = m | mat("pane", color=(0.07,0.10,0.11), roughness=0.15)
+def dark(m) = m | mat("dark", color=(0.07,0.07,0.075), roughness=0.8)
+def metal(m) = m | mat("metal", color=(0.58,0.59,0.60), metallic=0.5, roughness=0.5)
+
+_arch_front = cyl(0.47,3,segs=14,axis="x",at=(0,-2.10,0.40))
+cab = extrude2d([(-2.92,0.52),(-1.42,0.52),(-1.42,2.06),(-1.54,2.14),(-2.30,2.14),(-2.44,2.06),(-2.88,1.24),(-2.94,1.10)],-0.88,0.88,plane="yz") | bevel(all,0.04,segs=1) | cut(_arch_front) | paint()
+windscreen = extrude2d([(-2.885,1.28),(-2.485,2.02),(-2.455,2.01),(-2.855,1.27)],-0.74,0.74,plane="yz") | pane()
+cab_windows = union([extrude2d([(-2.66,1.30),(-1.66,1.30),(-1.66,1.92),(-2.33,1.92)],s*0.88-0.014,s*0.88+0.014,plane="yz") for s in [-1,1]]) | pane()
+grille = box(1.60,0.04,0.10,at=(0,-2.935,1.00)) | dark()
+bumper = box(1.86,0.16,0.26,at=(0,-2.92,0.53)) | bevel(all,0.03) | dark()
+lamps = union([cyl(0.10,0.05,segs=12,axis="y",at=(s*0.68,-2.93,0.80)) for s in [-1,1]]) | mat("lamp", color=(0.95,0.92,0.80), roughness=0.2)
+mirrors = union([box(0.05,0.16,0.30,at=(s*0.985,-2.62,1.55)) for s in [-1,1]]) | add(union([box(0.14,0.03,0.03,at=(s*0.92,-2.62,1.64)) for s in [-1,1]])) | dark()
+
+chassis = union([box(0.12,4.2,0.16,at=(s*0.38,0.75,0.72)) for s in [-1,1]]) | add(union([box(0.8,0.1,0.12,at=(0,y,0.72)) for y in [-0.6,0.6,1.8,2.7]])) | dark()
+tank = box(0.42,0.75,0.36,at=(0.72,-0.35,0.62)) | bevel(all,0.05) | metal()
+
+cargo = box(w-0.06,4.14,1.98,at=(0,0.80,1.87)) | panel()
+rails = union([box(w,4.20,0.09,at=(0,0.80,z)) for z in [0.89,2.86]]) | paint()
+corners = union([box(0.09,0.09,1.92,at=(s*(half-0.045),y,1.87)) for s in [-1,1] for y in [-1.255,2.855]]) | metal()
+ribs = union([box(0.03,0.05,1.88,at=(s*(half-0.02),-0.62+i*0.71,1.87)) for s in [-1,1] for i in range(5)]) | panel()
+side_band = union([box(0.02,4.02,0.20,at=(s*(half-0.022),0.80,1.24)) for s in [-1,1]]) | paint()
+door_gap = box(0.025,0.02,1.86,at=(0,2.875,1.87)) | dark()
+door_bars = union([cyl(0.018,1.84,segs=6,axis="z",at=(s*0.17,2.89,1.87)) for s in [-1,1]]) | metal()
+hinges = union([box(0.16,0.03,0.07,at=(s*0.80,2.885,z)) for s in [-1,1] for z in [1.05,2.66]]) | dark()
+
+rear_beam = box(1.80,0.10,0.14,at=(0,2.84,0.60)) | dark()
+flaps = union([box(0.46,0.03,0.42,at=(s*0.68,2.62,0.46)) for s in [-1,1]]) | dark()
+plate = box(0.42,0.02,0.14,at=(0,2.90,0.60)) | dark()
+turn_lamps = union([box(0.12,0.05,0.12,at=(s*0.56,2.90,0.76)) for s in [-1,1]]) | mat("amber", color=(0.90,0.42,0.06), roughness=0.3)
+brake_lamps = union([box(0.20,0.05,0.13,at=(s*0.76,2.90,0.76)) for s in [-1,1]]) | mat("brake", color=(0.6,0.03,0.03), roughness=0.3)
+
+tyres = union([cyl(0.40,0.22,segs=16,axis="x",at=(s*0.76,-2.10,0.40)) for s in [-1,1]]) | add(union([cyl(0.40,0.44,segs=16,axis="x",at=(s*0.71,1.72,0.40)) for s in [-1,1]])) | dark()
+rims = union([cyl(0.21,0.235,segs=10,axis="x",at=(s*0.76,-2.10,0.40)) for s in [-1,1]]) | add(union([cyl(0.21,0.455,segs=10,axis="x",at=(s*0.71,1.72,0.40)) for s in [-1,1]])) | metal()
+axle = cyl(0.07,1.4,segs=8,axis="x",at=(0,1.72,0.40)) | dark()
