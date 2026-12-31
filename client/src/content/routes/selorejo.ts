@@ -1,5 +1,6 @@
 import type { RouteSpec } from "../../sim/road/route";
 import shape from "./shapes/selorejo";
+import skyline from "./shapes/selorejo_skyline";
 import shore from "./shapes/selorejo_water";
 
 export default {
@@ -10,14 +11,26 @@ export default {
   ...shape,
   climate: "lowland",
   air: "morning",
-  mountain: { bearing: -1.93, rise: 0.22 },
-  water: { level: -55, shore, dam: { start: 4050, end: 4600, side: 1 } },
+  skyline,
+  water: {
+    level: -55,
+    shore,
+    dam: { start: 4060, end: 4500, side: 1, sign: { text: "BENDUNGAN SELOREJO", s: 4535, d: 20, height: 7 } },
+  },
   landmarks: [
     { s: 40, name: "Ngantang" }, { s: 425, name: "Kali Konto" }, { s: 3520, name: "Pandansari" },
     { s: 3700, name: "Wisata Selorejo" }, { s: 4050, name: "Waduk Selorejo" }, { s: 4350, name: "Bendungan Selorejo" },
   ],
-  // Past Pandansari the land falls to the reservoir on the right.
-  banks: [{ start: 0, left: "valley", right: "cliff" }, { start: 3450, left: "cliff", right: "valley" }],
+  // As the road looks today: cuttings in the woods, level land in the fields and villages, a drop only off the dam.
+  banks: [
+    { start: 0, left: "cliff", right: "cliff" }, { start: 650, left: "flat", right: "flat" },
+    { start: 1150, left: "cliff", right: "cliff" }, { start: 1300, left: "flat", right: "flat" },
+    { start: 1450, left: "cliff", right: "flat" }, { start: 1850, left: "flat", right: "flat" },
+    { start: 2800, left: "flat", right: "cliff" }, { start: 2900, left: "cliff", right: "cliff" },
+    { start: 3450, left: "flat", right: "flat" }, { start: 4060, left: "valley", right: "valley" },
+    { start: 4500, left: "valley", right: "cliff" },
+  ],
+  forest: [{ start: 0, end: 650 }, { start: 1150, end: 1300 }, { start: 2820, end: 3450 }, { start: 3760, end: 4050 }],
   speedBumps: [],
   wetZone: { start: 2820, end: 3120 },
   stops: [

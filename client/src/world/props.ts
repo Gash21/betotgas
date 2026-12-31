@@ -118,7 +118,7 @@ function fieldsOf(road: Road, run: RoadsidePad[]): (Field & { isUphill: boolean 
     if (along.length === 0) return [];
     const from = Math.min(...along) - PLANT_CLEARANCE;
     const to = Math.max(...along) + PLANT_CLEARANCE;
-    return [{ side, from, to, isUphill: road.cliffShareAt((from + to) / 2, side) > 0.5 }];
+    return [{ side, from, to, isUphill: road.cliffShareAt((from + to) / 2, side) > 0.5 && road.flatShareAt((from + to) / 2, side) < 0.5 }];
   });
 }
 
@@ -451,7 +451,7 @@ function createTeaField(road: Road, run: RoadsidePad[], models: Models): THREE.O
   const huts: Item[] = [];
   for (const { side, from, to, isUphill } of fieldsOf(road, run)) {
     const ground = (s: number, distance: number) => {
-      const bank = bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side));
+      const bank = bankHeight(road.route.stops, s, side * distance, road.cliffShareAt(s, side), road.flatShareAt(s, side));
       const slope = isUphill ? 0.42 * Math.max(distance - 6.4, 0) - 0.1 : bank;
       return Math.max(slope, bank);
     };

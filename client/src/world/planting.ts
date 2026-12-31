@@ -38,6 +38,12 @@ const WARM_GROUND: readonly PlantingRule[] = [
 ];
 const BAMBOO: PlantingRule = { kind: "bamboo", cliff: 2, valley: 3, nearest: 7.4, farthest: 20, size: [0.85, 1.3], amongTea: 0 };
 
+/** Tall trees added where the route says forest. */
+const FOREST: readonly PlantingRule[] = [
+  { kind: "pine", cliff: 14, valley: 10, nearest: 8.5, farthest: 40, size: [0.9, 1.5], amongTea: 0 },
+  { kind: "tree", cliff: 10, valley: 8, nearest: 10, farthest: 50, size: [1, 1.7], amongTea: 0 },
+];
+
 const PLANTING: Record<NonNullable<RouteSpec["climate"]>, readonly PlantingRule[]> = {
   lowland: [
     ...WARM_GROUND,
@@ -70,7 +76,7 @@ function seededRandom(seed: number): () => number {
 function sightLine(road: Road, s: number, side: number): number {
   const inwards = road.at(s).curvature * side;
   // A cliff hides the road by itself, so plants on it take nothing away.
-  return ((SIGHT_LENGTH ** 2 * inwards) / 8 + LANE_CENTER * side) * (1 - road.cliffShareAt(s, side));
+  return ((SIGHT_LENGTH ** 2 * inwards) / 8 + LANE_CENTER * side) * (1 - road.cliffShareAt(s, side) + road.flatShareAt(s, side));
 }
 
 /** Riders look out over the land from the plaza at the finish. */
@@ -138,7 +144,9 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
   const placement = new THREE.Object3D();
   const middle = new THREE.Vector3();
   const { climate = "lowland" } = road.route;
-  const rules = PLANTING[climate].map((rule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) }));
+  const ready = (rule: PlantingRule) => ({ ...rule, plant: plants[rule.kind], ...sizeOf(plants[rule.kind]) });
+  const rules = PLANTING[climate].map(ready);
+  const forestRules = [...rules, ...FOREST.map(ready)];
   const chunks = [[0, road.length], [road.start, 0], [road.length, road.end]].flatMap(([from, to]) =>
     Array.from({ length: Math.ceil((to! - from!) / CHUNK_LENGTH) }, (_, index) => {
       const start = from! + index * CHUNK_LENGTH;
@@ -148,7 +156,8 @@ export function plantRoadside(road: Road, terrain: Terrain): THREE.Group {
     const isCliff = (side: number) => road.cliffShareAt(start + length / 2, side) > 0.5;
     const { x, y, z } = road.at(start + length / 2);
     middle.set(x, y, z);
-    for (const { kind, plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of rules) {
+    const isForest = road.forestShareAt(start + length / 2) > 0.5;
+    for (const { kind, plant, height, radius, cliff, valley, nearest, farthest, size, amongTea } of isForest ? forestRules : rules) {
       const countOn = (side: number) => Math.round(((isCliff(side) ? cliff : valley) * length) / CHUNK_LENGTH);
       const onRight = countOn(1);
       const count = onRight + countOn(-1);
