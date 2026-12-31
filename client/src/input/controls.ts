@@ -1,12 +1,15 @@
 import type { RideInput } from "../sim/ride/bike";
+import { type Sensitivity, STEER_RESPONSE, steerFromSlide } from "./sensitivity";
 import { SteerTouch } from "./steer-touch";
-import { steerFromTilt } from "./tilt";
+import { ThrottleTouch } from "./throttle-touch";
+import { steerFromTilt, tiltDegrees } from "./tilt";
 
+const THROTTLE_OPEN_PER_SECOND = 4;
 const LEVER_PRESS_PER_SECOND = 2;
 const LEVER_RELEASE_PER_SECOND = 6;
 const KEY_STEER_PER_SECOND = 3.5;
 
-type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch";
+type HeldControl = "throttle" | "frontBrake" | "rearBrake" | "horn" | "lift" | "clutch" | "backUp";
 
 const KEY_CONTROLS: Record<string, HeldControl[]> = {
   ArrowUp: ["throttle"],
@@ -15,6 +18,7 @@ const KEY_CONTROLS: Record<string, HeldControl[]> = {
   KeyS: ["frontBrake", "rearBrake"],
   Space: ["rearBrake"],
   KeyH: ["horn"],
+  KeyR: ["backUp"],
   ShiftLeft: ["lift", "clutch"],
 };
 const KEY_STEER: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
@@ -26,10 +30,15 @@ export class Controls {
   private readonly heldKeys = new Set<string>();
   private readonly heldPointers = new Map<number, HeldControl>();
   isTiltSteering = false;
+  sensitivity: Sensitivity = "medium";
+  /** Degrees the phone is turned when the rider holds it straight. */
+  straightTilt = 0;
+  /** Degrees the phone is turned now, or null before a sensor reports. */
+  tilt: number | null = null;
   isStanding = false;
   private steerPad: HTMLElement | null = null;
-  private tiltSteer = 0;
   private steerTouch: SteerTouch | null = null;
+  private throttleTouch: ThrottleTouch | null = null;
   private buttons: Partial<Record<HeldControl, HTMLElement>> = {};
   private readonly input: RideInput = { throttle: 0, frontBrake: 0, rearBrake: 0, steer: 0, isLifting: false, isStanding: false };
 
@@ -41,7 +50,7 @@ export class Controls {
     });
     window.addEventListener("keyup", ({ code }) => this.heldKeys.delete(code));
     window.addEventListener("deviceorientation", ({ beta, gamma }) => {
-      if (beta !== null && gamma !== null) this.tiltSteer = steerFromTilt(beta, gamma, screen.orientation?.angle ?? 0);
+      if (beta !== null && gamma !== null) this.tilt = tiltDegrees(beta, gamma, screen.orientation?.angle ?? 0);
     });
     window.addEventListener("blur", () => this.releaseAll());
     // Heard on the window, because a control that is hidden while it is held never hears the finger lift.
@@ -65,6 +74,23 @@ export class Controls {
         button.classList.add("held");
       });
     }
+  }
+
+  /** The button opens the throttle halfway, and sliding the finger up or down gives more or less. */
+  bindThrottle(button: HTMLElement): void {
+    const show = (touch: ThrottleTouch) => {
+      button.style.setProperty("--shut", `${touch.shutAt - button.getBoundingClientRect().top}px`);
+      button.style.setProperty("--throttle", String(touch.throttle));
+    };
+    button.addEventListener("pointerdown", ({ pointerId, clientY }) => {
+      this.throttleTouch = new ThrottleTouch(pointerId, clientY);
+      show(this.throttleTouch);
+    });
+    window.addEventListener("pointermove", ({ pointerId, clientY }) => {
+      if (this.throttleTouch?.pointerId !== pointerId) return;
+      this.throttleTouch.moveTo(clientY);
+      show(this.throttleTouch);
+    });
   }
 
   /** `arrows` steer when they are pressed. Anywhere else on the pad, a finger steers by sliding. */
@@ -94,20 +120,22 @@ export class Controls {
 
   read(seconds: number): RideInput {
     const { input } = this;
-    input.throttle = this.lever(input.throttle, this.isLiftTouched() ? "lift" : "throttle", 4, seconds);
+    const throttle = this.wantedThrottle();
+    input.throttle = approach(input.throttle, throttle, (throttle > input.throttle ? THROTTLE_OPEN_PER_SECOND : LEVER_RELEASE_PER_SECOND) * seconds);
     input.frontBrake = this.lever(input.frontBrake, "frontBrake", LEVER_PRESS_PER_SECOND, seconds);
     input.rearBrake = this.lever(input.rearBrake, "rearBrake", LEVER_PRESS_PER_SECOND, seconds);
     if (this.steerTouch) {
       const { steer, steerPerSecond } = this.steerTouch;
-      input.steer = approach(input.steer, Math.sign(steer) * Math.abs(steer) ** 1.4, steerPerSecond * seconds);
-    } else if (this.isTiltSteering) {
-      input.steer = this.tiltSteer;
+      input.steer = approach(input.steer, steerFromSlide(steer, this.sensitivity), steerPerSecond * seconds);
+    } else if (this.isTiltSteering && this.tilt !== null) {
+      input.steer = steerFromTilt(this.tilt - this.straightTilt, STEER_RESPONSE[this.sensitivity].fullTiltDegrees);
     } else {
       const target = [...this.heldKeys].reduce((sum, code) => sum + (KEY_STEER[code] ?? 0), 0);
       input.steer = approach(input.steer, Math.min(Math.max(target, -1), 1) * 0.8, KEY_STEER_PER_SECOND * seconds);
     }
     input.isLifting = this.isHeld("lift");
     input.isClutchIn = this.isHeld("clutch");
+    input.isBackingUp = this.isHeld("backUp");
     input.isStanding = this.isStanding;
     return { ...input };
   }
@@ -118,13 +146,19 @@ export class Controls {
       : approach(value, 0, LEVER_RELEASE_PER_SECOND * seconds);
   }
 
-  /** One thumb cannot reach both buttons, so the lift button opens the throttle too. */
-  private isLiftTouched(): boolean {
-    return [...this.heldPointers.values()].includes("lift");
+  private wantedThrottle(): number {
+    // One thumb cannot reach both buttons, so the lift button opens the throttle too.
+    const isLiftTouched = [...this.heldPointers.values()].includes("lift");
+    if (isLiftTouched || this.isKeyHeld("throttle")) return 1;
+    return this.throttleTouch?.throttle ?? 0;
   }
 
   private isHeld(control: HeldControl): boolean {
     for (const held of this.heldPointers.values()) if (held === control) return true;
+    return this.isKeyHeld(control);
+  }
+
+  private isKeyHeld(control: HeldControl): boolean {
     for (const code of this.heldKeys) if (KEY_CONTROLS[code]?.includes(control)) return true;
     return false;
   }
@@ -139,6 +173,7 @@ export class Controls {
     const control = this.heldPointers.get(pointerId);
     this.heldPointers.delete(pointerId);
     if (control && ![...this.heldPointers.values()].includes(control)) this.buttons[control]?.classList.remove("held");
+    if (this.throttleTouch?.pointerId === pointerId) this.throttleTouch = null;
     if (this.steerTouch?.pointerId !== pointerId) return;
     this.steerTouch = null;
     this.steerPad?.classList.remove("held");

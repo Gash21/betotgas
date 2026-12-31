@@ -240,7 +240,7 @@ export class BikeView {
     if (!this.thrown.update(pose, road, seconds)) this.rider.update(this.riderPose);
     this.lights.update(pose.isFallen, seconds, camera);
     this.dashboard.show({
-      kilometresPerHour: Math.round(pose.speed * 3.6),
+      kilometresPerHour: Math.round(Math.abs(pose.speed) * 3.6),
       engineSpeed: pose.engineSpeed,
       gear: pose.gear === undefined ? undefined : pose.gear + 1,
       isLeftLit: this.lights.isLit.left,

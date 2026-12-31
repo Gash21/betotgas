@@ -1,4 +1,5 @@
 import { BARRIER_OFFSET, FINISH_MARGIN, LANE_CENTER, TARMAC_HALF_WIDTH, type Road } from "../road/road";
+import { brakePower, FRONT_WHEEL, HARDEST_BRAKE_USE, LOCKED_BRAKE_LOSS, nextHeat, nextLock, REAR_WHEEL } from "./brakes";
 import { bounceOffBarrier, fallDown, GRAVITY, slideDown, type Fall } from "./crash";
 import {
   BITE_SECONDS, clutchKick, engineBrakingShare, isShiftingUp, kickGear, nextClutch, nextEffort, nextEngineSpeed, nextFreeEngineSpeed,
@@ -14,12 +15,24 @@ const BARRIER_CRASH_SPEED = 4.5;
 const REAR_SLIDE_CRASH_LEAN = 0.3;
 /** A rear tyre this far gone that grips again at once throws the bike over. */
 const HIGHSIDE_SLIDE = 0.7;
-const VERGE_DRAG = 2.5;
+/** Metres per second squared. Grass holds a fast bike back, but a bike that pulls away has to get out of it. */
+const VERGE_DRAG = { walking: 0.5, riding: 2.5 };
+const FULL_VERGE_DRAG_SPEED = 8;
+/** Metres per second and per second squared at which the feet push the bike backwards. */
+const BACKING_SPEED = 1;
+const BACKING_PUSH = 1.5;
+const FEET_STOP = 4;
+/** Radians per metre at full lock. */
+const BACKING_TURN = 0.45;
 /** Share of the grip in use above which a tyre starts to slide. */
 const SLIDE_START = 0.97;
 const SLIDE_PER_OVERLOAD = 4;
 const DEEPEST_SLIDE = 1.6;
 const SLIDE_RESPONSE = 3;
+/** A braked rear wheel still follows the front, so its tail steps out slowly enough to be caught. */
+const BRAKED_REAR_RESPONSE = 0.7;
+/** Metres per second a lost, locked rear drifts out of the bend for each radian of lean. */
+const LOCKED_REAR_DRIFT = 1.5;
 const RUNS_WIDE = 0.4;
 const LEAN_GRIP_SHARE = 0.97;
 /** A leaned bike sits up and tucks its front when the front brake bites. */
@@ -67,6 +80,8 @@ export interface RideInput {
   isStanding: boolean;
   /** Holding the clutch lever in. A scooter has none and ignores it. */
   isClutchIn?: boolean;
+  /** Pushing the bike backwards with the feet, which works from a standstill with the throttle shut. */
+  isBackingUp?: boolean;
 }
 
 export interface RideState {
@@ -74,6 +89,7 @@ export interface RideState {
   d: number;
   /** Relative to the road, positive to the right. */
   heading: number;
+  /** Below zero while the feet push the bike backwards. */
   speed: number;
   acceleration: number;
   /** 0 is idle and 1 is the limiter. */
@@ -98,6 +114,12 @@ export interface RideState {
   /** Share of the grip in use, where more than 1 is more than the tyre has. */
   frontGripUse: number;
   rearGripUse: number;
+  /** How hot each brake is. It fades above `FADE_START`, and 1 is as hot as it gets. */
+  frontHeat: number;
+  rearHeat: number;
+  /** 0 while a wheel turns with the road and 1 when its brake holds it still. */
+  frontLock: number;
+  rearLock: number;
   frontHeight: number;
   frontHeightRate: number;
   rearHeight: number;
@@ -135,6 +157,7 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
     s, d, heading: 0, speed: 0, acceleration: 0, engineSpeed: 0, gear: 0, shift: 0, clutch: 0, lean: 0, leanRate: 0,
     isClutchIn: false, biteSecondsLeft: 0, effort: 0,
     frontSlide: 0, rearSlide: 0, frontGripUse: 0, rearGripUse: 0,
+    frontHeat: 0, rearHeat: 0, frontLock: 0, rearLock: 0,
     frontHeight: 0, frontHeightRate: 0, rearHeight: 0, rearHeightRate: 0,
     frontPush: 0, rearPush: 0, frontJolt: 0, rearJolt: 0,
     wheelie: 0, wheelieRate: 0, standing: 0,
@@ -142,19 +165,29 @@ export function startingState(s = 10, d = LANE_CENTER): RideState {
   };
 }
 
+/** How a tyre is used besides its load. `lock` and `sidewaysLoss` say how much of its hold a locked wheel has given up. */
+interface TyreUse { cornering: number; grip: number; lock: number; sidewaysLoss: number; demandCost?: number }
+
 /** What a tyre gives of the asked braking or driving force, since cornering takes its share of the grip first. */
-function tyreForce(demand: number, load: number, cornering: number, grip: number, demandCost = 1) {
+function tyreForce(demand: number, load: number, { cornering, grip, lock, sidewaysLoss, demandCost = 1 }: TyreUse) {
   const limit = load * grip;
-  const sideways = (cornering * load) / GRAVITY;
+  const sideways = (cornering * load) / GRAVITY / (1 - sidewaysLoss * lock);
   const available = Math.sqrt(Math.max(limit ** 2 - sideways ** 2, 0.01)) / demandCost;
-  const force = clamp(demand, -available, available);
-  return { force, gripUse: Math.hypot(demand * demandCost, sideways) / limit };
+  const braking = available * (1 - LOCKED_BRAKE_LOSS * lock);
+  const force = clamp(demand, -braking, available);
+  const used = Math.max(demand * demandCost, -HARDEST_BRAKE_USE * limit);
+  return { force, gripUse: Math.hypot(used, sideways) / limit, spare: (braking + Math.min(demand, 0)) / limit };
 }
 
 /** A tyre slides as far as it is overloaded and grips again when the rider eases off. */
-function nextSlide(slide: number, gripUse: number): number {
+function nextSlide(slide: number, gripUse: number, response = SLIDE_RESPONSE): number {
   const target = clamp((gripUse - SLIDE_START) * SLIDE_PER_OVERLOAD, 0, DEEPEST_SLIDE);
-  return clamp(slide + (target - slide) * SLIDE_RESPONSE * STEP_SECONDS, 0, 1);
+  return clamp(slide + (target - slide) * response * STEP_SECONDS, 0, 1);
+}
+
+function vergeDrag(speed: number, standing: number): number {
+  const drag = VERGE_DRAG.walking + (VERGE_DRAG.riding - VERGE_DRAG.walking) * clamp(speed / FULL_VERGE_DRAG_SPEED, 0, 1);
+  return drag * (1 - standing * (1 - STANDING_VERGE_DRAG));
 }
 
 /** 0 while the footrest is clear of the road and 1 when it is pressed onto it. */
@@ -228,6 +261,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const frontLever = frontIsUp ? 0 : clamp(input.frontBrake, 0, 1);
   const rearLever = clamp(input.rearBrake, 0, 1);
   const { speed } = state;
+  const isBackingUp = Boolean(input.isBackingUp) && speed <= 0 && throttle === 0 && !state.finished;
 
   const leanLimit = Math.min(tuning.maxLean, Math.atan(grip * LEAN_GRIP_SHARE));
   const targetLean = steer * leanLimit * clamp(speed / 4, 0, 1) * (1 - 0.6 * clamp(state.wheelie / 0.4, 0, 1));
@@ -239,7 +273,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const assistedYaw = tuning.bendAssist * point.curvature * speed - 0.8 * state.heading * clamp(speed / 5, 0, 1);
   const grippingYaw = (GRAVITY * Math.tan(lean) * speed) / (speed ** 2 + 12) + assistedYaw;
-  const yawRate = grippingYaw * (1 - RUNS_WIDE * state.frontSlide);
+  const yawRate = speed < 0 ? speed * steer * BACKING_TURN : grippingYaw * (1 - RUNS_WIDE * state.frontSlide);
   const cornering = speed * yawRate;
 
   const isClutchIn = !tuning.hasSteplessGearbox && !state.finished && Boolean(input.isClutchIn);
@@ -266,33 +300,42 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
   const rearLoad = Math.max((GRAVITY + state.rearPush) * (1 - frontShare) - loadShift, 0.3);
   const shift = nextShift(state.shift, gear - state.gear, STEP_SECONDS);
   const clutch = nextClutch(state.clutch, shift, throttle, speed, tuning, STEP_SECONDS, isClutchIn);
-  const front = tyreForce(
-    -frontLever * tuning.frontBrake, frontLoad, cornering, grip, 1 + LEANED_BRAKE_COST * Math.tan(Math.abs(lean)),
-  );
-  const rear = tyreForce(drive - rearLever * tuning.rearBrake, rearLoad, cornering, grip);
+  const frontBrake = frontLever * tuning.frontBrake * brakePower(state.frontHeat);
+  const rearBrake = rearLever * tuning.rearBrake * brakePower(state.rearHeat);
+  const front = tyreForce(-frontBrake, frontLoad, {
+    cornering, grip, lock: state.frontLock, sidewaysLoss: FRONT_WHEEL.sidewaysLoss,
+    demandCost: 1 + LEANED_BRAKE_COST * Math.tan(Math.abs(lean)),
+  });
+  const rear = tyreForce(drive - rearBrake, rearLoad, { cornering, grip, lock: state.rearLock, sidewaysLoss: REAR_WHEEL.sidewaysLoss });
   // The brakes only hold a wheel that stands still, however hard they are pulled.
   const frontGripUse = speed > 0 ? front.gripUse : 0;
   const rearGripUse = speed > 0 ? rear.gripUse : 0;
+  const frontLock = speed > 0 && !frontIsUp ? nextLock(state.frontLock, front.spare, FRONT_WHEEL, STEP_SECONDS) : 0;
+  const rearLock = speed > 0 ? nextLock(state.rearLock, rear.spare, REAR_WHEEL, STEP_SECONDS) : 0;
+  const frontHeat = nextHeat(state.frontHeat, frontBrake, frontLock, speed, FRONT_WHEEL, STEP_SECONDS);
+  const rearHeat = nextHeat(state.rearHeat, rearBrake, rearLock, speed, REAR_WHEEL, STEP_SECONDS);
   const frontSlide = nextSlide(state.frontSlide, frontGripUse);
-  const rearSlide = nextSlide(state.rearSlide, rearGripUse);
+  const rearSlide = nextSlide(state.rearSlide, rearGripUse, rearBrake > drive ? BRAKED_REAR_RESPONSE : SLIDE_RESPONSE);
 
   const isOnVerge = Math.abs(state.d) > TARMAC_HALF_WIDTH;
   const coasting =
     tuning.rollingDrag + tuning.airDrag * speed ** 2 * (1 + standing * (STANDING_AIR_DRAG - 1)) +
-    (isFreewheeling ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? VERGE_DRAG * (1 - standing * (1 - STANDING_VERGE_DRAG)) : 0);
+    (isFreewheeling ? 0 : engineBrakingShare(engineSpeed, throttle, speed, tuning)) * tuning.engineBrake + (isOnVerge ? vergeDrag(speed, standing) : 0);
   const slope = -GRAVITY * point.grade * Math.cos(state.heading);
   const isHeldStill = speed === 0 && drive + slope <= coasting + frontLever + rearLever;
-  const nextSpeed = isHeldStill
+  const riddenSpeed = isHeldStill
     ? 0
     : Math.max(0, speed + (front.force + rear.force + slope - coasting) * STEP_SECONDS);
+  const walkedSpeed = isBackingUp ? approach(speed, -BACKING_SPEED, BACKING_PUSH * STEP_SECONDS) : approach(speed, 0, FEET_STOP * STEP_SECONDS);
+  const nextSpeed = isBackingUp || speed < 0 ? walkedSpeed : riddenSpeed;
 
   const roadScale = Math.max(1 - state.d * point.curvature, 0.2);
   const progress = (nextSpeed * Math.cos(state.heading)) / roadScale;
   const heading = clamp(
     state.heading + (yawRate - point.curvature * progress) * STEP_SECONDS, -0.9, 0.9,
   );
-  const sideways = nextSpeed * Math.sin(heading) + Math.sign(cornering) * -frontSlide * 0.8;
-  const s = Math.min(state.s + progress * STEP_SECONDS, road.end - 1);
+  const sideways = nextSpeed * Math.sin(heading) + Math.sign(cornering) * -frontSlide * 0.8 - LOCKED_REAR_DRIFT * rearLock * rearSlide * lean;
+  const s = clamp(state.s + progress * STEP_SECONDS, road.start + 1, road.end - 1);
   const d = state.d + sideways * STEP_SECONDS;
 
   const wheelOn = (shift: number) => {
@@ -313,7 +356,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
 
   const next: RideState = {
     ...state,
-    s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse, rearGripUse,
+    s, d, heading, lean, leanRate, frontSlide, rearSlide, frontGripUse, rearGripUse, frontHeat, rearHeat, frontLock, rearLock,
     speed: nextSpeed, engineSpeed, gear, shift, clutch, isClutchIn, biteSecondsLeft, effort,
     acceleration: approach(state.acceleration, (nextSpeed - speed) / STEP_SECONDS, 60 * STEP_SECONDS),
     frontHeight: frontSpring.height, frontHeightRate: frontSpring.rate + landingRate,
@@ -340,7 +383,7 @@ export function step(state: RideState, input: RideInput, road: Road, tuning: Bik
     const side = Math.sign(d);
     if (sideways * side > BARRIER_CRASH_SPEED) return bounceOffBarrier(fallDown(next, "barrier"));
     next.d = side * BARRIER_OFFSET;
-    next.heading = -side * Math.min(Math.abs(heading) * 0.4, 0.06);
+    next.heading = nextSpeed < 0 ? 0 : -side * Math.min(Math.abs(heading) * 0.4, 0.06);
     next.speed *= 0.995;
     next.scraping = true;
     next.barrierTouch = 1;

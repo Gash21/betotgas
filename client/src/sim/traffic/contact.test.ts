@@ -5,7 +5,7 @@ import { slideDown } from "../ride/crash";
 import { Knocks } from "../ride/knocks";
 import { createRoad } from "../road/road";
 import { ContactWatch, touchOf } from "./contact";
-import { KINDS, type Vehicle, type VehicleKind } from "./fleet";
+import { isTruck, KINDS, type Vehicle, type VehicleKind } from "./fleet";
 
 const road = createRoad(ROUTES.get(undefined));
 const KIND_NAMES = Object.keys(KINDS) as VehicleKind[];
@@ -13,7 +13,7 @@ const BIKE_HALF_WIDTH = 0.3;
 const BIKE_HALF_LENGTH = 0.95;
 
 const vehicleOf = (kind: VehicleKind, direction: 1 | -1, speed: number): Vehicle => ({
-  kind, direction, d: -direction * KINDS[kind].laneOffset, cruise: speed, look: 0, place: 0, speed,
+  kind, direction, d: -direction * KINDS[kind].laneOffset, cruise: speed, look: 0, sticker: 0, place: 0, speed,
   isBraking: false, isOnRoad: true, drift: 0,
 });
 
@@ -69,10 +69,14 @@ test.each(cases)("passing a $kind by a hand's width does not crash, at $frame s 
   }
 });
 
-test("a rider fits between an angkot and a truck that meet", () => {
+const TRUCKS = KIND_NAMES.filter(isTruck);
+test.each(TRUCKS.flatMap((one) => TRUCKS.map((other) => ({ one, other }))))("a rider fits between a $one and a $other side by side", ({ one, other }) => {
   const watch = new ContactWatch();
-  const pair = [vehicleOf("truck", 1, 7), vehicleOf("truck", -1, 7)];
-  for (let s = 90; s < 110; s += 0.2) expect(watch.check(rideOf({ s, d: 0, speed: 12 }), pair, [100, 100]).crashes).toBe(0);
+  const pair = [vehicleOf(one, 1, 0), vehicleOf(other, -1, 0)];
+  for (const d of [-0.4, 0, 0.4]) {
+    watch.reset();
+    for (let s = 90; s < 110; s += 0.2) expect(watch.check(rideOf({ s, d, speed: 12 }), pair, [100, 100]).crashes).toBe(0);
+  }
 });
 
 test("rolling up to a vehicle at walking pace stops the bike without a crash", () => {

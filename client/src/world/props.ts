@@ -222,6 +222,55 @@ export function mergeModels(road: Road, items: Item[]): THREE.Mesh {
 
 export const facingRoad = (side: number) => (side < 0 ? Math.PI / 2 : -Math.PI / 2);
 
+const NAME_SIGN = { width: 2.3, height: 0.62, offset: 6.3, middle: 2.3, pixels: 128 };
+/** Metres before a landmark, so a rider reads the name first. */
+const NAME_SIGN_LEAD = 25;
+
+/** The name of every landmark on a brown board. All boards share one texture, so they cost two draw calls. */
+function createNameSigns(road: Road): THREE.Mesh[] {
+  const { landmarks = [] } = road.route;
+  if (landmarks.length === 0) return [];
+  const { width, height, offset, middle, pixels } = NAME_SIGN;
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = pixels * landmarks.length;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#5b3218";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = context.fillStyle = "#f4efe2";
+  context.lineWidth = 6;
+  context.textAlign = "center";
+  context.font = "800 74px 'Barlow Condensed', sans-serif";
+  const faces: THREE.BufferGeometry[] = [];
+  const frames: THREE.BufferGeometry[] = [];
+  landmarks.forEach(({ s, name }, index) => {
+    const top = index * pixels;
+    context.strokeRect(9, top + 9, canvas.width - 18, pixels - 18);
+    context.fillText(name, canvas.width / 2, top + 88, 460);
+    const at = Math.max(s - NAME_SIGN_LEAD, 0);
+    const { x, y, z } = road.toWorld(at, -offset);
+    const placement = new THREE.Matrix4().makeRotationY(0.2 - road.at(at).heading).setPosition(x, y, z);
+    const face = new THREE.PlaneGeometry(width, height).translate(0, middle, 0.05);
+    const uv = face.getAttribute("uv");
+    for (let corner = 0; corner < uv.count; corner++) uv.setY(corner, 1 - (index + 1 - uv.getY(corner)) / landmarks.length);
+    faces.push(face.applyMatrix4(placement));
+    for (const part of [
+      new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.06).translate(0, middle, 0),
+      new THREE.BoxGeometry(0.08, 3.4, 0.08).translate(-0.8, 0.9, -0.06),
+      new THREE.BoxGeometry(0.08, 3.4, 0.08).translate(0.8, 0.9, -0.06),
+    ]) frames.push(part.applyMatrix4(placement));
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return [
+    new THREE.Mesh(
+      mergeGeometries(faces), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25 }),
+    ),
+    new THREE.Mesh(mergeGeometries(frames), new THREE.MeshLambertMaterial({ color: 0x6d757a })),
+  ];
+}
+
 /** A painted board on two posts, outside the bend before the place, where a rider already looks. */
 function createBoard(road: Road, run: RoadsidePad[], title: string, line: string): THREE.Group {
   const fields = fieldsOf(road, run);
@@ -498,5 +547,6 @@ export function createProps(road: Road, models: Models): THREE.Group {
   props.add(
     createLandmarks(road, models), ...createChevrons(road), ...createPlaces(road, models), ...createBuildings(road, models),
   );
+  props.add(...createNameSigns(road));
   return props;
 }
