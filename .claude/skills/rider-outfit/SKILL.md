@@ -83,6 +83,13 @@ Folds, threads and side seams on `fabric`, `jacket` and `denim` come from `clien
    ```
 
    Each look is `<bike>:<body>:<jacket>:<helmet>:<gloves>[:<hair>]` and gives a side, back, front, standing, head and hands photo.
+   For gloves and sleeves, look at each hand up close from the rider's own eyes:
+
+   ```sh
+   npm run hand-studio -- shots rest,brake,throttle matic:male:touring:racing:touring matic:male:touring:racing:touring::fat
+   ```
+
+   The poses are `rest`, `brake`, `throttle`, `standing` and `steer`, or `all`. Each gives a left, right, outside and cockpit photo.
 5. **Compare with the photos**, fix, and repeat. Show the photos to the person who asked before opening a pull request.
 6. **Check the cockpit** with `npm run screenshots -- shots cockpit adventure-cockpit`, then run the client checks.
 
@@ -116,6 +123,8 @@ Start from `helm_racing`, or `helm_half` for an open face. `SIDE` and `BACK` are
 ## Things that went wrong before
 
 - The head moves forward when the rider leans, so hair that hangs right in the rest pose sinks into the back. Look at the seated and the standing photo.
+- A glove is narrowest at the crease of the wrist, and its cuff is no wider than the palm. A wide cuff looks like a cup around the arm.
+- End a sleeve flat at the wrist. A round end reaches into the hand and comes through the glove when the throttle is open.
 - The print on the back is a separate curved plane in `rider-view.ts`. Move it when the back of the jacket changes shape.
 - Give every `sweep`, `ellipse2d` and `sphere` its `segs`. Round caps on small rings and an unseen face cost hundreds of triangles.
 - A part that lies almost level with the helmet surface comes out jagged. Sink its edge into the shell.
