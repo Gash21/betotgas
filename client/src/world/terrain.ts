@@ -11,6 +11,7 @@ const GRID_SPACING = 9;
 const TERRAIN_MARGIN = 170;
 /** Land farther from the road than this is past the draw distance, so it gets no triangles. */
 const DRAWN_REACH = 420;
+const NOT_DRAWN = { height: 0, distance: Infinity, tea: 0, lawn: 0 };
 const ROAD_SAMPLE_SPACING = 5;
 const RAIL_OFFSET = BARRIER_OFFSET + 0.35;
 const RAIL_BOTTOM = 0.38;
@@ -251,7 +252,7 @@ export function createTerrain(road: Road): Terrain {
   };
 
   const groundAt = (x: number, z: number) => {
-    let height = Math.max(surfaceAt(x, z).height, lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
+    let height = Math.max(surfaceAt(x, z).height, hillAt(x, z), lake && lake.outside(x, z) <= 0 ? lake.level : -Infinity);
     samples.forEach((sample, index) => {
       const right = x - sample.x;
       const forward = z - sample.z;
@@ -286,9 +287,10 @@ export function createTerrain(road: Road): Terrain {
     for (let column = 0; column < columns; column++) {
       const x = left + column * GRID_SPACING;
       const z = back + row * GRID_SPACING;
-      const { height, distance, tea, lawn } = surfaceAt(x, z);
+      const toRoad = distanceToRoad(x, z);
+      isFar.push(toRoad > DRAWN_REACH);
+      const { height, distance, tea, lawn } = toRoad > DRAWN_REACH + 2 * GRID_SPACING ? NOT_DRAWN : surfaceAt(x, z);
       positions.push(x, height, z);
-      isFar.push(distance > DRAWN_REACH);
       uvs.push(x / TEA_TILE, z / TEA_TILE);
       teaShares.push(tea);
       const patch = 0.5 + 0.5 * Math.sin(x / 38) * Math.sin(z / 44);
@@ -303,6 +305,20 @@ export function createTerrain(road: Road): Terrain {
       indices.push(corner, corner + columns, corner + 1, corner + 1, corner + columns, corner + columns + 1);
     }
   }
+
+  /** The height of the drawn triangles, which cut across steep edges. */
+  const hillAt = (x: number, z: number) => {
+    const across = (x - left) / GRID_SPACING;
+    const along = (z - back) / GRID_SPACING;
+    const [column, row] = [Math.floor(across), Math.floor(along)];
+    const corner = row * columns + column;
+    const isOnGrid = column >= 0 && row >= 0 && column + 1 < columns && row + 1 < rows;
+    if (!isOnGrid || [corner, corner + 1, corner + columns, corner + columns + 1].some((at) => isFar[at])) return -Infinity;
+    const [u, v] = [across - column, along - row];
+    const y = (at: number) => positions[at * 3 + 1]!;
+    if (u + v <= 1) return y(corner) * (1 - u - v) + y(corner + 1) * u + y(corner + columns) * v;
+    return y(corner + columns + 1) * (u + v - 1) + y(corner + 1) * (1 - v) + y(corner + columns) * (1 - u);
+  };
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
