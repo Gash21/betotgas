@@ -11,15 +11,17 @@ const POINTS_ACROSS = 9;
 const SPACING = 0.3;
 const HEIGHT = 0.014;
 
-/** Small stones with the tarmac showing between them. They repeat without a seam. */
+/** Pale stones in dust, so a rider sees them against the tarmac in time. They repeat without a seam. */
 function stonesTexture(): THREE.CanvasTexture {
   return paintTexture(TILE_PIXELS, TILE_PIXELS, [TILE_METRES, TILE_METRES], (context, random) => {
+    context.fillStyle = "rgb(176 160 132 / 0.5)";
+    context.fillRect(0, 0, TILE_PIXELS, TILE_PIXELS);
     for (let stone = 0; stone < STONES; stone++) {
       const [x, y] = [random() * TILE_PIXELS, random() * TILE_PIXELS];
-      const size = 1.6 + random() ** 3 * 6;
+      const size = 2 + random() ** 3 * 9;
       const flatness = 0.6 + random() * 0.4;
       const turn = random() * Math.PI;
-      const light = 105 + random() * 95;
+      const light = 150 + random() * 105;
       for (const shiftX of [-TILE_PIXELS, 0, TILE_PIXELS]) for (const shiftY of [-TILE_PIXELS, 0, TILE_PIXELS]) {
         const draw = (offset: number, color: string) => {
           context.fillStyle = color;
